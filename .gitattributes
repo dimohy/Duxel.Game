@@ -1,0 +1,9 @@
+* text=auto
+*.cs text eol=lf
+*.csproj text eol=lf
+*.slnx text eol=lf
+*.sh text eol=lf
+*.md text eol=lf
+*.png binary
+*.glb binary
+*.wav binary

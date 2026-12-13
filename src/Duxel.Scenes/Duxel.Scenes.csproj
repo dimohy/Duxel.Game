@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>$(DuxelTargetFrameworks)</TargetFrameworks>
+    <IsPackable>true</IsPackable>
+    <Description>Reusable Duxel scenes, camera and animation examples, and the Moonlake regatta.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Duxel.Game/Duxel.Game.csproj" />
+    <None Include="*.cs" Pack="true" PackagePath="scene-sources/" />
+  </ItemGroup>
+</Project>

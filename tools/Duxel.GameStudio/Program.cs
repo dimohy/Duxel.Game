@@ -1,0 +1,53 @@
+using Duxel.App;
+using Duxel.Game;
+using Duxel.Game.Content;
+using Duxel.GameStudio;
+
+string? scene = null, output = null;
+bool play = false;
+int? frames = null;
+for (int i = 0; i < args.Length; i++)
+{
+    switch (args[i])
+    {
+        case "--verify" when i + 1 < args.Length: output = Path.GetFullPath(args[++i]); break;
+        case "--play": play = true; break;
+        case "--benchmark" when i + 1 < args.Length: frames = int.Parse(args[++i]); break;
+        case "--scene" when i + 1 < args.Length: scene = args[++i]; break;
+        default: throw new ArgumentException("Use --scene <template or YAML>, --play, --benchmark <frames> or --verify <output>.");
+    }
+}
+
+if (output != null && (frames != null || play || scene != null) || play && frames != null)
+    throw new ArgumentException("Run --verify, --play and --benchmark separately. Verification runs all templates.");
+if (frames != null)
+{
+    scene ??= "City";
+    Environment.SetEnvironmentVariable("DUXEL_VK_PROFILE", "1");
+    Environment.SetEnvironmentVariable("DUXEL_VK_GPU_PROFILE", "1");
+    Environment.SetEnvironmentVariable("DUXEL_VK_PROFILE_EVERY", "1000000");
+}
+var editor = scene == null || StudioScenes.Templates.Contains(scene)
+    ? new SceneEditor(StudioScenes.New(scene ?? "Grove")) : SceneEditor.Open(scene);
+var check = output == null ? null : new StudioVerification(output);
+using var benchmark = frames is { } n ? new StudioBenchmark(editor, n) : null;
+using var gamepad = new GamepadDevice();
+using var screen = new StudioScreen(editor, output, play, check == null)
+{
+    ReadGamepad = check == null ? gamepad.Poll : null,
+    ClosePlayer = DuxelApp.Exit,
+    AfterFrame = check == null ? null : check.Advance
+};
+var options = GameWindow.Options(benchmark != null ? benchmark : screen,
+    play ? editor.Document.Name : "Duxel Studio", 1440, 900);
+DuxelApp.Run(options with
+{
+    Window = options.Window with
+    {
+        WindowCreated = benchmark == null ? null : benchmark.WindowCreated,
+        CanClose = play || check != null || benchmark != null ? null : screen.CanClose
+    },
+    Frame = options.Frame with { Capture = check?.Capture }
+});
+if (check != null && !check.Complete) throw new InvalidOperationException("Studio verification did not finish.");
+if (benchmark != null && !benchmark.Complete) throw new InvalidOperationException("Benchmark interrupted.");

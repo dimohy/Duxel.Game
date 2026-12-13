@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Duxel.Scenes/Duxel.Scenes.csproj" />
+    <ProjectReference Include="../../src/Duxel.Game/Duxel.Game.csproj" />
+    <PackageReference Include="Duxel.Linux.App" Version="$(DuxelRuntimeVersion)" />
+    <PackageReference Include="Duxel.Windows.App" Version="$(DuxelRuntimeVersion)" />
+  </ItemGroup>
+</Project>
