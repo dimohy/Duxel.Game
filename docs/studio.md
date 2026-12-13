@@ -2,7 +2,7 @@
 
 [한국어](studio.ko.md) · [Install the editor](../README.md#try-the-editor) · [Use the C# runtime](runtime.md)
 
-Run `./.tools/duxel-studio` from the folder where you want to keep your scenes. The installed tool opens **Lantern Grove**. The scene tree on the left selects an object, the center shows its position, and the inspector on the right edits its properties.
+Run `./.tools/duxel-studio` from the folder where you installed the tool. Game Studio opens **Lantern Grove**. Select an object in the tree on the left, see its position in the center and edit its properties in the inspector on the right.
 
 ![Lantern Grove with Pip selected in the editor](images/grove-editor.png)
 
@@ -18,7 +18,7 @@ Run `./.tools/duxel-studio` from the folder where you want to keep your scenes. 
 Open [FirstSteps.yaml](../samples/scenes/FirstSteps.yaml) from the repository root.
 
 ```sh
-./.tools/duxel-studio --scene samples/scenes/FirstSteps.yaml
+dotnet run --project tools/Duxel.GameStudio -c Release -- --scene samples/scenes/FirstSteps.yaml
 ```
 
 Expand **Pip** and select **Lantern**. Scrub the timeline from 0 to 4 seconds. The lantern rises and falls relative to Pip. Move it at 1 second to add a key to the existing track. Use the small play button beside the timeline to preview motion while editing. **K** adds or removes a key at the current time. On an object with no keys, set the first key before moving to the next time. **F5** runs the scene with the walking behavior enabled.
@@ -38,20 +38,52 @@ Add an object from the palette. Use **Texture** for an image, **Sound** for a WA
 
 ## Play the included games
 
-Use a template name or a YAML path with `--scene`. Add `--play` to start in the player. **Esc** exits the player.
+Press **Ctrl+N** in the editor to open **New scene**. Pick a title and press **F5**. Press **Esc** to return to the scene, change it and try again. The goals below describe each template as it ships.
+
+On the command line, use the key in parentheses after `--scene`, or supply a path to a YAML file. The first command opens the marble puzzle in the editor. The second launches the player, where **Esc** closes the window.
 
 ```sh
-./.tools/duxel-studio --scene Windpost --play
+./.tools/duxel-studio --scene Marble
+./.tools/duxel-studio --scene Marble --play
 ```
 
-| Template | Goal and controls |
-| --- | --- |
-| `Grove` | Light the four lanterns and return to the cabin. Move with WASD or the arrows. Hold Space to run. |
-| `Marble` | Collect the three stars and reach the gate. Steer with the arrows or drag in the view. Space brakes. Avoid the void. |
-| `City` | Grow Tidepool to 100 residents within 30 days. Connect roads to the plaza and provide homes, shops and power. Pan with WASD and zoom with the wheel. Q and E cycle tools. Click to build and right-click to clear. |
-| `Windpost` | Guide the courier through eight mail rings. Steer with WASD or drag in the view. Space boosts speed. Three misses end the flight. |
-| `Canvas` | Start with an empty 2D scene and add objects from the palette. |
+### Lantern Grove (`Grove`)
+
+Move Pip with **WASD** or the arrow keys and hold **Space** to run. Walk up to a beacon to light it. Cross the bridges, light all four beacons on both sides of the river and return to **Wayfarer lodge**.
+
+**Try an edit.** Select the **Brook** beacon in **Hierarchy**, press **W** and move it closer to a bridge. Press **F5** and walk over to light it in its new position. Give only **Pip** the `Walk` behavior and leave Pip without a parent. Keep Pip, the cabin and at least one beacon visible.
+
+### Starfall Circuit (`Marble`)
+
+Tilt the board with **WASD** or the arrow keys. You can also hold the left mouse button to roll toward the pointer. Hold **Space** to brake near the red holes. Collect all three stars and reach the gate at the bottom right.
+
+![Stars, bumpers, red holes and the locked gate in Starfall Circuit](images/starfall-play.png)
+
+**Try an edit.** Move the star **Zenith** closer to the marble **Pearl** to change the first leg. The blue bumpers bounce the marble away. Add a star and the gate will require one more pickup.
+
+### Tidepool Bay (`City`)
+
+Grow the town to 100 residents in 30 days. Pan with **WASD** and zoom with the wheel. Click a tool in the bottom bar or cycle with **Q/E**. Click a lot to build or right-click to clear it. For keyboard control, **Space** builds on the lot at the center of the view and **X** clears it.
+
+![The road network, building tools and population and capacity counters in Tidepool Bay](images/tidepool-play.png)
+
+**Grow your first town.** The **Capacity** counter shows how many residents your city can support. Build two **Shop** buildings on empty lots beside roads connected to the plaza and watch **Jobs** rise. Add one **Solar** facility and check **Power** and **Capacity**. In the starting town, capacity grows from 64 to 72 to 106. Residents move in as days pass. Housing, jobs, power and parks can each limit growth.
+
+**Try an edit.** Stop the game, choose **Shop** under **Assets** and place it on an empty lot beside a connected road. Save the scene. Your next game starts with that shop. Buildings added during play last only for that run.
+
+### Windpost (`Windpost`)
+
+Aster flies forward automatically. Steer with **WASD**, the arrow keys or a mouse drag. Aim for the center of each ring and hold **Space** to boost. The route has eight rings. Each successful delivery adds to the score. Missing a third ring ends the flight.
 
 ![A courier flying the Windpost route](images/windpost-play.png)
 
-For an example that shares one simulation between two camera views, run [Moonlake](../samples/Duxel.Moonlake) with `--split`. The [Duxel Gallery](https://github.com/dimohy/Duxel) also includes Moonlake and an interactive 3D view of Windpost.
+**Try an edit.** Select **Airway 02** and move **X** closer to zero under **Inspector → Position**. The second ring moves toward the center of the route. Keep every ring ahead of Aster at a lower Z coordinate. Keep the rings parallel to the XY plane with no parent or keyframes.
+
+### Untitled (`Canvas`)
+
+Click **Scout** under **Assets**. The **Inspector** shows **Walk** as the character’s **Behavior**. Press **F5** and move with the arrow keys. Press **Esc** to return to the editor, add trees and save with **Ctrl+S**. This blank scene has no built-in win condition.
+
+## Find the other examples
+
+- [Run the repository examples](../README.md#run-from-this-repository) to open the **First Steps** scene, race a boat in **Moonlake** or play **Light Trail**.
+- The [Duxel Gallery](https://github.com/dimohy/Duxel/blob/main/docs/game.md#play-the-gallery-examples) also lets you race in **Moonlake**. In **Windpost 3D**, orbit the islands and compare shadows and draw batches. Open **Windpost** in Game Studio to fly the route.
