@@ -2,28 +2,95 @@
 
 [한국어](https://github.com/dimohy/Duxel.Game/blob/main/README.ko.md) · [Game Studio guide](https://github.com/dimohy/Duxel.Game/blob/main/docs/studio.md) · [C# guide](https://github.com/dimohy/Duxel.Game/blob/main/docs/runtime.md) · [Duxel](https://github.com/dimohy/Duxel)
 
-Build a 2D or 3D game in C# on Windows or Linux. Edit a scene, run a copy in the same window and stop to return to the original. Game Studio and the Duxel Gallery use the same engine packages.
+Duxel.Game is a C# engine for 2D and 3D games on Windows and Linux. **Game Studio** comes with four games you can play and edit. Start with an empty scene or try the standalone examples to explore the game loop, cameras and animation.
 
-![Lantern Grove in Game Studio with scene hierarchy, transform handles, inspector and timeline](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/grove-editor.png)
+[Four games and a blank scene](#four-games-and-a-blank-scene) · [Repository examples](#run-from-this-repository) · [Gallery examples](#explore-the-duxel-gallery) · [Packages](#pick-a-package)
 
 ## Try the editor
 
-Install the .NET 11 SDK and a Vulkan driver. On Linux use X11 or Xwayland, DejaVu fonts and a PulseAudio-compatible service for sound. Run these commands in a writable directory.
+Install the .NET 11 SDK and a Vulkan driver. On Linux, use X11 or Xwayland, DejaVu fonts and a PulseAudio-compatible service for sound. Install Game Studio once in a writable folder. All four games come with the tool, so you can play without cloning the repository.
 
 ```sh
 dotnet tool install Duxel.GameStudio --version 0.4.782 --tool-path ./.tools
 ./.tools/duxel-studio
 ```
 
-Select **Pip** and drag an arrow. Press **Ctrl+Z** to undo the move. Press **F5** to start the game and **Esc** to return to editing. Save with **Ctrl+S**.
+1. Game Studio opens **Lantern Grove**. Select **Pip** on the left and drag an arrow to change the starting position. Press **Ctrl+Z** to undo the move.
+2. Press **F5** to play, **P** to pause or resume and **R** to restart. Press **Esc** to return to editing.
+3. Save your scene as YAML with **Ctrl+S**. Game Studio plays a copy. Collecting stars or building houses in play mode leaves the saved scene unchanged. Press **Ctrl+N** in the editor to pick another game.
 
-To fly the Windpost route without the editor panels, run the following command.
+## Four games and a blank scene
+
+The headings below match the **New scene** menu (**Ctrl+N**). Run any command in the folder where you installed the tool. With `--play` the game opens on its own and **Esc** exits. Omit `--play` to edit the scene.
+
+| [Lantern Grove](https://github.com/dimohy/Duxel.Game/blob/main/tools/Duxel.GameStudio.Shared/Games/GroveGame.cs) · 2D adventure | [Starfall Circuit](https://github.com/dimohy/Duxel.Game/blob/main/tools/Duxel.GameStudio.Shared/Games/MarbleGame.cs) · Physics puzzle |
+| --- | --- |
+| ![Editing Pip’s starting position beside the bridge in Lantern Grove](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/grove-editor.png) | ![Three stars and a locked gate in the lower right of the marble board](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/starfall-play.png) |
+| Light four beacons on both sides of the river, then return to the cabin. Move with **WASD** or the arrow keys. Hold **Space** to run. | Roll the marble through all three stars, then reach the gate at the bottom right. Tilt the board with **WASD** or the arrow keys, or hold the left mouse button to roll toward the pointer. Brake with **Space** to avoid the red holes. |
+| `./.tools/duxel-studio --scene Grove --play` | `./.tools/duxel-studio --scene Marble --play` |
+
+| [Tidepool Bay](https://github.com/dimohy/Duxel.Game/blob/main/tools/Duxel.GameStudio.Shared/Games/CityGame.cs) · City builder | [Windpost](https://github.com/dimohy/Duxel.Game/blob/main/tools/Duxel.GameStudio.Shared/Games/WindpostGame.cs) · 3D flight |
+| --- | --- |
+| ![The town square, solar panels and building tools in Tidepool Bay](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/tidepool-play.png) | ![Aster approaching a mail ring between floating islands](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/windpost-play.png) |
+| Reach 100 residents in 30 days. Try adding shops and solar panels beside roads connected to the plaza. Press **Q/E** to cycle tools. Click to build and right-click to clear. Pan with **WASD** and zoom with the wheel. | Fly Aster along a route of eight mail rings. Three misses end the flight. Steer with **WASD**, the arrow keys or a mouse drag. Hold **Space** to boost. |
+| `./.tools/duxel-studio --scene City --play` | `./.tools/duxel-studio --scene Windpost --play` |
+
+For a blank 2D scene, select **Untitled** in **New scene** or use `Canvas` on the command line. Click **Scout** under **Assets** at the bottom left. Press **F5** and move the character with the arrow keys. The [Game Studio guide](https://github.com/dimohy/Duxel.Game/blob/main/docs/studio.md) suggests edits for each game and lists keyboard shortcuts.
 
 ```sh
-./.tools/duxel-studio --scene Windpost --play
+./.tools/duxel-studio --scene Canvas
 ```
 
-![Flying through a mail ring in Windpost, with the running game inside Game Studio](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/windpost-play.png)
+## Run from this repository
+
+Use the .NET 11 SDK specified in `global.json`. From the root of your [checkout](https://github.com/dimohy/Duxel.Game), run Game Studio directly without installing the tool.
+
+```sh
+dotnet run --project tools/Duxel.GameStudio -c Release
+```
+
+The three examples below have their own launch commands. They do not appear in the editor’s **New scene** menu.
+
+### [First Steps](https://github.com/dimohy/Duxel.Game/blob/main/samples/scenes/FirstSteps.yaml) · YAML scene
+
+```sh
+dotnet run --project tools/Duxel.GameStudio -c Release -- --scene samples/scenes/FirstSteps.yaml
+```
+
+Select **Pip → Lantern** and scrub the timeline from 0 to 4 seconds. Press **F5** and walk with the arrow keys. The lantern bobs up and down as it follows Pip.
+
+### [Moonlake](https://github.com/dimohy/Duxel.Game/blob/main/samples/Duxel.Moonlake/Program.cs) · Boat race
+
+```sh
+dotnet run --project samples/Duxel.Moonlake -c Release -- --split
+```
+
+Steer through eight pairs of buoys with the pointer or the left and right arrow keys. After the finish, press **R** to replay the race or click to race again.
+
+`--split` shows one race on a chart on the left and through a chase camera on the right. Replace it with `--2d` or `--3d` for just one view. Omit the entire `-- --split` suffix for a panorama of the lake.
+
+### [Light Trail](https://github.com/dimohy/Duxel.Game/blob/main/samples/fba/LightTrail.cs) · One-file C# game
+
+```sh
+dotnet run --file samples/fba/LightTrail.cs
+```
+
+Move the mint green gem with **WASD** or the arrow keys. Collect the gem marked by the gold ring each time. After the fifth gem you’ll see your time. Press **R** to restart.
+
+| Moonlake · One race, two views | Light Trail · Follow the gold ring |
+| --- | --- |
+| ![An overhead chart on the left and a view from behind the boat on the right](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/moonlake-split.png) | ![The mint green gem at the center of the grid and the first target at the top left](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/light-trail.png) |
+
+## Explore the Duxel Gallery
+
+[Run Gallery on Windows or Linux](https://github.com/dimohy/Duxel/blob/main/README.md#run-the-gallery). NuGet restores both `Duxel.Game` and `Duxel.Scenes` with Gallery.
+
+- **Combined examples → Moonlake** lets you watch a perfect run or race the boat yourself. Switch cameras during the race.
+- **Rendering experiments → Windpost 3D** lets you drag the sky to orbit the windmill. Toggle **More islands** and compare instance and batch counts. To fly the route yourself, select **Windpost** in Game Studio and press **F5**.
+
+![The windmill and floating islands in the Gallery’s Windpost 3D rendering demo](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/gallery-windpost.png)
+
+See the [Gallery guide](https://github.com/dimohy/Duxel/blob/main/docs/game.md#play-the-gallery-examples) to explore shadows and open the example source files.
 
 ## Pick a package
 
@@ -34,21 +101,14 @@ To fly the Windpost route without the editor panels, run the following command.
 | [Duxel.Scenes](https://www.nuget.org/packages/Duxel.Scenes/0.4.782) | Reusable scenes including the Moonlake race and the Windpost islands |
 | [Duxel.GameStudio](https://www.nuget.org/packages/Duxel.GameStudio/0.4.782) | .NET 11 editor and player installed as a local tool |
 
-The libraries target .NET 8 through 11. Reference `Duxel.Windows.App`, `Duxel.Linux.App` or both in a desktop game. The [one-file Light Trail game](https://github.com/dimohy/Duxel.Game/blob/main/samples/fba/LightTrail.cs) shows how to use the engine without the editor.
-
-## Run from this repository
-
-Use a .NET 11 SDK matching `global.json`. The solution restores the Duxel hosts from NuGet. Run these commands from the repository root.
+The libraries target .NET 8 through 11. Reference `Duxel.Windows.App`, `Duxel.Linux.App` or both in a desktop game. The solution builds the game libraries under `src` and restores the Duxel hosts from NuGet. Light Trail uses the package versions pinned at the top of its file.
 
 ```sh
 dotnet build Duxel.Game.slnx -c Release
 dotnet run --project tests/Duxel.Game.Tests -c Release
-dotnet run --project tools/Duxel.GameStudio -c Release -- --scene samples/scenes/FirstSteps.yaml
-dotnet run --project samples/Duxel.Moonlake -c Release -- --split
-dotnet run --file samples/fba/LightTrail.cs
 ```
 
-The solution builds the sources under `src`. The file-based game uses the released packages pinned at the top of its file. See [runtime checks](https://github.com/dimohy/Duxel.Game/blob/main/docs/runtime.md#verification) for the GPU, audio, replay and editor checks.
+See the [C# guide](https://github.com/dimohy/Duxel.Game/blob/main/docs/runtime.md) for a [record and replay example](https://github.com/dimohy/Duxel.Game/blob/main/docs/runtime.md#record-and-replay) that runs without a window and for [graphics and audio checks](https://github.com/dimohy/Duxel.Game/blob/main/docs/runtime.md#verification).
 
 ## License
 

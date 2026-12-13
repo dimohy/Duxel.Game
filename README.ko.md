@@ -2,28 +2,95 @@
 
 [English](README.md) · [게임 스튜디오 사용법](docs/studio.ko.md) · [C# 개발 안내](docs/runtime.ko.md) · [Duxel](https://github.com/dimohy/Duxel)
 
-Windows와 Linux에서 C#으로 2D·3D 게임을 만듭니다. 게임 스튜디오에서 장면을 편집하고 그 자리에서 실행해 보세요. 게임은 복사본에서 진행하므로 정지하면 편집하던 장면으로 돌아옵니다. 스튜디오와 Duxel 갤러리가 같은 게임 엔진과 장면을 사용합니다.
+Duxel.Game은 Windows와 Linux에서 C#으로 2D·3D 게임을 만드는 엔진입니다. **게임 스튜디오**에서 네 가지 게임을 플레이하고 장면을 고쳐 보세요. 빈 장면에서 나만의 게임을 만들거나 예제로 게임 루프와 카메라, 애니메이션을 익힐 수도 있습니다.
 
-![게임 스튜디오에서 등불 숲의 주인공을 선택한 모습](docs/images/grove-editor.png)
+[게임 네 가지와 빈 장면](#게임-네-가지와-빈-장면) · [저장소 예제](#저장소에서-실행) · [갤러리 예제](#duxel-갤러리에서-보기) · [패키지 선택](#패키지-선택)
 
 ## 에디터 실행
 
-.NET 11 SDK와 Vulkan 드라이버가 필요합니다. Linux에서는 X11 또는 Xwayland, DejaVu 글꼴을 사용합니다. 소리를 들으려면 PulseAudio 호환 서비스가 필요합니다. 쓰기 권한이 있는 폴더에서 다음 명령을 실행하세요.
+.NET 11 SDK와 Vulkan 드라이버가 필요합니다. Linux에서는 X11 또는 Xwayland와 DejaVu 글꼴을 준비하세요. 소리를 재생하려면 PulseAudio 호환 서비스도 필요합니다. 쓰기 권한이 있는 폴더에서 한 번 설치하면 저장소를 내려받지 않고도 네 게임을 모두 실행할 수 있습니다.
 
 ```sh
 dotnet tool install Duxel.GameStudio --version 0.4.782 --tool-path ./.tools
 ./.tools/duxel-studio
 ```
 
-왼쪽에서 **Pip**을 선택하고 장면에 나타난 화살표를 끌어 보세요. **Ctrl+Z**를 누르면 방금 옮긴 위치가 원래대로 돌아옵니다. **F5**로 게임을 시작하고 **Esc**로 편집 화면에 돌아올 수 있습니다. 저장할 때는 **Ctrl+S**를 누르세요.
+1. 처음에는 **Lantern Grove**가 열립니다. 왼쪽에서 **Pip**을 선택하고 화면의 화살표를 끌어 출발 위치를 바꿔 보세요. **Ctrl+Z**로 되돌릴 수 있습니다.
+2. **F5**로 게임을 시작합니다. **P**로 일시 정지하거나 이어서 플레이하고, **R**로 다시 시작합니다. **Esc**를 누르면 편집하던 장면으로 돌아옵니다.
+3. **Ctrl+S**로 편집한 장면을 YAML 파일에 저장합니다. 게임은 장면의 복사본에서 진행하므로 플레이 중에 모은 별이나 지은 건물은 저장되지 않습니다. 다른 게임을 고르려면 편집 화면에서 **Ctrl+N**을 누르세요.
 
-편집 패널을 숨기고 곧바로 윈드포스트를 플레이하려면 다음 명령을 실행하세요.
+## 게임 네 가지와 빈 장면
+
+아래 제목은 **Ctrl+N**으로 여는 **New scene** 목록에 표시되는 이름입니다. 각 명령은 도구를 설치한 폴더에서 실행하세요. `--play`를 붙이면 게임만 열리고 **Esc**로 종료합니다. `--play`를 빼면 해당 장면을 편집할 수 있습니다.
+
+| [Lantern Grove](tools/Duxel.GameStudio.Shared/Games/GroveGame.cs) · 2D 모험 | [Starfall Circuit](tools/Duxel.GameStudio.Shared/Games/MarbleGame.cs) · 물리 퍼즐 |
+| --- | --- |
+| ![등불 숲의 다리 옆에서 Pip의 출발 위치를 편집하는 화면](docs/images/grove-editor.png) | ![별 세 개와 오른쪽 아래의 잠긴 관문이 보이는 구슬 퍼즐](docs/images/starfall-play.png) |
+| 강 양쪽의 등불 네 개를 밝힌 뒤 오두막으로 돌아오세요. **WASD**나 방향키로 이동하고 **Space**를 누른 채 달립니다. | 구슬을 굴려 별 세 개를 모으고 오른쪽 아래 관문에 도착하세요. **WASD**나 방향키로 기울기를 조절하세요. 마우스 왼쪽 버튼을 누르고 있으면 구슬이 포인터를 향해 굴러갑니다. 빨간 구멍 앞에서는 **Space**로 속도를 줄이세요. |
+| `./.tools/duxel-studio --scene Grove --play` | `./.tools/duxel-studio --scene Marble --play` |
+
+| [Tidepool Bay](tools/Duxel.GameStudio.Shared/Games/CityGame.cs) · 도시 건설 | [Windpost](tools/Duxel.GameStudio.Shared/Games/WindpostGame.cs) · 3D 비행 |
+| --- | --- |
+| ![광장 주변에 집과 상점, 태양광 발전 시설이 있는 도시와 건설 도구](docs/images/tidepool-play.png) | ![우편 배달부가 하늘에 떠 있는 섬 사이로 날아가며 고리를 통과하는 모습](docs/images/windpost-play.png) |
+| 30일 안에 주민 100명을 모으세요. 광장과 이어진 도로 옆에 상점과 발전 시설을 지어 보세요. **Q/E**로 도구를 고르고 왼쪽 버튼으로 짓거나 오른쪽 버튼으로 철거합니다. **WASD**로 화면을 옮기고 휠로 확대·축소합니다. | 배달부 Aster를 조종해 고리 여덟 개가 있는 항로를 완주하세요. 고리를 세 번 놓치면 비행이 끝납니다. **WASD**나 방향키로 방향을 바꾸거나 화면을 끌어 조종하세요. **Space**로 가속합니다. |
+| `./.tools/duxel-studio --scene City --play` | `./.tools/duxel-studio --scene Windpost --play` |
+
+빈 2D 장면은 **New scene**에서 **Untitled**를 선택하거나 아래 명령에 `Canvas`를 지정해 엽니다. 왼쪽 아래 **Assets**에서 **Scout**를 클릭해 캐릭터를 추가하세요. **F5**를 누르고 방향키로 움직여 보세요. [게임 스튜디오 사용법](docs/studio.ko.md)에서 게임별 편집 예시와 단축키를 확인할 수 있습니다.
 
 ```sh
-./.tools/duxel-studio --scene Windpost --play
+./.tools/duxel-studio --scene Canvas
 ```
 
-![게임 스튜디오에서 우편물을 배달하며 고리를 통과하는 윈드포스트 실행 화면](docs/images/windpost-play.png)
+## 저장소에서 실행
+
+[저장소](https://github.com/dimohy/Duxel.Game)를 내려받았다면 `global.json`에 맞는 .NET 11 SDK를 준비하세요. 저장소 루트에서 다음 명령을 실행하면 도구를 따로 설치하지 않고도 스튜디오가 열립니다.
+
+```sh
+dotnet run --project tools/Duxel.GameStudio -c Release
+```
+
+아래 세 예제는 **New scene** 목록에 없습니다. 각각의 명령으로 실행하세요.
+
+### [First Steps](samples/scenes/FirstSteps.yaml) · YAML로 만든 장면
+
+```sh
+dotnet run --project tools/Duxel.GameStudio -c Release -- --scene samples/scenes/FirstSteps.yaml
+```
+
+왼쪽에서 **Pip → Lantern**을 고르고 타임라인을 0초에서 4초까지 움직이세요. **F5**를 누르고 방향키로 걸어 보면 등불이 위아래로 움직이며 Pip을 따라옵니다.
+
+### [Moonlake](samples/Duxel.Moonlake/Program.cs) · 보트 경기
+
+```sh
+dotnet run --project samples/Duxel.Moonlake -c Release -- --split
+```
+
+포인터나 좌우 방향키로 보트를 조종해 부표 사이의 관문 여덟 개를 통과하세요. 완주 후 **R**로 방금 끝낸 경기를 다시 보거나 화면을 클릭해 새 경기를 시작합니다.
+
+`--split`은 같은 경기를 왼쪽 지도와 오른쪽 추적 카메라로 동시에 보여 줍니다. `--2d` 또는 `--3d`로 바꾸면 한 시점만 표시합니다. 명령 끝의 `-- --split`을 모두 빼면 호수의 파노라마가 열립니다.
+
+### [Light Trail](samples/fba/LightTrail.cs) · C# 파일 하나로 만든 게임
+
+```sh
+dotnet run --file samples/fba/LightTrail.cs
+```
+
+**WASD**나 방향키로 민트색 보석을 움직이세요. 금빛 고리가 표시된 보석을 차례로 다섯 개 모으면 기록이 표시됩니다. **R**로 다시 시작합니다.
+
+| Moonlake · 같은 경주를 두 시점에서 보기 | Light Trail · 금빛 고리를 따라 보석 모으기 |
+| --- | --- |
+| ![왼쪽에는 부표와 배를 위에서 본 지도, 오른쪽에는 배 뒤에서 본 항로](docs/images/moonlake-split.png) | ![격자판 가운데의 민트색 보석과 왼쪽 위 금빛 고리로 표시한 첫 목표](docs/images/light-trail.png) |
+
+## Duxel 갤러리에서 보기
+
+[Windows 또는 Linux에서 갤러리를 실행](https://github.com/dimohy/Duxel/blob/main/README.ko.md#갤러리-실행하기)하면 갤러리가 `Duxel.Game`과 `Duxel.Scenes`를 NuGet에서 함께 받습니다.
+
+- **종합 예제 → Moonlake**에서 모범 주행을 보거나 직접 보트를 조종하세요. 경기 도중에 카메라를 바꿀 수 있습니다.
+- **렌더링 실험 → 윈드포스트 3D**에서 하늘을 끌어 풍차 주위를 둘러보세요. **섬 더 표시**를 켜고 끄면서 인스턴스 수와 그리기 묶음 수를 비교할 수 있습니다. 직접 비행하려면 스튜디오에서 **Windpost**를 선택해 **F5**를 누르세요.
+
+![Duxel 갤러리의 윈드포스트 3D에서 풍차와 하늘섬을 렌더링하는 화면](docs/images/gallery-windpost.png)
+
+[갤러리 예제 안내](https://github.com/dimohy/Duxel/blob/main/docs/game.ko.md#갤러리에서-체험하기)에서 그림자 옵션과 예제 소스를 여는 방법을 확인하세요.
 
 ## 패키지 선택
 
@@ -34,21 +101,14 @@ dotnet tool install Duxel.GameStudio --version 0.4.782 --tool-path ./.tools
 | [Duxel.Scenes](https://www.nuget.org/packages/Duxel.Scenes/0.4.782) | Moonlake 경기와 윈드포스트의 섬 등 여러 앱에서 재사용할 수 있는 장면 |
 | [Duxel.GameStudio](https://www.nuget.org/packages/Duxel.GameStudio/0.4.782) | .NET 11 도구로 설치하는 게임 에디터와 플레이어 |
 
-라이브러리는 .NET 8부터 11까지 지원합니다. 데스크톱 게임은 실행 환경에 맞게 `Duxel.Windows.App`과 `Duxel.Linux.App` 중 하나 또는 둘 다 참조하세요. [Light Trail](samples/fba/LightTrail.cs)은 C# 파일 하나에 게임 규칙과 화면을 모두 담은 예제입니다.
-
-## 저장소에서 실행
-
-`global.json`에 맞는 .NET 11 SDK를 사용하세요. 솔루션은 Duxel 호스트 패키지를 NuGet에서 받습니다. 저장소 루트에서 다음 명령을 실행합니다.
+라이브러리는 .NET 8부터 11까지 지원합니다. 데스크톱 게임은 운영체제에 맞게 `Duxel.Windows.App`과 `Duxel.Linux.App` 중 하나 또는 둘 다 참조하세요. 솔루션은 `src`의 게임 라이브러리와 NuGet의 Duxel 호스트를 사용합니다. Light Trail은 파일 맨 위에 지정한 버전의 패키지를 사용합니다.
 
 ```sh
 dotnet build Duxel.Game.slnx -c Release
 dotnet run --project tests/Duxel.Game.Tests -c Release
-dotnet run --project tools/Duxel.GameStudio -c Release -- --scene samples/scenes/FirstSteps.yaml
-dotnet run --project samples/Duxel.Moonlake -c Release -- --split
-dotnet run --file samples/fba/LightTrail.cs
 ```
 
-솔루션은 `src`의 소스로 빌드하고, 한 파일짜리 게임은 맨 위에 지정한 버전의 NuGet 패키지를 사용합니다. GPU와 오디오, 입력 재생, 편집기 검사는 [검증 방법](docs/runtime.ko.md#검증-방법)을 참고하세요.
+[C# 개발 안내](docs/runtime.ko.md)에서 창을 열지 않고 [입력을 기록하고 재생하는 예제](docs/runtime.ko.md#입력-기록과-재생)와 [그래픽·오디오 검증 방법](docs/runtime.ko.md#검증-방법)을 확인하세요.
 
 ## 라이선스
 
