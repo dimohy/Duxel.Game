@@ -29,6 +29,11 @@ internal static partial class Program
         pose.Sample(50, 0, false);
         Check(Math.Abs(pose.Palette(0)[1].M12 - MathF.Sin(7 * MathF.PI / 180)) < .0001f, "Non-looping clip holds the final key");
         Throws<ArgumentOutOfRangeException>(() => pose.Sample(0, 2), "Reject missing animation index");
+        for (int i = 0; i < 64; i++) pose.Sample(i / 60f);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 240; i++) pose.Sample(i / 60f);
+        var sampledBytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Check(sampledBytes == 0, $"No managed allocations during 240 wing animation samples (actual {sampledBytes} bytes)");
         using var json = WindpostAssets.OpenCourier();
         var root = JsonNode.Parse(json)!;
         var buffer = root["buffers"]![0]!;

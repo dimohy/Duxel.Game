@@ -176,6 +176,7 @@ public sealed class CityGame : StudioGame
         foreach (int i in _extras) graphics.Prop(Document.Entities[i], Transforms[i], Seconds);
         foreach (int i in _invalid) atlas.Cursor(graphics.Batch, Lot.At(Transforms[i].Translation), true);
         VisibleCount = graphics.End();
+        DrawAtmosphere(graphics);
         if (playing) graphics.CityHud(this);
     }
 }

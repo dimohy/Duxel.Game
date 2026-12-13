@@ -1,4 +1,5 @@
 using System.Numerics;
+using Duxel.Core;
 using Duxel.Game;
 using Duxel.Game.Content;
 using Duxel.GameStudio;
@@ -49,8 +50,8 @@ internal static partial class Program
         using var keyed = new GroveGame(editor.Document);
         for (int k = 0; k < 60; k++) keyed.Update(new(k, 120), new(Vector2.UnitX));
         Check(keyed.Player.X > 390, "animation keys preserve player movement across ticks");
-        var context = Context();
-        Draw(context, ui =>
+        using var context = Context();
+        using var rendered = Draw(context, ui =>
         {
             if (!ui.IsPresentationPass) return;
             using var canvas = new StudioCanvas(ui);
@@ -59,5 +60,47 @@ internal static partial class Program
             Check(moved.VisibleCount > 600 && moved.Pick(new(moved.Player.X, moved.Player.Y)) == 0,
                 "render populated scene and select actor in world space");
         });
+        GroveParticleTests();
+    }
+
+    private static void GroveParticleTests()
+    {
+        using var context = Context();
+        var editor = new SceneEditor(StudioScenes.New("Grove"));
+        editor.Replace(editor.Selected! with { Transform = new Pose(new(336, 144, 0)) });
+        StudioCanvas? canvas = null;
+        using var game = new GroveGame(editor.Document);
+        game.SetCamera(new(new(20, 30, 800, 540), new(480, 320)));
+        UiGpuParticleFrame Present(GroveGame scene)
+        {
+            using var data = Draw(context, ui =>
+            {
+                if (!ui.IsPresentationPass) return;
+                canvas ??= new(ui);
+                scene.Draw(canvas, true);
+            });
+            return data.DrawLists.SelectMany(x => x.Commands).Select(c => c.UserData).OfType<UiGpuParticleFrame>().Single();
+        }
+        var start = Present(game);
+        game.Update(new(0, 120), default);
+        var burst = Present(game);
+        Check(game.Lit == 1 && start.Snapshot.Count == 72 && burst.Snapshot.Count == 96 &&
+            burst.Snapshot.GetPreservedPrefixCount(start.Snapshot) == 72 && burst.DeltaSeconds > 0,
+            "GPU pickup sparks preserve fireflies and published frames");
+        var paused = Present(game);
+        game.SetCamera(game.Camera.PanByScreenDelta(new(20, 10)));
+        Check(paused.DeltaSeconds == 0 && ReferenceEquals(paused, Present(game)), "paused camera reuses the particle marker");
+        for (int i = 1; i < 80; i++) game.Update(new(i, 120), default);
+        var settled = Present(game);
+        Check(settled.Snapshot.Count == 72 && settled.DeltaSeconds == .05f &&
+            settled.Snapshot.GetPreservedPrefixCount(burst.Snapshot) == 72, "GPU sparks expire without respawning ambient particles");
+        game.Dispose();
+        using var retry = new GroveGame(editor.Document);
+        retry.SetCamera(game.Camera);
+        var reset = Present(retry);
+        Check(start.System.IsDisposed && !reset.System.IsDisposed && reset.Snapshot.GetPreservedPrefixCount(start.Snapshot) == 0 &&
+            reset.Snapshot.Initial.Span[0].Position == start.Snapshot.Initial.Span[0].Position,
+            "GPU restart releases the old field and restores deterministic seeds");
+        canvas!.Dispose();
     }
 }

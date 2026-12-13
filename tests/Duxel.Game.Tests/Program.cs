@@ -24,7 +24,12 @@ internal static partial class Program
             StudioTests(dir.FullName);
         }
         finally { if (!dir.EnumerateFileSystemInfos().Any()) dir.Delete(); }
-        if (args.Contains("--graphics")) MeshGpuTests();
+        if (args.Contains("--graphics"))
+        {
+            MeshGpuTests();
+            MeshEffectTests(1);
+            MeshEffectTests(4);
+        }
         Console.WriteLine($"PASS {_passes} game checks.");
         return 0;
     }

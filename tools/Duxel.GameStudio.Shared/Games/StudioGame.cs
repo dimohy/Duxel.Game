@@ -24,7 +24,32 @@ public abstract class StudioGame : IGameSimulation, IDisposable
         Scrub(0);
     }
 
-    public SceneDocument Document { get; }
+    public SceneDocument Document { get; private set; }
+    public SceneEffects Effects => Document.Effects;
+
+    // Editing the light or a particle parameter must not rewind the game or reload assets.
+    internal bool TryApplyEffects(SceneDocument updated)
+    {
+        if (ReferenceEquals(Document, updated)) return true;
+        if (Document with { Effects = updated.Effects } != updated) return false;
+        Document = updated;
+        return true;
+    }
+
+    protected void DrawAtmosphere(StudioCanvas canvas)
+    {
+        if (Effects.Night == 0 && Effects.EdgeShade == 0) return;
+        var area = Camera.Viewport;
+        if (Effects.Night > 0)
+            canvas.Draw.AddRectFilled(area, new UiColor(17, 23, 81, (byte)(Effects.Night * 170)), canvas.Ui.WhiteTextureId);
+        if (Effects.EdgeShade > 0)
+        {
+            float radius = MathF.Sqrt(area.Width * area.Width + area.Height * area.Height) * .5f;
+            var gradient = new UiRadialGradient(new(area.X + area.Width / 2, area.Y + area.Height / 2), radius,
+                new(6, 10, 30, 0), new(6, 10, 30, (byte)(Effects.EdgeShade * 30)), new(6, 10, 30, (byte)(Effects.EdgeShade * 227)), .56f);
+            canvas.Draw.AddRectFilledRadialGradient(area, gradient, canvas.Ui.WhiteTextureId, area);
+        }
+    }
     public Matrix3x2[] Transforms { get; }
     public Matrix4x4[] SpatialTransforms { get; }
     public int[] Parents { get; }

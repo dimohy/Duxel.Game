@@ -109,9 +109,11 @@ public sealed partial class StudioScreen
     private void Header(float width, bool narrow)
     {
         Box(new(0, 0, width, 55), Panel);
-        _draw.AddQuadFilled(new(16, 16), new(29, 9), new(44, 17), new(31, 24), Mint);
-        _draw.AddQuadFilled(new(16, 19), new(29, 26), new(29, 43), new(16, 35), Blue);
-        _draw.AddQuadFilled(new(32, 26), new(44, 20), new(44, 36), new(32, 43), new(107, 103, 234));
+        if (_ui.TryGetWindowIcon(out var icon))
+        {
+            icon.Prepare(_ui, UiImageEffects.Default);
+            _draw.AddImage(icon.TextureId, new(10, 8), new(50, 48), new(0, 0), new(1, 1), StudioCanvas.White);
+        }
         if (width > 565) Label(new(55, 0, 134, 55), "Duxel Studio", Text, 19);
         if (!narrow)
         {
@@ -128,8 +130,9 @@ public sealed partial class StudioScreen
         if (Button(new(start + 126, 11, 38, 33), "", Icon.Stop, false, Playing, Coral)) Stop();
         if (width < 760) return;
         float x = width - 281;
-        if (Button(new(x, 11, 34, 33), "", Icon.Undo, enabled: !Playing && Editor.CanUndo, quiet: true)) Editor.Undo();
-        if (Button(new(x + 36, 11, 34, 33), "", Icon.Redo, enabled: !Playing && Editor.CanRedo, quiet: true)) Editor.Redo();
+        var history = CurrentHistory;
+        if (Button(new(x, 11, 34, 33), "", Icon.Undo, enabled: history?.CanUndo == true, quiet: true)) history!.Undo();
+        if (Button(new(x + 36, 11, 34, 33), "", Icon.Redo, enabled: history?.CanRedo == true, quiet: true)) history!.Redo();
         Line(x + 80, 15, x + 80, 40, Edge);
         if (Button(new(x + 90, 11, 36, 33), "", Icon.New, enabled: !Playing)) NewScene();
         if (Button(new(x + 130, 11, 36, 33), "", Icon.Open, enabled: !Playing)) AskOpen();

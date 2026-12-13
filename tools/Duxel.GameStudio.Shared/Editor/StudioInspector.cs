@@ -18,14 +18,25 @@ public sealed partial class StudioScreen
     {
         float x = r.X + 16, y = r.Y, w = r.Width - 32;
         Box(r with { X = r.X + 1, Width = r.Width - 1 }, Panel);
-        Label(new(x, y, w * .55f, 42), "Inspector", Text, 15);
+        if (ExpandedProfile)
+        {
+            Diagnostics(r);
+            return;
+        }
+        if (Button(new(x - 2, y + 7, 84, 27), "Inspector", selected: !ShowEffects, quiet: true))
+            ShowEffects = false;
+        if (Button(new(x + 86, y + 7, 68, 27), "Effects", selected: ShowEffects, quiet: true))
+            ShowEffects = true;
         var node = Editor.Selected;
-        if (node != null) Label(new(x + w * .55f, y, w * .45f, 42), node.Kind, Blue, 13, UiItemHorizontalAlign.Right);
+        if (w >= 234)
+            Label(new(x + 158, y, w - 158, 42), ShowEffects ? Editor.Document.Template : node?.Kind ?? "",
+                Blue, 13, UiItemHorizontalAlign.Right);
         y += 42;
-        float metrics = Math.Clamp(MathF.Floor(r.Height * .245f), 130, 192);
+        float metrics = Math.Clamp(MathF.Floor(r.Height * .265f), 162, 211);
         var body = new UiRect(r.X, y, r.Width, r.Height - 42 - metrics);
         _draw.PushClipRect(body);
-        if (node == null)
+        if (ShowEffects) EffectsPanel(body);
+        else if (node == null)
         {
             Label(new(x, y, w, 40), "Select an object to edit it.", Muted, 13);
         }
@@ -214,41 +225,5 @@ public sealed partial class StudioScreen
                 value[i] = Math.Clamp(_fieldStart + (_mouse.X - _fieldX) * speed, lo, hi);
         }
         return value;
-    }
-
-    private void Diagnostics(UiRect area)
-    {
-        float x = area.X + 14, y = area.Y, w = area.Width - 28;
-        Line(area.X, y, area.X + area.Width, y, Edge);
-        if (Button(new(x, y + 7, 79, 27), "Profiler", selected: !_showLog, quiet: true)) _showLog = false;
-        if (Button(new(x + 83, y + 7, 82, 27), "Console", selected: _showLog, quiet: true)) _showLog = true;
-        y += 41;
-        if (_showLog)
-        {
-            int lines = (int)((area.Height - 44) / 22);
-            if (_log.Count == 0) Label(new(x, y, w, 24), "Ready", Mint, 12);
-            for (int i = Math.Max(0, _log.Count - lines); i < _log.Count; i++, y += 22)
-                Label(new(x, y, w, 22), _log[i], _log[i].StartsWith('!') ? Coral : Muted, 12);
-            return;
-        }
-        var chart = new UiRect(x, y, w, Math.Max(23, area.Height - 116));
-        Box(chart, Field, 4);
-        float pitch = w / _history.Length;
-        int count = Math.Min(_historyIndex, _history.Length);
-        double max = 1;
-        for (int i = 0; i < count; i++) max = Math.Max(max, _history[i]);
-        for (int i = 0; i < count; i++)
-        {
-            double sample = _history[(_historyIndex - 1 - i) % _history.Length];
-            float h = (float)(sample / max) * (chart.Height - 3);
-            Box(new(x + w - pitch * (i + 1), y + chart.Height - h, Math.Max(1, pitch - 1), h), new(76, 205, 174, 169));
-        }
-        y += chart.Height + 3;
-        double last = _historyIndex == 0 ? 0 : _history[(_historyIndex - 1) % _history.Length];
-        string draws = Metrics.ProfilingEnabled ? Metrics.DrawCalls.ToString() : "off";
-        Label(new(x, y, w, 22), $"UI   {last:F2} ms      Draws   {draws}", Text, 12);
-        string gpu = Metrics.ProfilingEnabled ? $"{Metrics.GpuRenderMicroseconds / 1000:F2} ms" : "off";
-        Label(new(x, y + 21, w, 22), $"GPU   {gpu}      Upload   {Metrics.DynamicUploadBytes / 1024} KiB", Muted, 12);
-        Label(new(x, y + 42, w, 22), $"Visible   {Game?.VisibleCount ?? 0}      Ticks   {Ticks}", Muted, 12);
     }
 }

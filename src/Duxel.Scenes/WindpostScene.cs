@@ -13,45 +13,69 @@ public sealed class WindpostScene
 {
     public const float RingRadius = 2.35f;
     public MeshBatch Batch { get; } = new();
-    private bool _shadows, _normals;
+    private bool _normals;
     private static readonly UiMeshGeometry Box = MeshBuilder.Cube(), Gem = MeshBuilder.Icosahedron(),
         Post = MeshBuilder.Cylinder(8), Cone = MeshBuilder.Cylinder(8, 0), Roof = MeshBuilder.Cylinder(4, 0),
         Tower = MeshBuilder.Cylinder(12, .7f), Hoop = MeshBuilder.Torus(56, 8, .054f),
         Inlay = MeshBuilder.Torus(56, 4, .014f), Land = IslandMesh();
-    private static readonly UiColor Shade = new(83, 150, 107);
     private static readonly Lighting3D Sunlight = new(new(-.54f, .96f, .47f), new(1, .945f, .80f),
-        .63f, .56f, new(.62f, .83f, .93f), 12, .019f);
+        SceneEffects.Default.Ambient, SceneEffects.Default.SunIntensity, new(.62f, .83f, .93f), 12, .019f);
     private float _time;
     private Vector4 _tint;
     private Matrix4x4 _root;
-    private Matrix4x4? _islandShadow;
 
     private static UiColor C(uint rgb) => new((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
     private Material3D Paint(uint color, bool bright = false) => new(Material3D.ToVector(C(color)) * _tint,
         Shader: _normals ? UiMeshShader.Normals : bright ? UiMeshShader.Unlit : UiMeshShader.Lit);
 
     private void Put(UiMeshGeometry mesh, uint color, Vector3 center, Vector3 dimensions,
-        bool bright = false, bool shadow = false, float yaw = 0, float roll = 0, float pitch = 0)
+        bool bright = false, float yaw = 0, float roll = 0, float pitch = 0)
     {
         var world = CreateScale(dimensions);
         if (yaw != 0 || roll != 0 || pitch != 0) world *= CreateFromYawPitchRoll(yaw, pitch, roll);
         world *= CreateTranslation(center);
         Batch.Draw(mesh, world * _root, Paint(color, bright));
-        if (shadow && _islandShadow is { } projection)
-            Batch.Draw(mesh, world * projection, Material3D.Solid(Shade, UiMeshShader.Shadow));
     }
 
     public void Begin(UiImmediateContext ui, Camera3D camera, float seconds, bool shadows = true, bool normals = false,
         bool horizon = true)
+        => Begin(ui, camera, seconds, Lighting(camera, seconds, shadows), normals, horizon);
+
+    /// <summary>The sun camera follows the view. A moving warm light picks out nearby actors.</summary>
+    public static Lighting3D Lighting(Camera3D camera, float seconds, bool shadows = true)
+        => Lighting(camera, seconds, SceneEffects.Default, shadows);
+
+    public static Lighting3D Lighting(Camera3D camera, float seconds, SceneEffects effects, bool shadows = true)
+    {
+        ArgumentNullException.ThrowIfNull(effects);
+        effects.Validate();
+        var area = camera.Viewport;
+        var center = camera.Ray(new(area.X + area.Width / 2, area.Y + area.Height / 2)).At(17);
+        var lamp = center + new Vector3(3.4f * Sin(seconds * .72f), 2, 3 * Cos(seconds * .72f));
+        var sun = Sunlight with
+        {
+            ToLight = Vector3.TransformNormal(Sunlight.ToLight, CreateRotationY(effects.SunAngle * (PI / 180))),
+            Ambient = effects.Ambient, Intensity = effects.SunIntensity
+        };
+        return sun with
+        {
+            ShadowMap = shadows && effects.Shadows && effects.ShadowStrength > 0 && sun.Intensity > 0
+                ? sun.SunShadows(center, 48, effects.ShadowStrength, effects.ShadowResolution) : default,
+            PointLight = new(lamp, 7, new(1, .56f, .19f), effects.PointIntensity),
+            PostEffects = effects.PostProcessing ? effects.Post : default
+        };
+    }
+
+    public void Begin(UiImmediateContext ui, Camera3D camera, float seconds, Lighting3D lighting, bool normals = false,
+        bool horizon = true)
     {
         _time = seconds;
-        _shadows = shadows;
         _normals = normals;
         Sky(ui, camera);
-        Batch.Begin(camera, Sunlight);
+        Batch.Begin(camera, normals ? Sunlight with { FogDensity = 0 } : lighting);
         _tint = Vector4.One;
         _root = Identity;
-        if (horizon) Horizon(camera);
+        if (horizon) Horizon();
     }
 
     public void Draw(WindpostProp prop, Matrix4x4 world, int seed = 0, UiColor? tint = null, bool current = false)
@@ -61,10 +85,10 @@ public sealed class WindpostScene
         switch (prop)
         {
             case WindpostProp.Grove or WindpostProp.Mill or WindpostProp.Port:
-                if (Batch.Camera.Visible(new(-7, -9, -7), new(7, 9, 7), world)) Island(prop, seed);
+                if (Batch.Visible(new(-7, -9, -7), new(7, 9, 7), world)) Island(prop, seed);
                 break;
             case WindpostProp.Balloon:
-                if (Batch.Camera.Visible(new(-2, -4, -2), new(2, 3, 2), world)) Balloon(seed);
+                if (Batch.Visible(new(-2, -4, -2), new(2, 3, 2), world)) Balloon(seed);
                 break;
             case WindpostProp.Ring: Ring(current); break;
             case WindpostProp.Cloud: Cloud(Vector3.Zero, 1, seed); break;
@@ -104,7 +128,7 @@ public sealed class WindpostScene
         return (v & 65535) / 65535f;
     }
 
-    private void Horizon(Camera3D camera)
+    private void Horizon()
     {
         for (int i = 0; i < 103; i++)
         {
@@ -119,7 +143,7 @@ public sealed class WindpostScene
                 if (i % 12 == 1) y += 11;
             }
             var point = new Vector3(x + 1.8f * Sin(_time * .14f + i), y, z);
-            if (camera.Visible(point - new Vector3(size * 4), point + new Vector3(size * 4), Identity))
+            if (Batch.Visible(point - new Vector3(size * 4), point + new Vector3(size * 4), Identity))
                 Cloud(point, size, i);
         }
         for (int i = 0; i < 58; i++)
@@ -217,15 +241,6 @@ public sealed class WindpostScene
 
     private void Island(WindpostProp kind, int seed)
     {
-        // The editor can rotate or scale an island. Project in its local space so the
-        // receiver stays on the grass. Avoid long shadows extending beyond the island.
-        _islandShadow = null;
-        if (_shadows && !_normals && Invert(_root, out var inverse))
-        {
-            var light = Vector3.TransformNormal(Sunlight.ToLight, inverse);
-            if (light.Y > 0 && light.X * light.X + light.Z * light.Z <= .56f * light.Y * light.Y)
-                _islandShadow = (Sunlight with { ToLight = Vector3.Normalize(light) }).ShadowPlane(.018f) * _root;
-        }
         Batch.Draw(Land, _root, Paint(0xffffff));
         for (int i = 0; i < 9; i++)
         {
@@ -271,7 +286,7 @@ public sealed class WindpostScene
     private void Pine(float x, float z, float s)
     {
         Put(Post, 0x804132, new(x, .39f * s, z), new(.2f * s, .78f * s, .2f * s));
-        Put(Cone, 0x18796b, new(x, 1.05f * s, z), new Vector3(1.35f, 1.55f, 1.35f) * s, shadow: x * x + z * z < 7.5f);
+        Put(Cone, 0x18796b, new(x, 1.05f * s, z), new Vector3(1.35f, 1.55f, 1.35f) * s);
         Put(Cone, 0x29ac75, new(x, 1.58f * s, z), new Vector3(1.1f, 1.42f, 1.1f) * s);
         Put(Cone, 0x70c862, new(x, 2 * s, z), new Vector3(.74f, 1.04f, .74f) * s);
     }
@@ -279,13 +294,13 @@ public sealed class WindpostScene
     private void Maple(float x, float z, float s)
     {
         Put(Post, 0x7b473b, new(x, .54f * s, z), new Vector3(.23f, 1.05f, .23f) * s);
-        Put(Gem, 0xff9e35, new(x, 1.28f * s, z), new Vector3(1.72f, 1.91f, 1.6f) * s, shadow: x * x + z * z < 6);
+        Put(Gem, 0xff9e35, new(x, 1.28f * s, z), new Vector3(1.72f, 1.91f, 1.6f) * s);
         Put(Gem, 0xffce49, new(x + .35f * s, 1.6f * s, z + .16f), new Vector3(1.24f, 1.34f, 1.08f) * s);
     }
 
     private void PostOffice(int seed)
     {
-        Put(Box, 0xffedbd, new(0, 1, 0), new(2.66f, 2, 2.15f), shadow: true);
+        Put(Box, 0xffedbd, new(0, 1, 0), new(2.66f, 2, 2.15f));
         Put(Box, 0xad5130, new(0, .17f, 0), new(2.73f, .34f, 2.22f));
         Put(Roof, 0xf44829, new(0, 2.68f, 0), new(4.5f, 1.62f, 4.25f), yaw: PI / 4);
         Put(Box, 0xbf4933, new(.86f, 2.88f, -.53f), new(.51f, 1.43f, .5f));
@@ -312,7 +327,7 @@ public sealed class WindpostScene
 
     private void Mill()
     {
-        Put(Tower, 0xffefca, new(0, 1.94f, 0), new(2.32f, 3.88f, 2.32f), shadow: true);
+        Put(Tower, 0xffefca, new(0, 1.94f, 0), new(2.32f, 3.88f, 2.32f));
         Put(Post, 0xca623a, new(0, .25f, 0), new(2.48f, .51f, 2.48f));
         Put(Post, 0x1c6979, new(0, 3.64f, 0), new(2.23f, .34f, 2.23f));
         Put(Cone, 0xf4482a, new(0, 4.45f, 0), new(2.61f, 1.5f, 2.61f));

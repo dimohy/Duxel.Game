@@ -97,7 +97,7 @@ public sealed partial class StudioScreen
         game.SetCamera(_camera);
         if (_session != null)
         {
-            var pad = ReadGamepad?.Invoke() ?? default;
+            var pad = ScriptedCapture ? default : ReadGamepad?.Invoke() ?? default;
             GamepadConnected = pad.Connected;
             var input = _modal ? default : _input.Read(_ui, r, pad);
             if (!_ui.IsPresentationPass) return;
@@ -114,11 +114,13 @@ public sealed partial class StudioScreen
                 }
             }
             _session.Advance(_elapsed, input);
+            if (_playEffects != null && !game.TryApplyEffects(_playEffects.Document))
+                throw new InvalidOperationException("A play preview may only change render settings.");
             _camera = Current();
         }
         else
         {
-            if (ReferenceEquals(game.Document, Editor.Document))
+            if (!ScriptedCapture && ReferenceEquals(game.Document, Editor.Document))
             {
                 if (game is WindpostGame wind) Interact3D(r, wind);
                 else Interact(r, game, fit);
@@ -258,6 +260,8 @@ public sealed partial class StudioScreen
         _drag = null;
         _spatialDrag = null;
         _field = null;
+        _effectDrag = null;
+        _playEffects?.EndGesture(cancel);
         Editor.EndGesture(cancel);
     }
 

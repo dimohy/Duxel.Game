@@ -24,6 +24,41 @@ internal static partial class Program
             """;
         var scene = SceneYaml.Parse(yaml);
         var text = SceneYaml.Write(scene);
+        Check(scene.Effects == SceneEffects.Default && !text.Contains("effects:"),
+            "Old scenes keep their render defaults and YAML shape");
+        var settings = new SceneEffects
+        {
+            SunAngle = -32, SunIntensity = 1.35f, Ambient = .44f, PointIntensity = 0,
+            Shadows = false, Particles = false, PostProcessing = false,
+            ShadowStrength = .5f, ShadowResolution = 512, Post = new(-1, .25f, .4f, .7f),
+            ParticleCount = 128, ParticleSize = 4.2f, ParticleSpeed = 0, Night = .42f, EdgeShade = .72f
+        };
+        var rendered = SceneYaml.Write(scene with { Effects = settings });
+        Check(SceneYaml.Parse(rendered).Effects == settings && SceneYaml.Write(SceneYaml.Parse(rendered)) == rendered,
+            "2D and 3D effects round-trip with stable precision");
+        foreach (string invalid in new[] { "shadowResolution: 300", "vignette: 3", "glow: NaN", "exposure: -5",
+            "unknown: 2", "shadows: yes", "particleCount: 1.1", "particleCount: -1", "particleSize: 0", "sunAngle: 360" })
+            Throws<InvalidDataException>(() => SceneYaml.Parse("scene: demo\neffects: { " + invalid + " }\nentities: []"),
+                "Reject invalid rendering parameter " + invalid);
+        var lighting = new SceneEditor(scene);
+        lighting.BeginGesture();
+        lighting.SetEffects(settings);
+        lighting.SetEffects(settings with { ShadowStrength = 0 });
+        lighting.EndGesture();
+        lighting.Undo();
+        Check(!lighting.Modified && !lighting.CanUndo && lighting.Document.Effects == SceneEffects.Default,
+            "Changing multiple effects in one gesture undoes in one step");
+        lighting.Redo();
+        var after = lighting.Document;
+        lighting.BeginGesture();
+        lighting.SetEffects(settings);
+        lighting.SetEffects(after.Effects);
+        lighting.EndGesture();
+        Check(ReferenceEquals(after, lighting.Document) && lighting.Document.Effects.ShadowStrength == 0,
+            "Returning a slider to the original value does not create history");
+        Throws<InvalidDataException>(() => lighting.SetEffects(settings with { PointIntensity = float.NaN }),
+            "Bad effect rejected before changing the document");
+        Check(ReferenceEquals(after, lighting.Document), "Keep valid scene on failed settings edit");
         Check(scene.Name == "숲의 길" && scene.Entities[0].Collider == new Vector2(32, 48) &&
             scene.Entities[0].Tint.Rgba == 0xff302010 && !scene.Entities[1].Visible &&
             SceneYaml.Write(SceneYaml.Parse(text)) == text, "YAML round-trip preserves hierarchy, color and Unicode");

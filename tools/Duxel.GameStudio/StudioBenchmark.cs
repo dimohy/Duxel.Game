@@ -13,7 +13,9 @@ internal sealed class StudioBenchmark : UiScreen, IDisposable
     private readonly record struct Frame(ulong Id, long Tick, long Tap, double Cpu, long Allocation, int Visible);
     private readonly record struct Sample(double Interval, double UiMs, double EndToEndMs, double KeyMs, double GpuMs,
         long UiBytes, long RendererBytes, ulong Upload, int Draws, int Visible,
-        int MeshInstances, int MeshDraws, long MeshTriangles, ulong GeometryBytes, ulong InstanceBytes);
+        int MeshInstances, int MeshDraws, long MeshTriangles, ulong GeometryBytes, ulong InstanceBytes,
+        int Particles, int ParticleDispatches, ulong ParticleUpload, int SpriteInstances,
+        int ShadowDraws, int PostPasses, ulong EffectBytes);
     private readonly GameSession _session;
     private StudioGame _game;
     private readonly string _folder;
@@ -55,14 +57,16 @@ internal sealed class StudioBenchmark : UiScreen, IDisposable
             if (++_observed < Warmup) continue;
             if (_observed == Warmup) { _before = GC.GetTotalMemory(false); continue; }
             if (!m.ProfilingEnabled || m.RendererAllocatedBytes == null || m.PresentationIntervalSeconds <= 0)
-                throw new InvalidOperationException("Missing profiling data. Set DUXEL_VK_PROFILE=1 before launch.");
+                throw new InvalidOperationException("Missing renderer frame metrics or presentation interval.");
             double key = f.Tap == 0 ? 0 : Stopwatch.GetElapsedTime(f.Tap, m.PresentationTimestampTicks).TotalMilliseconds;
             if (key > 0) _keysPresented++;
             _samples[_observed - Warmup - 1] = new(m.PresentationIntervalSeconds * 1000, f.Cpu,
                 Stopwatch.GetElapsedTime(f.Tick, m.PresentationTimestampTicks).TotalMilliseconds, key,
                 m.GpuRenderMicroseconds * .001, f.Allocation, m.RendererAllocatedBytes.Value,
                 m.DynamicUploadBytes + m.StagingUploadBytes, m.DrawCalls, f.Visible, m.MeshInstances, m.MeshDrawCalls,
-                m.MeshTriangles, m.MeshGeometryUploadBytes, m.MeshInstanceUploadBytes);
+                m.MeshTriangles, m.MeshGeometryUploadBytes, m.MeshInstanceUploadBytes,
+                m.GpuParticleCount, m.GpuParticleDispatches, m.GpuParticleInitialUploadBytes, m.SpriteInstances,
+                m.ShadowDrawCalls, m.MeshPostPasses, m.MeshEffectTargetBytes);
             if (_observed - Warmup != _samples.Length) continue;
             if (_game is CityGame && (_keysPresented == 0 || _keysPresented != _keysSent))
                 throw new InvalidOperationException($"Native input did not reach presentation ({_keysPresented}/{_keysSent}).");
@@ -158,6 +162,13 @@ internal sealed class StudioBenchmark : UiScreen, IDisposable
         Metric("dynamic_and_staging_upload_bytes", f => f.Upload);
         Metric("draws", f => f.Draws);
         Metric("visible", f => f.Visible);
+        if (_samples.Any(f => f.SpriteInstances > 0)) Metric("sprite_instances", f => f.SpriteInstances);
+        if (_samples.Any(f => f.Particles > 0))
+        {
+            Metric("particles", f => f.Particles);
+            Metric("particle_dispatches", f => f.ParticleDispatches);
+            Metric("particle_upload_bytes", f => f.ParticleUpload);
+        }
         if (_game is WindpostGame)
         {
             Metric("mesh_instances", f => f.MeshInstances);
@@ -165,6 +176,9 @@ internal sealed class StudioBenchmark : UiScreen, IDisposable
             Metric("mesh_triangles", f => f.MeshTriangles);
             Metric("mesh_geometry_upload_bytes", f => f.GeometryBytes);
             Metric("mesh_instance_upload_bytes", f => f.InstanceBytes);
+            Metric("shadow_draws", f => f.ShadowDraws);
+            Metric("post_passes", f => f.PostPasses);
+            Metric("mesh_effect_target_bytes", f => f.EffectBytes);
         }
     }
 

@@ -14,11 +14,21 @@ internal static partial class Program
         int closed = 0;
         using var screen = new StudioScreen(workspace: output) { ClosePlayer = () => closed++ };
         var idle = new UiInputState(new(-20, -20), false, false, false, false, false, false, 0, 0, [], [], default, default);
+        UiMeshView? meshView = null;
+        UiGpuParticleFrame? lights = null;
         void Frame(UiInputState? input = null)
         {
             context.NewFrame(new(1f / 60, new(width, height), new(1, 1)), input ?? idle, new(0, 0, width, height), UiTextSettings.Default);
             context.Render(screen);
             using var data = context.GetDrawData();
+            meshView = null;
+            lights = null;
+            foreach (var list in data.DrawLists.AsSpan())
+                foreach (ref readonly var command in list.Commands.AsSpan())
+                {
+                    if (command.UserData is UiMeshBatch mesh) meshView = mesh.View;
+                    if (command.UserData is UiGpuParticleFrame particles) lights = particles;
+                }
             if (screen.Error != null) throw new InvalidOperationException(screen.Error);
         }
         void Click(float x, float y)
@@ -213,6 +223,72 @@ internal static partial class Program
         Click(18, 110);
         Click(96, 139);
         Check(tree.Selection == 1, "Collapsing a parent hides the whole subtree");
+        screen.Open(new(StudioScenes.New("Windpost")));
+        Frame();
+        var preview = screen.Game;
+        Click(1260, 77);
+        Check(screen.ShowEffects && meshView is { ShadowMap.Enabled: true, PostEffects.Enabled: true },
+            "Select the effects tab and inspect the active mesh view");
+        var initialSun = meshView!.Value.ToLight;
+        Frame(idle with { MousePosition = new(1312, 180), LeftMousePressed = true, LeftMouseDown = true });
+        Frame(idle with { MousePosition = new(1345, 180), LeftMouseDown = true });
+        Frame(idle with { MousePosition = new(1358, 180), LeftMouseReleased = true });
+        Check(screen.Editor.Document.Effects.SunAngle > 140 && meshView?.ToLight != initialSun &&
+            ReferenceEquals(screen.Game, preview), "Lighting slider updates the active scene without rebuilding it");
+        Key(UiKey.Z, KeyModifiers.Ctrl);
+        Check(meshView?.ToLight == initialSun && !screen.Editor.CanUndo, "Undo the complete light drag");
+        Key(UiKey.Y, KeyModifiers.Ctrl);
+        Check(meshView?.ToLight != initialSun, "Redo the light drag");
+        Click(1295, 385);
+        Check(meshView?.ShadowMap.Resolution == 512, "Switch the shadow map size");
+        Click(1404, 319);
+        Click(1404, 421);
+        Check(meshView is { ShadowMap.Enabled: false, PostEffects.Enabled: false }, "Disable both offscreen effects");
+        string effectsFile = Path.Combine(output, "effects.yaml");
+        screen.Editor.Save(effectsFile);
+        screen.Open(SceneEditor.Open(effectsFile));
+        Frame();
+        Check(meshView is { ShadowMap.Enabled: false, PostEffects.Enabled: false } && screen.Editor.Document.Effects.ShadowResolution == 512,
+            "Reload a scene file and render its saved effects");
+        File.Delete(effectsFile);
+        Click(1260, 77);
+        Click(1399, 111);
+        Check(screen.Editor.Document.Effects == SceneEffects.Default && meshView is { ShadowMap.Enabled: true, PostEffects.Enabled: true },
+            "Restore default scene effects");
+        screen.Play();
+        Frame();
+        var player = screen.Game;
+        Click(1404, 319);
+        Check(ReferenceEquals(player, screen.Game) && screen.Ticks > 0 && meshView is { ShadowMap.Enabled: false } &&
+            screen.Editor.Document.Effects.Shadows, "Play preview changes stay isolated without restarting the game");
+        Key(UiKey.Z, KeyModifiers.Ctrl);
+        Check(meshView is { ShadowMap.Enabled: true }, "Play preview has separate undo");
+        Click(1404, 421);
+        Click(1399, 111);
+        Click(1404, 319);
+        screen.Stop();
+        Frame();
+        Check(meshView is { ShadowMap.Enabled: true, PostEffects.Enabled: false }, "Only explicitly applied play effects survive Stop");
+        Click(1407, 679);
+        Check(screen.ExpandedProfile, "Expand the profiler");
+        Click(1407, 76);
+        Check(!screen.ExpandedProfile, "Return from the expanded profiler");
+        screen.Open(new(StudioScenes.New("Grove")));
+        Frame();
+        var before = lights!.Snapshot;
+        Click(1260, 77);
+        Click(1300, 282);
+        Check(lights?.Snapshot.Count > 250 && lights.Snapshot.GetPreservedPrefixCount(before) == before.Count,
+            "Adding fireflies preserves the existing GPU particle prefix");
+        var changed = lights!.Snapshot;
+        Click(1340, 316);
+        Click(1250, 350);
+        Check(lights!.Radius > 4 && lights.Speed < 12 && ReferenceEquals(lights.Snapshot, changed),
+            "Particle speed and radius retain live simulation state");
+        Click(1404, 251);
+        Check(lights == null && !screen.Editor.Document.Effects.Particles, "Turn off particle simulation");
+        Key(UiKey.Z, KeyModifiers.Ctrl);
+        Check(lights != null && lights.Snapshot.Count == changed.Count, "Undo restores the chosen particle count");
         foreach (var key in StudioScenes.Templates)
         {
             screen.Open(new(StudioScenes.New(key)));

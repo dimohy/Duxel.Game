@@ -6,7 +6,7 @@
 
 Run `dotnet run --file samples/fba/LightTrail.cs` from the repository root with .NET 11. Use the arrow keys or WASD to collect five lights and **R** to start again. [LightTrail.cs](../samples/fba/LightTrail.cs) contains the simulation, an interactive camera view and the desktop entry point.
 
-For a project, reference `Duxel.Game` and the relevant desktop host (`Duxel.Windows.App`, `Duxel.Linux.App` or both). Use version 0.4.782 throughout. Add `Duxel.Game.Content` for scene files and glTF, or `Duxel.Scenes` to embed [Moonlake or Windpost](../src/Duxel.Scenes). The Duxel Gallery references the runtime and scenes directly. The game libraries depend on the UI host, so a normal Duxel app can omit all game packages.
+For a project, reference `Duxel.Game` and the relevant desktop host (`Duxel.Windows.App`, `Duxel.Linux.App` or both). Use version 0.4.783 throughout. Add `Duxel.Game.Content` for scene files and glTF, or `Duxel.Scenes` to embed [Moonlake or Windpost](../src/Duxel.Scenes). The Duxel Gallery references the runtime and scenes directly. The game libraries depend on the UI host, so a normal Duxel app can omit all game packages.
 
 ## Time and input
 
@@ -22,7 +22,7 @@ Save this as `Replay.cs` in the repository root and run `dotnet run --file Repla
 ```csharp
 #:property TargetFramework=net11.0
 #:property PublishAot=false
-#:package Duxel.Game.Content@0.4.782
+#:package Duxel.Game.Content@0.4.783
 
 using System.Numerics;
 using Duxel.Game;
@@ -73,8 +73,30 @@ Use `SceneYaml.Parse` to validate a document. Give objects unique names and decl
 | `SpriteBatch`, `TextureStore`, `TileMap` | Cache images, draw visible tiles and sprites, and check collisions when moving. Create and release textures during a presentation pass. |
 | `PhysicsWorld2D` | Simulate circles, rotated boxes and sensors at fixed intervals. See [Starfall Circuit](../tools/Duxel.GameStudio.Shared/Games/MarbleGame.cs). |
 | `Camera3D`, `MeshBatch` | Use a right-handed world with +Y up. Reuse immutable mesh geometry across frames. Group instances by geometry and material. Use projection or a picking ray to connect the camera to the UI. |
-| `GltfModel` | Load triangle meshes from `.gltf` or `.glb`. Call `CreatePose()` for each animated actor. A skin supports up to 256 joints and four influences per vertex. Use [OPAQUE or MASK materials](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#alpha-coverage). The importer rejects BLEND and morph targets. Shadows use planar projection. |
+| `GltfModel` | Load triangle meshes from `.gltf` or `.glb`. Call `CreatePose()` for each animated actor. A skin supports up to 256 joints and four influences per vertex. Use [OPAQUE or MASK materials](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#alpha-coverage). The importer rejects BLEND and morph targets. Update the same pose each frame. Skinning and alpha masks also affect the shadow map. |
 | `SoundClip`, `AudioMixer`, `GameAudioDevice` | Mix mono or stereo WAV clips with 8/16/24/32-bit PCM or 32-bit float samples. The output device uses WaveOut on Windows or PulseAudio on Linux. Dispose devices when finished. |
+
+## Reuse drawing data across frames
+
+- [SpriteBatch](../src/Duxel.Game/Graphics/SpriteBatch.cs) groups consecutive sprites that use the same texture. It passes rotated images through `AddSpriteQuadInstances` too. The GPU expands the triangles in input order, preserving transparent overlaps.
+- Keep a [TileLayer](../src/Duxel.Game/Graphics/TileLayer.cs) with your map and call `Draw(camera)` each frame. Chunks default to 16 × 16 tiles. Editing a tile invalidates its chunk. Panning reuses the overlapping chunks. Call `Invalidate()` after changing a palette or painter setting. Check `Rebuilt`, `Reused` and `ResidentChunks` to see how much work the layer did.
+- [ParticleField2D](../src/Duxel.Game/Graphics/ParticleField2D.cs) keeps positions on the GPU. Call `Draw(camera, deltaSeconds)` for each camera. They share one simulation step per frame. Pass zero while paused. Each step advances decorative effects by at most 50 ms. Particle collisions default to off. Dispose of tile layers and particle fields with the scene.
+- [MeshBatch](../src/Duxel.Game/Graphics3D/MeshBatch.cs) uses `SubmitMeshBuffer` for instances that share geometry, texture and pose. The frame takes the instance data and leaves the buffer ready for the next group. Set the shadow region with `Lighting3D.SunShadows`. Objects inside that volume can cast shadows from outside the camera view. For a separate planar projection, use `MeshBatch.Shadow`.
+
+## Save effects with a scene
+
+[SceneEffects](../src/Duxel.Game/Graphics/SceneEffects.cs) stores the settings independently of camera matrices. Older scenes can omit `effects`. Try these top-level settings in a Windpost scene.
+
+```yaml
+effects:
+  sunAngle: 35
+  pointIntensity: 0.7
+  shadowResolution: 512
+  exposure: 0.15
+  vignette: 0.2
+```
+
+Choose 256, 512, 1024 or 2048 for `shadowResolution`. Use `shadows: false` or `postProcessing: false` to disable individual passes. For 2D, use `night` and `edgeShade`. Grove also uses `particles`, `particleCount` (0–512), `particleSize` and `particleSpeed`. Call `SceneEditor.SetEffects` to record an undoable change. The writer saves only settings that differ from the defaults. [Edit effects in Studio](studio.md#edit-effects).
 
 ## Verification
 
@@ -90,3 +112,5 @@ dotnet run --project tools/Duxel.GameStudio -c Release -- --benchmark 1800 --sce
 ```
 
 Give `--verify` a new or empty directory. It writes five YAML files, an editor and play PNG per template, and `result.txt`. Inspect the images as well as the test results. Benchmark runs warm up for 60 frames and accept 120 to 10,000 measured presentations. City also posts key taps to its own window. Timing ends at the presentation call and excludes display scanout. Compare runs with the same driver, window size, rendering settings and workload.
+
+To keep the editor window open, run with `--scene Windpost` alone. The `--verify` command renders both modes for each scene and exits automatically. [DuxelFrameCapture](https://github.com/dimohy/Duxel/blob/main/src/Duxel.App/DuxelFrameCapture.cs) reads RGBA pixels from the app's Vulkan frame and saves them as PNG. Other windows and the desktop are outside the capture.

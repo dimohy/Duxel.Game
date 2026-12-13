@@ -4,20 +4,26 @@
 
 Duxel.Game은 Windows와 Linux에서 C#으로 2D·3D 게임을 만드는 엔진입니다. **게임 스튜디오**에서 네 가지 게임을 플레이하고 장면을 고쳐 보세요. 빈 장면에서 나만의 게임을 만들거나 예제로 게임 루프와 카메라, 애니메이션을 익힐 수도 있습니다.
 
+![우편물을 실은 글라이더가 금빛 고리를 지나 하늘에 떠 있는 섬으로 향하는 윈드포스트 표지 그림](docs/images/duxel-game.png)
+
 [게임 네 가지와 빈 장면](#게임-네-가지와-빈-장면) · [저장소 예제](#저장소에서-실행) · [갤러리 예제](#duxel-갤러리에서-보기) · [패키지 선택](#패키지-선택)
 
 ## 에디터 실행
 
-.NET 11 SDK와 Vulkan 드라이버가 필요합니다. Linux에서는 X11 또는 Xwayland와 DejaVu 글꼴을 준비하세요. 소리를 재생하려면 PulseAudio 호환 서비스도 필요합니다. 쓰기 권한이 있는 폴더에서 한 번 설치하면 저장소를 내려받지 않고도 네 게임을 모두 실행할 수 있습니다.
+<img src="tools/Duxel.GameStudio/Assets/Studio.png" width="56" height="56" alt="Duxel Studio 아이콘">
+
+.NET 11 SDK와 Vulkan 드라이버가 필요합니다. Linux에서는 X11 또는 Xwayland와 DejaVu 글꼴을 준비하세요. 소리를 재생하려면 PulseAudio 클라이언트 라이브러리(Ubuntu의 `libpulse0`)와 호환 오디오 서버도 필요합니다. 쓰기 권한이 있는 폴더에서 한 번 설치하면 저장소를 내려받지 않고도 네 게임을 모두 실행할 수 있습니다.
 
 ```sh
-dotnet tool install Duxel.GameStudio --version 0.4.782 --tool-path ./.tools
+dotnet tool install Duxel.GameStudio --version 0.4.783 --tool-path ./.tools
 ./.tools/duxel-studio
 ```
 
 1. 처음에는 **Lantern Grove**가 열립니다. 왼쪽에서 **Pip**을 선택하고 화면의 화살표를 끌어 출발 위치를 바꿔 보세요. **Ctrl+Z**로 되돌릴 수 있습니다.
 2. **F5**로 게임을 시작합니다. **P**로 일시 정지하거나 이어서 플레이하고, **R**로 다시 시작합니다. **Esc**를 누르면 편집하던 장면으로 돌아옵니다.
 3. **Ctrl+S**로 편집한 장면을 YAML 파일에 저장합니다. 게임은 장면의 복사본에서 진행하므로 플레이 중에 모은 별이나 지은 건물은 저장되지 않습니다. 다른 게임을 고르려면 편집 화면에서 **Ctrl+N**을 누르세요.
+
+**Effects**에서 장면의 조명과 색상을 바꿔 보세요. 게임을 실행하며 조절한 값은 **Apply**를 눌러야 편집 중인 장면에 남습니다. **Profiler**를 펼치면 프레임 시간과 메모리 사용량, 그리기 횟수를 볼 수 있습니다. [효과 편집과 성능 비교](docs/studio.ko.md#효과-편집하기)
 
 ## 게임 네 가지와 빈 장면
 
@@ -86,9 +92,10 @@ dotnet run --file samples/fba/LightTrail.cs
 [Windows 또는 Linux에서 갤러리를 실행](https://github.com/dimohy/Duxel/blob/main/README.ko.md#갤러리-실행하기)하면 갤러리가 `Duxel.Game`과 `Duxel.Scenes`를 NuGet에서 함께 받습니다.
 
 - **종합 예제 → Moonlake**에서 모범 주행을 보거나 직접 보트를 조종하세요. 경기 도중에 카메라를 바꿀 수 있습니다.
-- **렌더링 실험 → 윈드포스트 3D**에서 하늘을 끌어 풍차 주위를 둘러보세요. **섬 더 표시**를 켜고 끄면서 인스턴스 수와 그리기 묶음 수를 비교할 수 있습니다. 직접 비행하려면 스튜디오에서 **Windpost**를 선택해 **F5**를 누르세요.
+- **렌더링 실험 → 윈드포스트 3D**에서 하늘을 끌어 풍차 주위를 둘러보세요. **풍차 돌리기**를 끄고 **그림자 표시**, **점광원**, **후처리**를 하나씩 바꿔 보세요. 직접 비행하려면 스튜디오에서 **Windpost**를 선택해 **F5**를 누르세요.
+- **렌더링 실험 → 스프라이트 속도 비교**에서 별 4,096개를 고르고 **GPU 인스턴싱**을 켜면 같은 별을 그리는 두 방식의 CPU 소요 시간을 비교할 수 있습니다.
 
-![Duxel 갤러리의 윈드포스트 3D에서 풍차와 하늘섬을 렌더링하는 화면](docs/images/gallery-windpost.png)
+![한국어 갤러리의 윈드포스트 3D에서 그림자, 점광원, 후처리를 켠 모습](docs/images/gallery-windpost.ko.png)
 
 [갤러리 예제 안내](https://github.com/dimohy/Duxel/blob/main/docs/game.ko.md#갤러리에서-체험하기)에서 그림자 옵션과 예제 소스를 여는 방법을 확인하세요.
 
@@ -96,10 +103,10 @@ dotnet run --file samples/fba/LightTrail.cs
 
 | NuGet | 제공하는 기능 |
 | --- | --- |
-| [Duxel.Game](https://www.nuget.org/packages/Duxel.Game/0.4.782) | 고정 간격 시뮬레이션, 입력 기록·재생, 게임패드, 2D 물리, 소리, 스프라이트, 카메라, 3D 메시 |
-| [Duxel.Game.Content](https://www.nuget.org/packages/Duxel.Game.Content/0.4.782) | YAML 장면 편집과 실행 취소·다시 실행, glTF 2.0 모델과 골격 애니메이션 |
-| [Duxel.Scenes](https://www.nuget.org/packages/Duxel.Scenes/0.4.782) | Moonlake 경기와 윈드포스트의 섬 등 여러 앱에서 재사용할 수 있는 장면 |
-| [Duxel.GameStudio](https://www.nuget.org/packages/Duxel.GameStudio/0.4.782) | .NET 11 도구로 설치하는 게임 에디터와 플레이어 |
+| [Duxel.Game](https://www.nuget.org/packages/Duxel.Game/0.4.783) | 고정 간격 시뮬레이션, 입력 기록·재생, 게임패드, 2D 물리, 소리, 스프라이트, 카메라, 3D 메시 |
+| [Duxel.Game.Content](https://www.nuget.org/packages/Duxel.Game.Content/0.4.783) | YAML 장면 편집과 실행 취소·다시 실행, glTF 2.0 모델과 골격 애니메이션 |
+| [Duxel.Scenes](https://www.nuget.org/packages/Duxel.Scenes/0.4.783) | Moonlake 경기와 윈드포스트의 섬 등 여러 앱에서 재사용할 수 있는 장면 |
+| [Duxel.GameStudio](https://www.nuget.org/packages/Duxel.GameStudio/0.4.783) | .NET 11 도구로 설치하는 게임 에디터와 플레이어 |
 
 라이브러리는 .NET 8부터 11까지 지원합니다. 데스크톱 게임은 운영체제에 맞게 `Duxel.Windows.App`과 `Duxel.Linux.App` 중 하나 또는 둘 다 참조하세요. 솔루션은 `src`의 게임 라이브러리와 NuGet의 Duxel 호스트를 사용합니다. Light Trail은 파일 맨 위에 지정한 버전의 패키지를 사용합니다.
 

@@ -4,20 +4,26 @@
 
 Duxel.Game is a C# engine for 2D and 3D games on Windows and Linux. **Game Studio** comes with four games you can play and edit. Start with an empty scene or try the standalone examples to explore the game loop, cameras and animation.
 
+![Duxel.Game cover illustration of a Windpost glider carrying mail through a golden ring toward a floating island](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/duxel-game.png)
+
 [Four games and a blank scene](#four-games-and-a-blank-scene) · [Repository examples](#run-from-this-repository) · [Gallery examples](#explore-the-duxel-gallery) · [Packages](#pick-a-package)
 
 ## Try the editor
 
-Install the .NET 11 SDK and a Vulkan driver. On Linux, use X11 or Xwayland, DejaVu fonts and a PulseAudio-compatible service for sound. Install Game Studio once in a writable folder. All four games come with the tool, so you can play without cloning the repository.
+<img src="https://raw.githubusercontent.com/dimohy/Duxel.Game/main/tools/Duxel.GameStudio/Assets/Studio.png" width="56" height="56" alt="Duxel Studio icon">
+
+Install the .NET 11 SDK and a Vulkan driver. On Linux, use X11 or Xwayland, DejaVu fonts and, for sound, the PulseAudio client library (`libpulse0` on Ubuntu) and a compatible audio server. Install Game Studio once in a writable folder. All four games come with the tool, so you can play without cloning the repository.
 
 ```sh
-dotnet tool install Duxel.GameStudio --version 0.4.782 --tool-path ./.tools
+dotnet tool install Duxel.GameStudio --version 0.4.783 --tool-path ./.tools
 ./.tools/duxel-studio
 ```
 
 1. Game Studio opens **Lantern Grove**. Select **Pip** on the left and drag an arrow to change the starting position. Press **Ctrl+Z** to undo the move.
 2. Press **F5** to play, **P** to pause or resume and **R** to restart. Press **Esc** to return to editing.
 3. Save your scene as YAML with **Ctrl+S**. Game Studio plays a copy. Collecting stars or building houses in play mode leaves the saved scene unchanged. Press **Ctrl+N** in the editor to pick another game.
+
+Adjust lighting and color in **Effects**. While playing, click **Apply** to keep a preview in the editable scene. Expand **Profiler** to inspect frame times, memory and draw counts. [Edit effects and compare frame costs](https://github.com/dimohy/Duxel.Game/blob/main/docs/studio.md#edit-effects).
 
 ## Four games and a blank scene
 
@@ -86,9 +92,10 @@ Move the mint green gem with **WASD** or the arrow keys. Collect the gem marked 
 [Run Gallery on Windows or Linux](https://github.com/dimohy/Duxel/blob/main/README.md#run-the-gallery). NuGet restores both `Duxel.Game` and `Duxel.Scenes` with Gallery.
 
 - **Combined examples → Moonlake** lets you watch a perfect run or race the boat yourself. Switch cameras during the race.
-- **Rendering experiments → Windpost 3D** lets you drag the sky to orbit the windmill. Toggle **More islands** and compare instance and batch counts. To fly the route yourself, select **Windpost** in Game Studio and press **F5**.
+- **Rendering experiments → Windpost 3D** lets you drag the sky to orbit the windmill. Turn off **Turn windmill** and compare **Cast shadows**, **Point light** and **Post-processing** separately. To fly the route yourself, select **Windpost** in Game Studio and press **F5**.
+- In **Rendering experiments → Sprite throughput**, select 4,096 stars and enable **GPU instancing** to compare the CPU cost of building the same scene two ways.
 
-![The windmill and floating islands in the Gallery’s Windpost 3D rendering demo](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/gallery-windpost.png)
+![Windpost 3D with shadows, point lighting and post-processing in the English Gallery](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/gallery-windpost.png)
 
 See the [Gallery guide](https://github.com/dimohy/Duxel/blob/main/docs/game.md#play-the-gallery-examples) to explore shadows and open the example source files.
 
@@ -96,10 +103,10 @@ See the [Gallery guide](https://github.com/dimohy/Duxel/blob/main/docs/game.md#p
 
 | NuGet | Use it for |
 | --- | --- |
-| [Duxel.Game](https://www.nuget.org/packages/Duxel.Game/0.4.782) | Fixed-step simulation, recording and replay, gamepads, 2D physics, sound, sprites, cameras and 3D meshes |
-| [Duxel.Game.Content](https://www.nuget.org/packages/Duxel.Game.Content/0.4.782) | YAML scenes, undo and redo, glTF 2.0 meshes and skeletal animation |
-| [Duxel.Scenes](https://www.nuget.org/packages/Duxel.Scenes/0.4.782) | Reusable scenes including the Moonlake race and the Windpost islands |
-| [Duxel.GameStudio](https://www.nuget.org/packages/Duxel.GameStudio/0.4.782) | .NET 11 editor and player installed as a local tool |
+| [Duxel.Game](https://www.nuget.org/packages/Duxel.Game/0.4.783) | Fixed-step simulation, recording and replay, gamepads, 2D physics, sound, sprites, cameras and 3D meshes |
+| [Duxel.Game.Content](https://www.nuget.org/packages/Duxel.Game.Content/0.4.783) | YAML scenes, undo and redo, glTF 2.0 meshes and skeletal animation |
+| [Duxel.Scenes](https://www.nuget.org/packages/Duxel.Scenes/0.4.783) | Reusable scenes including the Moonlake race and the Windpost islands |
+| [Duxel.GameStudio](https://www.nuget.org/packages/Duxel.GameStudio/0.4.783) | .NET 11 editor and player installed as a local tool |
 
 The libraries target .NET 8 through 11. Reference `Duxel.Windows.App`, `Duxel.Linux.App` or both in a desktop game. The solution builds the game libraries under `src` and restores the Duxel hosts from NuGet. Light Trail uses the package versions pinned at the top of its file.
 

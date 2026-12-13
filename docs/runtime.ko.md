@@ -6,7 +6,7 @@
 
 .NET 11을 설치한 뒤 저장소 루트에서 `dotnet run --file samples/fba/LightTrail.cs`를 실행합니다. 방향키나 WASD로 불빛 다섯 개를 모으세요. **R**로 다시 시작할 수 있습니다. [LightTrail.cs](../samples/fba/LightTrail.cs) 파일 하나에서 게임 규칙과 카메라, 데스크톱 앱을 시작하는 코드를 함께 살펴볼 수 있습니다.
 
-프로젝트에서 사용하려면 `Duxel.Game`과 운영체제에 맞는 호스트를 참조하세요. `Duxel.Windows.App`과 `Duxel.Linux.App`을 함께 참조할 수도 있습니다. 모두 0.4.782 버전을 사용하세요. 장면 파일과 glTF 모델을 불러올 때는 `Duxel.Game.Content`가 필요합니다. [Moonlake와 윈드포스트](../src/Duxel.Scenes)를 넣으려면 `Duxel.Scenes`를 추가하세요. Duxel 갤러리는 게임 런타임과 장면 라이브러리를 직접 참조합니다. 게임을 쓰지 않는 Duxel 앱은 게임 패키지를 설치할 필요가 없습니다.
+프로젝트에서 사용하려면 `Duxel.Game`과 운영체제에 맞는 호스트를 참조하세요. `Duxel.Windows.App`과 `Duxel.Linux.App`을 함께 참조할 수도 있습니다. 모두 0.4.783 버전을 사용하세요. 장면 파일과 glTF 모델을 불러올 때는 `Duxel.Game.Content`가 필요합니다. [Moonlake와 윈드포스트](../src/Duxel.Scenes)를 넣으려면 `Duxel.Scenes`를 추가하세요. Duxel 갤러리는 게임 런타임과 장면 라이브러리를 직접 참조합니다. 게임을 쓰지 않는 Duxel 앱은 게임 패키지를 설치할 필요가 없습니다.
 
 ## 시간과 입력 처리
 
@@ -22,7 +22,7 @@
 ```csharp
 #:property TargetFramework=net11.0
 #:property PublishAot=false
-#:package Duxel.Game.Content@0.4.782
+#:package Duxel.Game.Content@0.4.783
 
 using System.Numerics;
 using Duxel.Game;
@@ -73,8 +73,30 @@ sealed class Walk : GameBehavior
 | `SpriteBatch`, `TextureStore`, `TileMap` | 이미지를 보관하고 화면에 보이는 타일과 스프라이트를 그립니다. 물체를 옮길 때 충돌을 검사할 수 있습니다. 텍스처를 만들거나 해제할 때는 화면을 그리는 단계에서 처리하세요. |
 | `PhysicsWorld2D` | 원과 회전한 상자의 충돌을 일정한 간격으로 계산합니다. 센서로 물체의 진입을 감지할 수 있습니다. [Starfall Circuit](../tools/Duxel.GameStudio.Shared/Games/MarbleGame.cs)을 참고하세요. |
 | `Camera3D`, `MeshBatch` | 위쪽이 +Y인 오른손 좌표계를 사용합니다. 프레임마다 같은 메시를 재사용하고 모양과 재질이 같은 물체를 묶어 그리세요. 투영과 광선으로 화면 위치와 3D 물체를 연결할 수 있습니다. |
-| `GltfModel` | `.gltf`와 `.glb`에서 삼각형 메시를 읽습니다. 움직이는 물체마다 `CreatePose()`를 호출하세요. 스킨당 관절은 최대 256개이며 한 정점에 관절 4개까지 영향을 줄 수 있습니다. [OPAQUE 또는 MASK 재질](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#alpha-coverage)을 사용하세요. BLEND 재질과 모프 타깃은 지원하지 않습니다. 그림자는 평면에 투영합니다. |
+| `GltfModel` | `.gltf`와 `.glb`에서 삼각형 메시를 읽습니다. 움직이는 물체마다 `CreatePose()`를 호출하세요. 스킨당 관절은 최대 256개이며 한 정점에 관절 4개까지 영향을 줄 수 있습니다. [OPAQUE 또는 MASK 재질](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#alpha-coverage)을 사용하세요. BLEND 재질과 모프 타깃은 지원하지 않습니다. 움직이는 물체는 프레임마다 같은 자세 객체를 갱신합니다. 관절과 알파 마스크가 그림자에도 반영됩니다. |
 | `SoundClip`, `AudioMixer`, `GameAudioDevice` | 8·16·24·32비트 PCM 또는 32비트 실수 형식의 모노·스테레오 WAV를 섞어 재생합니다. Windows에서는 WaveOut, Linux에서는 PulseAudio를 사용합니다. 사용이 끝나면 장치를 해제하세요. |
+
+## 같은 데이터를 여러 프레임에서 그리기
+
+- [SpriteBatch](../src/Duxel.Game/Graphics/SpriteBatch.cs)는 같은 텍스처를 쓰는 스프라이트를 입력 순서대로 모읍니다. 회전한 이미지도 `AddSpriteQuadInstances`로 보내고 GPU에서 삼각형을 만듭니다. 투명한 물체를 그릴 때는 앞뒤 순서가 바뀌지 않도록 주의하세요.
+- [TileLayer](../src/Duxel.Game/Graphics/TileLayer.cs)를 지도와 함께 만들어 두고 프레임마다 `Draw(camera)`를 호출하세요. 기본 구역은 16×16칸입니다. 타일을 바꾸면 해당 구역만 다시 그리고, 카메라를 이동할 때는 겹치는 구역을 재사용합니다. 색상표나 그리는 규칙을 바꾼 뒤에는 `Invalidate()`를 호출하세요. `Rebuilt`, `Reused`, `ResidentChunks`로 결과를 확인할 수 있습니다.
+- [ParticleField2D](../src/Duxel.Game/Graphics/ParticleField2D.cs)는 입자 위치를 GPU에 보관합니다. 카메라별로 `Draw(camera, deltaSeconds)`를 호출해도 한 프레임에 한 번만 시뮬레이션합니다. 일시 정지 중에는 0초를 전달하세요. 장식용 입자는 한 번에 최대 50ms만 진행하며 기본적으로 서로 충돌하지 않습니다. 장면을 닫을 때 타일 레이어와 입자 필드를 해제하세요.
+- [MeshBatch](../src/Duxel.Game/Graphics3D/MeshBatch.cs)는 같은 도형, 텍스처와 골격 자세를 공유하는 인스턴스를 `SubmitMeshBuffer`로 넘깁니다. 현재 프레임이 데이터를 넘겨받으면 비워진 버퍼에 다음 묶음을 채울 수 있습니다. `Lighting3D.SunShadows`로 그림자를 계산할 영역을 정하세요. 빛이 비추는 영역에는 카메라 밖에서 그림자를 드리우는 물체도 남습니다. 바닥 한 면에 투영할 때는 `MeshBatch.Shadow`를 별도로 사용할 수 있습니다.
+
+## 장면 파일에 효과 저장하기
+
+[SceneEffects](../src/Duxel.Game/Graphics/SceneEffects.cs)는 카메라에 따라 바뀌는 행렬을 제외한 효과 설정을 보관합니다. 기존 장면은 `effects`가 없어도 열립니다. 다음 예시는 윈드포스트 장면의 최상위에 넣습니다.
+
+```yaml
+effects:
+  sunAngle: 35
+  pointIntensity: 0.7
+  shadowResolution: 512
+  exposure: 0.15
+  vignette: 0.2
+```
+
+`shadowResolution`은 256, 512, 1024, 2048 중 하나입니다. `shadows: false`나 `postProcessing: false`로 각 효과를 끌 수 있습니다. 2D에서는 `night`와 `edgeShade`, 등불 숲에서는 `particles`, `particleCount`(0~512), `particleSize`, `particleSpeed`도 사용할 수 있습니다. `SceneEditor.SetEffects`로 변경하면 되돌리기 이력에 남고, 저장할 때 기본값과 다른 설정만 기록합니다. [게임 스튜디오에서 직접 조절하기](studio.ko.md#효과-편집하기)
 
 ## 검증 방법
 
@@ -90,3 +112,5 @@ dotnet run --project tools/Duxel.GameStudio -c Release -- --benchmark 1800 --sce
 ```
 
 `--verify`에는 새 폴더나 빈 폴더를 지정하세요. YAML 파일 5개, 템플릿마다 편집·실행 화면을 한 장씩 담은 PNG 파일 10개, `result.txt`가 생깁니다. 검사 결과와 화면을 함께 살펴보세요. 성능 검사는 처음 60프레임을 제외하고 120~10,000프레임을 측정합니다. City는 실행한 창에 키 입력도 보냅니다. 시간은 화면 표시를 요청하는 시점까지 측정하므로 모니터에 나타날 때까지 걸리는 시간은 포함하지 않습니다. 드라이버와 창 크기, 렌더링 설정, 실행 조건을 맞춰 비교하세요.
+
+일반 편집 창을 열려면 `--verify`를 빼고 `--scene Windpost`만 전달하세요. `--verify`는 장면마다 편집과 실행 화면을 그린 후 자동으로 종료합니다. [DuxelFrameCapture](https://github.com/dimohy/Duxel/blob/main/src/Duxel.App/DuxelFrameCapture.cs)가 앱의 Vulkan 프레임에서 RGBA 픽셀을 읽어 PNG로 저장합니다. 바탕 화면이나 다른 앱은 캡처하지 않습니다.

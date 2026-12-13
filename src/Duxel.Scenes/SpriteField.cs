@@ -38,6 +38,9 @@ public sealed class SpriteField
                 draw.AddImage(texture, star.Min, star.Max, star.UvMin, star.UvMax, star.Tint);
     }
 
+    public void SubmitInstances(UiDrawListBuilder draw, UiTextureId texture)
+        => draw.AddSpriteInstances(texture, _stars);
+
     private static float Hash01(uint value)
     {
         value = unchecked((value ^ (value >> 16)) * 0x45d9f3bu);

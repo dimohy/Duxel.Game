@@ -1,8 +1,8 @@
 <Project>
   <PropertyGroup>
     <DuxelTargetFrameworks>net8.0;net9.0;net10.0;net11.0</DuxelTargetFrameworks>
-    <DuxelVersion>0.4.782</DuxelVersion>
-    <DuxelRuntimeVersion Condition="'$(DuxelRuntimeVersion)' == ''">0.4.782</DuxelRuntimeVersion>
+    <DuxelVersion>0.4.783</DuxelVersion>
+    <DuxelRuntimeVersion Condition="'$(DuxelRuntimeVersion)' == ''">0.4.783</DuxelRuntimeVersion>
     <Version>$(DuxelVersion)</Version>
     <Authors>dimohy</Authors>
     <RepositoryUrl>https://github.com/dimohy/Duxel.Game</RepositoryUrl>

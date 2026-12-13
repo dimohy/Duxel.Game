@@ -10,5 +10,6 @@
     <None Include="buildTransitive/Duxel.Game.targets" Pack="true" PackagePath="buildTransitive/" />
     <None Include="Runtime/FixedStepClock.cs;Runtime/InputTape.cs;Runtime/GameInput.cs" Pack="true" PackagePath="game-sources/" />
     <None Include="Graphics3D/*.cs" Pack="true" PackagePath="game-sources/" />
+    <None Include="Graphics/SceneEffects.cs" Pack="true" PackagePath="game-sources/" />
   </ItemGroup>
 </Project>

@@ -1,9 +1,9 @@
 #:property TargetFramework=net11.0
 #:property PublishAot=false
 #:property SelfContained=false
-#:package Duxel.Game@0.4.782
-#:package Duxel.Windows.App@0.4.782
-#:package Duxel.Linux.App@0.4.782
+#:package Duxel.Game@0.4.783
+#:package Duxel.Windows.App@0.4.783
+#:package Duxel.Linux.App@0.4.783
 
 using System.Numerics;
 using Duxel.App;

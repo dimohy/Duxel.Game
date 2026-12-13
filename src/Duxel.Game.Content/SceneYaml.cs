@@ -17,11 +17,12 @@ public static class SceneYaml
         try
         {
             var root = SceneReader.Parse(text);
-            root.Allow("scene", "template", "duration", "entities");
+            root.Allow("scene", "template", "duration", "effects", "entities");
             var nodes = root.Required("entities").List().Items.Select(ReadNode).ToImmutableArray();
             return new SceneDocument(root.Required("scene").Scalar().Text, nodes)
             {
                 Template = root.Optional("template")?.Scalar().Text ?? "Canvas",
+                Effects = ReadEffects(root.Optional("effects")?.Map()),
                 Duration = root.Optional("duration") is { } duration ? Number(duration) : 4
             }.Validate();
         }
@@ -68,6 +69,67 @@ public static class SceneYaml
         float.TryParse(value.Scalar().Text, NumberStyles.Float, CultureInfo.InvariantCulture, out float f) && float.IsFinite(f)
             ? f : throw new InvalidDataException($"Expected a finite number at line {value.Start.Line}.");
 
+    private static SceneEffects ReadEffects(SceneMapping? map)
+    {
+        var d = SceneEffects.Default;
+        if (map is null) return d;
+        map.Allow("sunAngle", "sunIntensity", "ambient", "pointIntensity", "shadowStrength", "shadowResolution",
+            "shadows", "postProcessing", "particles",
+            "exposure", "saturation", "vignette", "glow", "particleCount", "particleSize", "particleSpeed", "night", "edgeShade");
+        bool Enabled(string key, bool fallback) => map.Optional(key)?.Scalar().Text switch
+        {
+            null => fallback, "true" => true, "false" => false, _ => throw new InvalidDataException($"Expected true or false for {key}.")
+        };
+        float Get(string key, float fallback) => map.Optional(key) is { } value ? Number(value) : fallback;
+        int Integer(string key, int fallback)
+        {
+            if (map.Optional(key) is not { } value) return fallback;
+            return int.TryParse(value.Scalar().Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int result)
+                ? result : throw new InvalidDataException($"Expected an integer for {key} at line {value.Start.Line}.");
+        }
+        return d with
+        {
+            Shadows = Enabled("shadows", d.Shadows), PostProcessing = Enabled("postProcessing", d.PostProcessing),
+            Particles = Enabled("particles", d.Particles),
+            SunAngle = Get("sunAngle", d.SunAngle), SunIntensity = Get("sunIntensity", d.SunIntensity),
+            Ambient = Get("ambient", d.Ambient), PointIntensity = Get("pointIntensity", d.PointIntensity),
+            ShadowStrength = Get("shadowStrength", d.ShadowStrength), ShadowResolution = Integer("shadowResolution", d.ShadowResolution),
+            Post = new(Get("exposure", d.Post.Exposure), Get("saturation", d.Post.Saturation),
+                Get("vignette", d.Post.Vignette), Get("glow", d.Post.Glow)),
+            ParticleCount = Integer("particleCount", d.ParticleCount), ParticleSize = Get("particleSize", d.ParticleSize),
+            ParticleSpeed = Get("particleSpeed", d.ParticleSpeed), Night = Get("night", d.Night), EdgeShade = Get("edgeShade", d.EdgeShade)
+        };
+    }
+
+    private static void WriteEffects(StringBuilder output, SceneEffects effects)
+    {
+        var d = SceneEffects.Default;
+        if (effects == d) return;
+        output.AppendLine("effects:");
+        if (!effects.Shadows) output.AppendLine("  shadows: false");
+        if (!effects.PostProcessing) output.AppendLine("  postProcessing: false");
+        if (!effects.Particles) output.AppendLine("  particles: false");
+        void Write(string key, float value, float baseline)
+        {
+            if (value != baseline) output.Append("  ").Append(key).Append(": ").AppendLine(value.ToString("R", CultureInfo.InvariantCulture));
+        }
+        Write("sunAngle", effects.SunAngle, d.SunAngle);
+        Write("sunIntensity", effects.SunIntensity, d.SunIntensity);
+        Write("ambient", effects.Ambient, d.Ambient);
+        Write("pointIntensity", effects.PointIntensity, d.PointIntensity);
+        Write("shadowStrength", effects.ShadowStrength, d.ShadowStrength);
+        Write("shadowResolution", effects.ShadowResolution, d.ShadowResolution);
+        Write("exposure", effects.Post.Exposure, d.Post.Exposure);
+        Write("saturation", effects.Post.Saturation, d.Post.Saturation);
+        Write("vignette", effects.Post.Vignette, d.Post.Vignette);
+        Write("glow", effects.Post.Glow, d.Post.Glow);
+        Write("particleCount", effects.ParticleCount, d.ParticleCount);
+        Write("particleSize", effects.ParticleSize, d.ParticleSize);
+        Write("particleSpeed", effects.ParticleSpeed, d.ParticleSpeed);
+        Write("night", effects.Night, d.Night);
+        Write("edgeShade", effects.EdgeShade, d.EdgeShade);
+    }
+
     private static Vector2 Pair(SceneValue source)
     {
         var items = source.List().Items;
@@ -112,6 +174,7 @@ public static class SceneYaml
         output.AppendLine("scene: " + Quote(scene.Name));
         output.AppendLine("template: " + Quote(scene.Template));
         output.AppendLine("duration: " + scene.Duration.ToString("R", CultureInfo.InvariantCulture));
+        WriteEffects(output, scene.Effects);
         output.AppendLine(scene.Entities.IsEmpty ? "entities: []" : "entities:");
         foreach (var n in scene.Entities)
         {

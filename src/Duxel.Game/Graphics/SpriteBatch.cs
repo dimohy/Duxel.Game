@@ -58,7 +58,7 @@ public sealed class SpriteAnimation
 /// </summary>
 public sealed class SpriteBatch
 {
-    private readonly UiSprite[] _buffer;
+    private readonly UiSpriteQuad[] _buffer;
     private UiDrawListBuilder? _draw;
     private UiTextureId _texture;
     private int _pending;
@@ -71,7 +71,7 @@ public sealed class SpriteBatch
     public SpriteBatch(int capacity = 1024)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
-        _buffer = new UiSprite[capacity];
+        _buffer = new UiSpriteQuad[capacity];
     }
 
     public void Begin(UiDrawListBuilder draw, UiCamera2D camera)
@@ -90,13 +90,9 @@ public sealed class SpriteBatch
     {
         if (_draw == null) throw new InvalidOperationException("Begin a batch before drawing.");
         if (bounds.Width <= 0 || bounds.Height <= 0 || !Visible(bounds)) { ++Culled; return; }
-        // Never sort transparent sprites. Only adjacent, same-texture images can be merged.
-        if (_pending != 0 && (_texture != source.Texture || _pending == _buffer.Length)) Flush();
-        _texture = source.Texture;
         var min = Camera.WorldToScreen(new(bounds.X, bounds.Y));
         var max = new UiVector2(min.X + bounds.Width * Camera.Zoom, min.Y + bounds.Height * Camera.Zoom);
-        _buffer[_pending++] = new(min, max, source.Min, source.Max, color);
-        ++Submitted;
+        Queue(source, min, new(max.X, min.Y), max, new(min.X, max.Y), color);
     }
 
     /// <summary>Pivot is a fraction of the sprite size. Rotation and non-uniform scale are supported.</summary>
@@ -121,12 +117,17 @@ public sealed class SpriteBatch
         var min = Vector2.Min(Vector2.Min(a, b), Vector2.Min(c, d));
         var max = Vector2.Max(Vector2.Max(a, b), Vector2.Max(c, d));
         if (!Visible(new(min.X, min.Y, max.X - min.X, max.Y - min.Y))) { ++Culled; return; }
-        Flush();
         UiVector2 Screen(Vector2 v) => Camera.WorldToScreen(new(v.X, v.Y));
-        _draw.AddImageQuad(source.Texture, Screen(a), Screen(b), Screen(c), Screen(d),
-            source.Min, new(source.Max.X, source.Min.Y), source.Max, new(source.Min.X, source.Max.Y), color);
+        Queue(source, Screen(a), Screen(b), Screen(c), Screen(d), color);
+    }
+
+    private void Queue(SpriteRegion source, UiVector2 a, UiVector2 b, UiVector2 c, UiVector2 d, UiColor color)
+    {
+        // Never sort transparent sprites. Rotated quads share the same ordered stream.
+        if (_pending != 0 && (_texture != source.Texture || _pending == _buffer.Length)) Flush();
+        _texture = source.Texture;
+        _buffer[_pending++] = new(a, b, c, d, source.Min, source.Max, color);
         ++Submitted;
-        ++Batches;
     }
 
     private bool Visible(UiRect r)
@@ -139,7 +140,7 @@ public sealed class SpriteBatch
     public void Flush()
     {
         if (_pending == 0) return;
-        _draw!.AddSprites(_texture, _buffer.AsSpan(0, _pending));
+        _draw!.AddSpriteQuadInstances(_texture, _buffer.AsSpan(0, _pending));
         ++Batches;
         _pending = 0;
     }

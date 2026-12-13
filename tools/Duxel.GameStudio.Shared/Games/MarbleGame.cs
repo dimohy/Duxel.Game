@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Numerics;
+using Duxel.Core;
 using Duxel.Game;
 using Duxel.Game.Content;
 
@@ -61,6 +62,9 @@ public sealed class MarbleGame : StudioGame
     private readonly Body2D?[] _bodies;
     private readonly int _player = -1;
     private readonly double[] _hits;
+    private readonly Layer _board = new();
+    private readonly Dictionary<int, Layer> _scenery = [];
+    private readonly (Matrix3x2 World, bool Hot)[] _appearance;
     private readonly Vector2[] _trail = new Vector2[24];
     private int _head;
     private int _marbles, _gates;
@@ -77,6 +81,7 @@ public sealed class MarbleGame : StudioGame
     {
         _bodies = new Body2D[Transforms.Length];
         _hits = new double[_bodies.Length];
+        _appearance = new (Matrix3x2, bool)[_bodies.Length];
         Array.Fill(_hits, -100);
         for (int i = 0; i < Transforms.Length; i++)
         {
@@ -157,12 +162,22 @@ public sealed class MarbleGame : StudioGame
     public override void Draw(StudioCanvas graphics, bool playing)
     {
         var ink = new OrbitArt(graphics, Camera, (float)Seconds);
-        ink.Board();
+        if (_board.Begin(graphics.Ui, Camera))
+        {
+            try { ink.Board(); }
+            finally { graphics.Ui.EndLayer(); }
+        }
+        ink.Stars();
         VisibleCount = 0;
         for (int i = 0; i < _bodies.Length; i++)
         {
             var node = Document.Entities[i];
             if (!node.Visible || i == _player) continue;
+            if (Stationary(node))
+            {
+                i = DrawScenery(graphics.Ui, ink, i) - 1;
+                continue;
+            }
             if (_bodies[i]?.Enabled == false)
             {
                 ink.Burst(Transforms[i].Translation, (float)(Seconds - _hits[i]));
@@ -171,9 +186,81 @@ public sealed class MarbleGame : StudioGame
             ink.Draw(node, Transforms[i], Stars == Total, Seconds - _hits[i] < .15);
             VisibleCount++;
         }
-        if (_player < 0) return;
-        if (playing) ink.Trail(_trail, _head);
-        ink.Draw(Document.Entities[_player], Transforms[_player], false, false);
-        VisibleCount++;
+        if (_player >= 0)
+        {
+            if (playing) ink.Trail(_trail, _head);
+            ink.Draw(Document.Entities[_player], Transforms[_player], false, false);
+            VisibleCount++;
+        }
+        DrawAtmosphere(graphics);
+    }
+
+    // Preserve painter order around animated nodes and custom textures. A flash,
+    // a changed parent transform or scrubbing a key invalidates only its run.
+    private static bool Stationary(SceneNode node) => node.Texture == null &&
+        node.Kind is "Rail" or "Pin" or "Moon" or "Bumper";
+
+    private int DrawScenery(UiImmediateContext ui, OrbitArt ink, int first)
+    {
+        if (!_scenery.TryGetValue(first, out var layer)) _scenery.Add(first, layer = new());
+        int end = first;
+        for (; end < _bodies.Length && Stationary(Document.Entities[end]); end++)
+        {
+            if (!Document.Entities[end].Visible) continue;
+            var current = (Transforms[end], Seconds - _hits[end] < .15);
+            if (_appearance[end] != current)
+            {
+                _appearance[end] = current;
+                layer.Version++;
+            }
+            VisibleCount++;
+        }
+        if (layer.Begin(ui, Camera))
+        {
+            try
+            {
+                for (int i = first; i < end; i++)
+                    if (Document.Entities[i].Visible)
+                        ink.Draw(Document.Entities[i], _appearance[i].World, false, _appearance[i].Hot);
+            }
+            finally { ui.EndLayer(); }
+        }
+        return end;
+    }
+
+    private sealed class Layer : IDisposable
+    {
+        private static long _sequence;
+        private readonly string _id = $"orbit/{Interlocked.Increment(ref _sequence)}";
+        private UiImmediateContext? _owner;
+        private UiCamera2D _view;
+        internal long Version;
+
+        internal bool Begin(UiImmediateContext ui, UiCamera2D camera)
+        {
+            if (!ReferenceEquals(_owner, ui))
+            {
+                _owner?.RemoveLayer(_id);
+                _owner = ui;
+            }
+            if (_view.Viewport != camera.Viewport || _view.Center != camera.Center || _view.Zoom != camera.Zoom)
+            {
+                _view = camera;
+                Version++;
+            }
+            var options = new UiLayerOptions(false, 1, default) { ContentVersion = Version, FontAtlasIndependent = true };
+            if (ui.TryReplayLayer(_id, options)) return false;
+            if (ui.BeginLayer(_id, options)) return true;
+            ui.EndLayer();
+            return false;
+        }
+
+        public void Dispose() => _owner?.RemoveLayer(_id);
+    }
+
+    public override void Dispose()
+    {
+        _board.Dispose();
+        foreach (var layer in _scenery.Values) layer.Dispose();
     }
 }
