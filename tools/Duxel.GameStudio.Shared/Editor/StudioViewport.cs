@@ -25,28 +25,32 @@ public sealed partial class StudioScreen
     {
         Box(r, Surface);
         float y = r.Y + 5, x = r.X + 7;
-        if (Playing)
+        if (r.Width < 55) return;
+        if (Playing && r.Width >= 170)
         {
             Dot(x + 10, y + 15, 4, Paused ? Gold : Mint);
             Label(new(x + 22, y, r.Width - 159, 30), $"{(Paused ? "Paused" : "Game")}    /    {Game!.Controls}", Text, 13);
-            if (Button(new(r.X + r.Width - 123, y, 74, 30), _muted ? "Unmute" : "Mute", selected: _muted))
+            if (Button(new(r.X + r.Width - 123, y, 74, 30), _muted ? "Unmute" : "Mute", selected: _muted, action: "Toggle sound",
+                hint: _muted ? "Unmute  ·  M" : "Mute  ·  M"))
                 ToggleSound();
         }
-        else
+        else if (!Playing && r.Width >= 170)
         {
-            if (Button(new(x, y, 34, 30), "", Icon.Move, _tool == Tool.Move)) _tool = Tool.Move;
-            if (Button(new(x + 37, y, 34, 30), "", Icon.Rotate, _tool == Tool.Rotate)) _tool = Tool.Rotate;
-            if (Button(new(x + 74, y, 34, 30), "", Icon.Scale, _tool == Tool.Scale)) _tool = Tool.Scale;
+            if (Button(new(x, y, 34, 30), "", Icon.Move, _tool == Tool.Move, action: "Move", hint: "Move  ·  W")) _tool = Tool.Move;
+            if (Button(new(x + 37, y, 34, 30), "", Icon.Rotate, _tool == Tool.Rotate, action: "Rotate", hint: "Rotate  ·  E")) _tool = Tool.Rotate;
+            if (Button(new(x + 74, y, 34, 30), "", Icon.Scale, _tool == Tool.Scale, action: "Scale", hint: "Scale  ·  R")) _tool = Tool.Scale;
             if (r.Width >= 415)
             {
                 Line(x + 117, y + 6, x + 117, y + 24, Edge);
-                if (Button(new(x + 125, y, 34, 30), "", Icon.Grid, _grid)) _grid = !_grid;
+                if (Button(new(x + 125, y, 34, 30), "", Icon.Grid, _grid, action: "Show grid")) _grid = !_grid;
                 if (Button(new(x + 164, y, 51, 30), "Snap", selected: _snap)) _snap = !_snap;
-                if (Button(new(r.X + r.Width - 163, y, 65, 30), $"{_zoom:P0}", accent: Text)) ResetCamera();
+                if (Button(new(r.X + r.Width - 163, y, 65, 30), $"{_zoom:P0}", action: "Reset view")) ResetCamera();
             }
-            if (Button(new(r.X + r.Width - 87, y, 34, 30), "", Icon.Focus)) FrameSelection();
+            if (r.Width >= 210 && Button(new(r.X + r.Width - 87, y, 34, 30), "", Icon.Focus,
+                action: "Frame selection", hint: "Frame selection  ·  F")) FrameSelection();
         }
-        if (Button(new(r.X + r.Width - 45, y, 34, 30), "", Icon.Expand, _maximize))
+        if (Button(new(r.X + r.Width - 45, y, 34, 30), "", Icon.Expand, _maximize, action: "Focus view",
+            hint: _maximize ? "Restore panels  ·  F11" : "Focus view  ·  F11"))
             _maximize = !_maximize;
     }
 

@@ -10,7 +10,7 @@ public sealed partial class StudioScreen
     private string? _field;
     private float _fieldX, _fieldStart;
     private int _panelScroll;
-    private bool _showLog;
+    private static readonly string[] TintNames = ["White", "Amber", "Coral", "Violet", "Blue", "Mint"];
     private static readonly UiColor[] Swatches =
         [new(255,255,255), new(250,203,116), new(255,146,137), new(188,154,255), new(128,201,255), new(129,240,194)];
 
@@ -23,10 +23,7 @@ public sealed partial class StudioScreen
             Diagnostics(r);
             return;
         }
-        if (Button(new(x - 2, y + 7, 84, 27), "Inspector", selected: !ShowEffects, quiet: true))
-            ShowEffects = false;
-        if (Button(new(x + 86, y + 7, 68, 27), "Effects", selected: ShowEffects, quiet: true))
-            ShowEffects = true;
+        ShowEffects = PanelTabs(x - 2, y, "Inspector", "Effects", ShowEffects);
         var node = Editor.Selected;
         if (w >= 234)
             Label(new(x + 158, y, w - 158, 42), ShowEffects ? Editor.Document.Template : node?.Kind ?? "",
@@ -34,7 +31,7 @@ public sealed partial class StudioScreen
         y += 42;
         float metrics = Math.Clamp(MathF.Floor(r.Height * .265f), 162, 211);
         var body = new UiRect(r.X, y, r.Width, r.Height - 42 - metrics);
-        _draw.PushClipRect(body);
+        _ui.PushClipRect(body, true);
         if (ShowEffects) EffectsPanel(body);
         else if (node == null)
         {
@@ -48,12 +45,14 @@ public sealed partial class StudioScreen
             y -= _panelScroll;
             // Clip input along with the drawing commands for scrolled-out fields.
             bool locked = _modal;
-            _modal |= Playing || !Contains(body, _mouse);
+            _modal |= Playing;
             var name = new UiRect(x, y, w - 37, 33);
-            Box(name, Hot(name, UiMouseCursor.TextInput) ? Hover : Field, 4);
+            var rename = Interact(name, "Rename object", hint: "Rename object  ·  F2", cursor: UiMouseCursor.TextInput);
+            FrameControl(name, rename, field: true);
             Label(new(x + 10, y, w - 54, 33), node.Name, Text, 14);
-            if (_click && Over(name)) Rename();
-            if (Button(new(x + w - 33, y, 33, 33), "", node.Visible ? Icon.Eye : Icon.Hidden))
+            if (rename.Activated) Rename();
+            if (Button(new(x + w - 33, y, 33, 33), "", node.Visible ? Icon.Eye : Icon.Hidden,
+                action: "Toggle visibility", hint: node.Visible ? "Hide object" : "Show object"))
                 Editor.Replace(node with { Visible = !node.Visible });
             y += 46;
             Line(x, y, x + w, y, Edge);
@@ -139,10 +138,11 @@ public sealed partial class StudioScreen
             {
                 float cx = x + 64 + step * (i + .5f);
                 var slot = new UiRect(cx - step / 2, y, step, 29);
-                bool hot = Hot(slot);
-                if (hot || node.Tint == Swatches[i]) _draw.AddCircle(new(cx, y + 14), 10, Blue, 24, 1.5f);
+                var tint = Interact(slot, TintNames[i]);
+                FocusRing(slot, tint);
+                if (tint.Hovered || node.Tint == Swatches[i]) _draw.AddCircle(new(cx, y + 14), 10, Blue, 24, 1.5f);
                 Dot(cx, y + 14, 7, Swatches[i]);
-                if (hot && _click) Editor.Replace(node with { Tint = Swatches[i] });
+                if (tint.Activated) Editor.Replace(node with { Tint = Swatches[i] });
             }
             if (content > body.Height)
             {
@@ -152,7 +152,7 @@ public sealed partial class StudioScreen
             _modal = locked;
             if (_field != null && !_down) EndDrag();
         }
-        _draw.PopClipRect();
+        _ui.PopClipRect();
         Diagnostics(new(r.X, r.Y + r.Height - metrics, r.Width, metrics));
     }
 
@@ -160,11 +160,11 @@ public sealed partial class StudioScreen
     {
         Label(new(x, y, 62, 29), name, Muted, 13);
         var r = new UiRect(x + 65, y, w - 65, 29);
-        bool hot = Hot(r);
-        Box(r, hot ? Hover : Surface, 4);
+        var choice = Interact(r, name);
+        FrameControl(r, choice);
         Label(new(r.X + 10, y, r.Width - 32, 29), value, Text, 13);
-        Glyph(Icon.Arrow, r.X + r.Width - 15, y + 14, Muted);
-        return hot && _click;
+        Glyph(Icon.Arrow, r.X + r.Width - 15, y + 14.5f, Muted);
+        return choice.Activated;
     }
 
     private Vector2 Pair(string name, Vector2 value, float x, float y, float w, float speed, float lo, float hi)
@@ -183,7 +183,7 @@ public sealed partial class StudioScreen
             string axis = i switch { 0 => "X", 1 => "Y", _ => "Z" };
             string key = name + axis;
             var hot = Hot(rect, UiMouseCursor.ResizeEW);
-            Box(rect, hot || _field == key ? Hover : Field, 4);
+            FrameControl(rect, new(false, hot, _field == key), field: true);
             Label(new(rect.X + 5, y, 11, 29), axis, i == 0 ? Coral : i == 1 ? Mint : Blue, 11);
             Label(new(rect.X + 16, y, rect.Width - 20, 29), value[i].ToString("0.##", CultureInfo.InvariantCulture),
                 Text, 12, UiItemHorizontalAlign.Center);

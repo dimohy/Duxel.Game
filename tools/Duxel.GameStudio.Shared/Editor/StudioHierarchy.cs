@@ -113,11 +113,14 @@ public sealed partial class StudioScreen
     {
         Box(r with { Width = r.Width - 1 }, Panel);
         float x = r.X, y = r.Y, w = r.Width;
-        Label(new(x + 15, y, w - 118, 42), "Hierarchy", Text, 15);
-        if (Button(new(x + w - 106, y + 7, 31, 28), "", Icon.Search, _filter != "", quiet: true)) Filter();
-        if (Button(new(x + w - 73, y + 7, 31, 28), "", Icon.Copy, enabled: !Playing && Editor.Selected != null, quiet: true))
+        Label(new(x + 15, y, w - 124, 42), "Hierarchy", Text, 15);
+        if (Button(new(x + w - 106, y + 7, 31, 28), "", Icon.Search, _filter != "", quiet: true,
+            action: "Find object", hint: "Find object  ·  Ctrl+F")) Filter();
+        if (Button(new(x + w - 73, y + 7, 31, 28), "", Icon.Copy, enabled: !Playing && Editor.Selected != null,
+            quiet: true, action: "Duplicate", hint: "Duplicate object  ·  Ctrl+D"))
             Duplicate();
-        if (Button(new(x + w - 40, y + 7, 31, 28), "", Icon.Minus, enabled: !Playing && Editor.Selected != null, quiet: true))
+        if (Button(new(x + w - 40, y + 7, 31, 28), "", Icon.Minus, enabled: !Playing && Editor.Selected != null,
+            quiet: true, action: "Delete", hint: "Delete object  ·  Del"))
             Editor.Delete();
 
         y += 42;
@@ -125,7 +128,7 @@ public sealed partial class StudioScreen
         float limit = r.Y + r.Height - tray;
         if (_filter != "")
         {
-            if (Button(new(x + 10, y, w - 20, 28), _filter, Icon.Cross, true)) { _filter = ""; _listStart = 0; }
+            if (Button(new(x + 10, y, w - 20, 28), _filter, Icon.Cross, true, action: "Clear filter")) { _filter = ""; _listStart = 0; }
             y += 32;
         }
         var region = new UiRect(x, y, w - 1, limit - y);
@@ -187,7 +190,7 @@ public sealed partial class StudioScreen
         Line(x, y, x + w, y, Edge);
         Label(new(x + 15, y, w - 103, 41), "Assets", Text, 15);
         bool spatial = Editor.Document.Template == "Windpost";
-        if (Button(new(x + w - 97, y + 6, 84, 29), spatial ? "Model" : "Image", Icon.Plus, enabled: !Playing, quiet: true))
+        if (Button(new(x + w - 97, y + 6, 84, 29), spatial ? "Model" : "Image", Icon.Plus, enabled: !Playing, action: "Import asset"))
         {
             if (spatial) ModelAsset(true); else ImageAsset(true);
         }
@@ -195,15 +198,18 @@ public sealed partial class StudioScreen
         float cell = (w - 25) / 4;
         float height = (tray - 50) * .5f;
         var palette = Palette;
+        _ui.PushID("Assets");
         for (int i = 0; i < palette.Length; i++)
         {
             var tile = new UiRect(x + 11 + i % 4 * cell, y + i / 4 * height, cell - 4, height - 5);
-            bool hot = !Playing && Hot(tile);
-            Box(tile, hot ? Hover : Field, 5);
+            var add = Interact(tile, palette[i], !Playing);
+            Box(tile, add.Held ? Checked : add.Hovered ? Hover : Field, 5);
+            FocusRing(tile, add);
             Thumbnail(palette[i], new(tile.X, tile.Y + 1, tile.Width, tile.Height - 19));
-            Label(new(tile.X, tile.Y + tile.Height - 21, tile.Width, 18), palette[i], hot ? Text : Muted, 11, UiItemHorizontalAlign.Center);
-            if (hot && _click) AddProp(palette[i]);
+            Label(new(tile.X, tile.Y + tile.Height - 21, tile.Width, 18), palette[i], add.Hovered ? Text : Muted, 11, UiItemHorizontalAlign.Center);
+            if (add.Activated) AddProp(palette[i]);
         }
+        _ui.PopID();
     }
 
     private void Duplicate()

@@ -68,11 +68,13 @@ public sealed partial class StudioScreen
         bool hasTrack = node != null && !node.Keys.IsEmpty;
         bool atKey = hasTrack && KeyIndex(node!, _time) != -1;
         float duration = Editor.Document.Duration;
-        if (Button(new(x, y, 30, 27), "", _animate ? Icon.Pause : Icon.Play, _animate, !Playing, Mint))
+        if (Button(new(x, y, 30, 27), "", _animate ? Icon.Pause : Icon.Play, _animate, !Playing, Mint,
+            action: "Preview animation", hint: _animate ? "Pause animation" : "Preview animation"))
             _animate = !_animate;
-        if (Button(new(x + 34, y, 28, 27), "", Icon.Back, enabled: hasTrack && !Playing)) NextKey(-1);
-        if (Button(new(x + 66, y, 28, 27), "", Icon.Next, enabled: hasTrack && !Playing)) NextKey(1);
-        if (Button(new(x + 100, y, 102, 27), atKey ? "Remove" : "Add key", Icon.Key, atKey, node != null && !Playing, Gold))
+        if (Button(new(x + 34, y, 28, 27), "", Icon.Back, enabled: hasTrack && !Playing, action: "Previous key")) NextKey(-1);
+        if (Button(new(x + 66, y, 28, 27), "", Icon.Next, enabled: hasTrack && !Playing, action: "Next key")) NextKey(1);
+        if (Button(new(x + 100, y, 102, 27), atKey ? "Remove" : "Add key", Icon.Key, atKey, node != null && !Playing, Gold,
+            action: "Toggle key", hint: atKey ? "Remove key  ·  K" : "Add key  ·  K"))
             ToggleKey();
         if (_animate && !Playing)
         {
@@ -81,7 +83,7 @@ public sealed partial class StudioScreen
         }
         float time = Playing ? (float)(Game!.Seconds % duration) : _time;
         if (w > 446) Label(new(x + 217, y, w - 377, 27), node?.Name ?? "Timeline", Muted, 13);
-        if (Button(new(x + w - 147, y, 147, 27), $"{time:F2} s   /   {duration:0.##} s", enabled: !Playing, quiet: true))
+        if (Button(new(x + w - 147, y, 147, 27), $"{time:F2} s   /   {duration:0.##} s", enabled: !Playing, quiet: true, action: "Edit duration"))
             Prompt("Duration", "Loop length in seconds", FormattableString.Invariant($"{duration:R}"), text =>
             {
                 float value = float.Parse(text, System.Globalization.CultureInfo.InvariantCulture);

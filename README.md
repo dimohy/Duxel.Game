@@ -15,7 +15,7 @@ Duxel.Game is a C# engine for 2D and 3D games on Windows and Linux. **Game Studi
 Install the .NET 11 SDK and a Vulkan driver. On Linux, use X11 or Xwayland, DejaVu fonts and, for sound, the PulseAudio client library (`libpulse0` on Ubuntu) and a compatible audio server. Install Game Studio once in a writable folder. All four games come with the tool, so you can play without cloning the repository.
 
 ```sh
-dotnet tool install Duxel.GameStudio --version 0.4.783 --tool-path ./.tools
+dotnet tool install Duxel.GameStudio --version 0.4.785 --tool-path ./.tools
 ./.tools/duxel-studio
 ```
 
@@ -106,7 +106,7 @@ See the [Gallery guide](https://github.com/dimohy/Duxel/blob/main/docs/game.md#p
 | [Duxel.Game](https://www.nuget.org/packages/Duxel.Game/0.4.783) | Fixed-step simulation, recording and replay, gamepads, 2D physics, sound, sprites, cameras and 3D meshes |
 | [Duxel.Game.Content](https://www.nuget.org/packages/Duxel.Game.Content/0.4.783) | YAML scenes, undo and redo, glTF 2.0 meshes and skeletal animation |
 | [Duxel.Scenes](https://www.nuget.org/packages/Duxel.Scenes/0.4.783) | Reusable scenes including the Moonlake race and the Windpost islands |
-| [Duxel.GameStudio](https://www.nuget.org/packages/Duxel.GameStudio/0.4.783) | .NET 11 editor and player installed as a local tool |
+| [Duxel.GameStudio](https://www.nuget.org/packages/Duxel.GameStudio/0.4.785) | .NET 11 editor and player installed as a local tool |
 
 The libraries target .NET 8 through 11. Reference `Duxel.Windows.App`, `Duxel.Linux.App` or both in a desktop game. The solution builds the game libraries under `src` and restores the Duxel hosts from NuGet. Light Trail uses the package versions pinned at the top of its file.
 

@@ -20,8 +20,6 @@ public sealed partial class StudioScreen
         if (_effectDrag == null && Over(body)) _effectsScroll -= (int)(_ui.GetMouseWheel() * row);
         _effectsScroll = Math.Clamp(_effectsScroll, 0, (int)Math.Max(0, height - body.Height));
         float x = body.X + 16, y = body.Y - _effectsScroll, w = body.Width - 32;
-        bool locked = _modal;
-        _modal |= !Contains(body, _mouse);
         if (Playing)
         {
             Label(new(x, y, w - 64, 28), "Play preview", Gold, 13);
@@ -89,7 +87,6 @@ public sealed partial class StudioScreen
         Label(new(x, y, w, 24), Playing ? "Stop discards unapplied changes." : "Drag a slider or click a value.", Muted, 12);
         if (height > body.Height)
             Box(new(body.X + body.Width - 6, body.Y + _effectsScroll * body.Height / height, 3, body.Height * body.Height / height), Edge, 1);
-        _modal = locked;
         if (_effectDrag != null && !_down) EndDrag();
 
         bool Section(string title, bool? on)
@@ -99,10 +96,12 @@ public sealed partial class StudioScreen
             y += row;
             if (on is not bool enabled) return false;
             var track = new UiRect(x + w - 37, y - 26, 36, 18);
-            bool hot = Hot(track);
+            var toggle = Interact(new(track.X - 4, track.Y - 5, 44, 28), title);
+            bool hot = toggle.Hovered || toggle.Held;
             Box(track, enabled ? new UiColor(41, 137, 119) : hot ? Hover : Edge, 9);
             Dot(track.X + (enabled ? 27 : 9), track.Y + 9, 6, enabled || hot ? Text : Muted);
-            return hot && _click;
+            FocusRing(track, toggle);
+            return toggle.Activated;
         }
 
         void Slider(string title, float value, float min, float max, float step,
@@ -111,7 +110,7 @@ public sealed partial class StudioScreen
             var track = new UiRect(x + 80, y, w - 137, 28);
             var field = new UiRect(x + w - 46, y, 46, 27);
             bool hot = enabled && Hot(track, UiMouseCursor.ResizeEW);
-            bool numeric = enabled && Hot(field, UiMouseCursor.TextInput);
+            var numeric = Interact(field, title, enabled, cursor: UiMouseCursor.TextInput);
             if (hot && _click)
             {
                 editor.BeginGesture();
@@ -129,7 +128,7 @@ public sealed partial class StudioScreen
                     value = result;
                 }
             }
-            if (numeric && _click)
+            if (numeric.Activated)
                 EditEffect(title, value, min, max, step == 1, change);
 
             Label(new(x, y, 76, 28), title, enabled ? Muted : Dim, 13);
@@ -138,7 +137,7 @@ public sealed partial class StudioScreen
             Box(new(track.X, y + 12, track.Width, 4), Edge, 2);
             Box(new(track.X, y + 12, knob - track.X, 4), color, 2);
             Dot(knob, y + 14, hot || _effectDrag == title ? 6 : 5, color);
-            Box(field, numeric ? Hover : Field, 4);
+            FrameControl(field, numeric, enabled: enabled, field: true);
             Label(field, value.ToString("0.##", CultureInfo.InvariantCulture), enabled ? Text : Dim, 12, UiItemHorizontalAlign.Center);
             y += row;
         }

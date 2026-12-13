@@ -52,6 +52,54 @@ internal static partial class Program
             context.Render(target);
             using var data = context.GetDrawData();
         }
+
+        var run = idle with { MousePosition = new(675, 28) };
+        Frame(run with { LeftMousePressed = true, LeftMouseDown = true });
+        Check(!screen.Playing, "Pressing Play alone does not start a session");
+        Frame(idle with { LeftMouseReleased = true });
+        Check(!screen.Playing, "Releasing outside Play cancels the click");
+        Frame(idle with { LeftMousePressed = true, LeftMouseDown = true });
+        Frame(run with { LeftMouseReleased = true });
+        Check(!screen.Playing, "Releasing over Play after pressing elsewhere does nothing");
+        Click(740, 27);
+        Click(780, 27);
+        Check(!screen.Playing && !screen.Paused, "Disabled Pause and Stop do not change edit mode");
+        Key(UiKey.Tab);
+        Key(UiKey.Enter);
+        Check(screen.Playing, "Tab reaches Play and Enter starts a session");
+        var running = screen.Game;
+        Key(UiKey.Space);
+        Key(UiKey.Enter);
+        Check(screen.Playing && ReferenceEquals(screen.Game, running), "Play mode keeps Space and Enter for the game");
+        Click(740, 27);
+        Check(screen.Paused, "The pause button remains available during play");
+        Click(780, 27);
+        Check(!screen.Playing, "Stop returns to the editor");
+        Frame();
+        Key(UiKey.Tab);
+        Frame(idle with { KeyEvents = [new(UiKey.Space, true, default)] });
+        Check(!screen.Playing, "Keyboard button waits for Space release");
+        Frame(idle with { KeyEvents = [new(UiKey.Space, false, default)] });
+        Check(screen.Playing, "Space release activates the focused button once");
+        screen.Stop();
+        Frame();
+        var console = idle with { MousePosition = new(1254, 680) };
+        Batch(screen, console with { LeftMouseDown = true, LeftMousePressed = true },
+            console with { LeftMouseReleased = true });
+        Check(screen.ShowConsole, "Fast Console press and release activates only that tab");
+        Key(UiKey.Tab, KeyModifiers.Shift);
+        Key(UiKey.Space);
+        Check(!screen.ShowConsole, "Shift+Tab and Space return to the Profiler tab");
+        Click(1411, 680);
+        Check(screen.ExpandedProfile, "Expand diagnostics from the Profiler toolbar");
+        Click(1411, 76);
+        Check(!screen.ExpandedProfile, "Restore the inspector from expanded diagnostics");
+        Key(UiKey.F2);
+        Click(675, 28);
+        Check(!screen.Playing, "A modal prompt blocks the editor toolbar");
+        Key(UiKey.Escape);
+        Frame();
+
         var map = new GameInputMap();
         GameInput result = default;
         int passes = 0;

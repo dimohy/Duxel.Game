@@ -6,6 +6,11 @@ internal static partial class Program
 
     public static int Main(string[] args)
     {
+        if (args is ["--studio-controls", var directory])
+        {
+            StudioControlTests(directory);
+            return 0;
+        }
         RuntimeTests();
         GamepadTests();
         GraphicsTests();
@@ -29,6 +34,7 @@ internal static partial class Program
             MeshGpuTests();
             MeshEffectTests(1);
             MeshEffectTests(4);
+            StudioControlTests();
         }
         Console.WriteLine($"PASS {_passes} game checks.");
         return 0;

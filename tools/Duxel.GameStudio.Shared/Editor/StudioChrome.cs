@@ -13,8 +13,25 @@ public sealed partial class StudioScreen
     private enum Icon { Play, Pause, Stop, Undo, Redo, New, Open, Save, Plus, Minus, Copy,
         Eye, Hidden, Focus, Move, Scale, Rotate, Arrow, Grid, Search, Key, Expand, Check, Cross, Back, Next }
 
-    private void Label(UiRect r, string label, UiColor color, float size = 14, UiItemHorizontalAlign align = UiItemHorizontalAlign.Left) =>
-        _ui.DrawTextAligned(r, label, color, align, UiItemVerticalAlign.Center, size);
+    // PushFontSize takes an explicit logical size. Respect the user's text scale first,
+    // then shrink only captions which would collide with their neighbours.
+    private (float Size, float Width) CaptionSize(string text, float size, float width, float height)
+    {
+        float target = Math.Clamp(size * _ui.TextScale, size, Math.Max(size, height - 5));
+        float advance = _ui.CalcTextSize(text, target).X;
+        if (advance <= width) return (target, advance);
+        float minimum = Math.Min(size, 11);
+        float fit = Math.Max(minimum, MathF.Floor(target * width / advance * 2) * .5f);
+        return (fit, _ui.CalcTextSize(text, fit).X);
+    }
+
+    private void Label(UiRect r, string label, UiColor color, float size = 14, UiItemHorizontalAlign align = UiItemHorizontalAlign.Left)
+    {
+        if (label.Length == 0 || r.Width <= 0 || r.Height <= 0) return;
+        if (_ui.TextScale > 1 || r.Width < 95)
+            size = CaptionSize(label, size, r.Width - 2, r.Height).Size;
+        _ui.DrawTextAligned(r, label, color, align, UiItemVerticalAlign.InkCenter, size);
+    }
 
     private void Box(UiRect r, UiColor color, float radius = 0)
     {
@@ -30,27 +47,12 @@ public sealed partial class StudioScreen
 
     private static bool Contains(UiRect r, UiVector2 p) =>
         p.X >= r.X && p.Y >= r.Y && p.X < r.X + r.Width && p.Y < r.Y + r.Height;
-    private bool Over(UiRect r) => !_modal && Contains(r, _mouse);
+    private bool Over(UiRect r) => !_modal && Contains(r, _mouse) && Contains(_draw.GetClipRect(), _mouse);
     private bool Hot(UiRect r, UiMouseCursor cursor = UiMouseCursor.Hand)
     {
         if (!Over(r)) return false;
         _ui.SetMouseCursor(cursor);
         return true;
-    }
-
-    private bool Button(UiRect r, string title, Icon? icon = null, bool selected = false, bool enabled = true,
-        UiColor? accent = null, bool quiet = false)
-    {
-        bool hot = enabled && Hot(r);
-        if (!quiet || selected || hot) Box(r, hot ? Hover : selected ? Active : Surface, 5);
-        var color = !enabled ? Dim : accent ?? (selected ? Blue : hot ? Text : Muted);
-        if (icon != null) Glyph(icon.Value, r.X + (title.Length > 0 ? 17 : r.Width / 2), r.Y + r.Height / 2, color);
-        if (title.Length > 0)
-        {
-            if (icon == null) Label(r, title, color, 13, UiItemHorizontalAlign.Center);
-            else Label(new(r.X + 31, r.Y, r.Width - 34, r.Height), title, color, 13);
-        }
-        return hot && _click;
     }
 
     private void Glyph(Icon icon, float x, float y, UiColor color)
@@ -109,34 +111,57 @@ public sealed partial class StudioScreen
     private void Header(float width, bool narrow)
     {
         Box(new(0, 0, width, 55), Panel);
-        if (_ui.TryGetWindowIcon(out var icon))
+        if (width >= 238 && _ui.TryGetWindowIcon(out var icon))
         {
             icon.Prepare(_ui, UiImageEffects.Default);
             _draw.AddImage(icon.TextureId, new(10, 8), new(50, 48), new(0, 0), new(1, 1), StudioCanvas.White);
         }
-        if (width > 565) Label(new(55, 0, 134, 55), "Duxel Studio", Text, 19);
+        if (width > 565) Label(new(55, 0, 118, 55), "Duxel Studio", Text, 19);
+        if (width < 118) return;
+        float start = MathF.Round(Math.Max(width >= 238 ? 53 : 5, width / 2 - 82));
+        bool compact = width < 182;
+        float run = compact ? 33 : 80;
+        if (compact) start = MathF.Round((width - 107) * .5f);
+        if (Button(new(start, 11, run, 33), compact ? "" : Playing ? "Retry" : "Play", Icon.Play,
+            action: "Run scene", hint: Playing ? "Restart scene  ·  R" : "Play scene  ·  F5", primary: true))
+            TryPlay();
+        float cell = compact ? 33 : 38;
+        if (Button(new(start + run + 4, 11, cell, 33), "", Icon.Pause, Paused, Playing, Gold,
+            action: "Pause", hint: Paused ? "Resume  ·  P" : "Pause  ·  P")) Pause();
+        if (Button(new(start + run + cell + 8, 11, cell, 33), "", Icon.Stop, false, Playing, Coral,
+            action: "Stop", hint: "Stop  ·  Esc")) Stop();
+
         if (!narrow)
         {
             Line(185, 15, 185, 40, Edge);
             if (Editor.Modified) Dot(201, 27, 3, Gold);
-            var title = new UiRect(211, 8, Math.Max(80, width * .5f - 317), 39);
-            Label(title, Editor.Document.Name, Muted, 15);
-            if (!Playing && Hot(title) && _click) EditTitle();
+            var title = new UiRect(205, 10, start - 220, 35);
+            var edit = Interact(title, "Edit scene name", !Playing, cursor: UiMouseCursor.TextInput);
+            FrameControl(title, edit, quiet: true);
+            Label(new(title.X + 6, title.Y, title.Width - 12, title.Height), Editor.Document.Name, Muted, 15);
+            if (edit.Activated) EditTitle();
         }
-        float start = Math.Max(53, width / 2 - 85);
-        if (Button(new(start, 11, 80, 33), Playing ? "Retry" : "Play", Icon.Play, Playing, accent: Mint))
-            TryPlay();
-        if (Button(new(start + 84, 11, 38, 33), "", Icon.Pause, Paused, Playing, Gold)) Pause();
-        if (Button(new(start + 126, 11, 38, 33), "", Icon.Stop, false, Playing, Coral)) Stop();
-        if (width < 760) return;
-        float x = width - 281;
-        var history = CurrentHistory;
-        if (Button(new(x, 11, 34, 33), "", Icon.Undo, enabled: history?.CanUndo == true, quiet: true)) history!.Undo();
-        if (Button(new(x + 36, 11, 34, 33), "", Icon.Redo, enabled: history?.CanRedo == true, quiet: true)) history!.Redo();
-        Line(x + 80, 15, x + 80, 40, Edge);
-        if (Button(new(x + 90, 11, 36, 33), "", Icon.New, enabled: !Playing)) NewScene();
-        if (Button(new(x + 130, 11, 36, 33), "", Icon.Open, enabled: !Playing)) AskOpen();
-        if (Button(new(x + 170, 11, 72, 33), "Save", Icon.Save, true, !Playing)) Save();
-        if (Button(new(x + 243, 11, 25, 33), "", Icon.Arrow, true, !Playing)) Save(true);
+
+        float x = width - 286;
+        if (width >= 760)
+        {
+            var history = CurrentHistory;
+            if (Button(new(x, 11, 34, 33), "", Icon.Undo, enabled: history?.CanUndo == true,
+                quiet: true, action: "Undo", hint: "Undo  ·  Ctrl+Z")) history!.Undo();
+            if (Button(new(x + 36, 11, 34, 33), "", Icon.Redo, enabled: history?.CanRedo == true,
+                quiet: true, action: "Redo", hint: "Redo  ·  Ctrl+Y")) history!.Redo();
+            Line(x + 80, 15, x + 80, 40, Edge);
+        }
+        if (width >= 580)
+        {
+            if (Button(new(x + 90, 11, 36, 33), "", Icon.New, enabled: !Playing,
+                action: "New", hint: "New scene  ·  Ctrl+N")) NewScene();
+            if (Button(new(x + 130, 11, 36, 33), "", Icon.Open, enabled: !Playing,
+                action: "Open", hint: "Open scene  ·  Ctrl+O")) AskOpen();
+        }
+        if (width < 420) return;
+        if (Button(new(x + 170, 11, 72, 33), "Save", Icon.Save, true, !Playing, hint: "Save  ·  Ctrl+S")) Save();
+        if (Button(new(x + 245, 11, 29, 33), "", Icon.Arrow, true, !Playing,
+            action: "Save as", hint: "Save as  ·  Ctrl+Shift+S")) Save(true);
     }
 }
