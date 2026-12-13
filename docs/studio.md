@@ -6,6 +6,14 @@ Run `./.tools/duxel-studio` from the folder where you installed the tool. Game S
 
 ![Lantern Grove with Pip selected in the editor](images/grove-editor.png)
 
+## Use the toolbar and tabs
+
+Hover over a button to see its function and any shortcut in the status bar. To cancel a click, move the pointer outside the button before releasing it.
+
+In edit mode, **Tab** and **Shift+Tab** move between buttons. A bright outline shows which button has keyboard focus. Press **Enter** or press and release **Space** to activate it. During play, the game receives **Space** and **Enter**.
+
+Switch between **Inspector** and **Effects** at the top right, and between **Profiler** and **Console** below. When the window is narrower than 920 or shorter than 595 logical pixels, Studio hides the side panels and timeline. Enlarge the window to restore them. In a larger window, **F11** toggles the expanded viewport.
+
 ## Make your first change
 
 1. Select **Pip**. Press **F** to center the view. Press **W** and drag either arrow to move along one axis. Drag a number in the inspector for finer control, or double-click it to type a value.

@@ -91,28 +91,34 @@ public sealed partial class StudioScreen
     private readonly StudioProfiler _profiler = new();
     public bool ExpandedProfile { get; set; }
     private int _profileScroll;
+    public bool ShowConsole { get; private set; }
     public int ProfileSamples => _profiler.Count;
 
     private void LiveLabel(UiRect area, string text, UiColor color, UiItemHorizontalAlign align = UiItemHorizontalAlign.Left)
-        => _ui.DrawTextAlignedWithShortCache(area, text, color, align, UiItemVerticalAlign.Center, 12);
+    {
+        // Rapidly changing metrics stay on the short-lived cache, including during scaling.
+        float size = Math.Clamp(12 * _ui.TextScale, 12, Math.Clamp(area.Width / 9, 12, 15));
+        _ui.DrawTextAlignedWithShortCache(area, text, color, align, UiItemVerticalAlign.InkCenter, size);
+    }
 
     private void Diagnostics(UiRect area)
     {
         float x = area.X + 14, y = area.Y, w = area.Width - 28;
         Line(area.X, y, area.X + area.Width, y, Edge);
-        if (Button(new(x, y + 7, 73, 27), "Profiler", selected: !_showLog, quiet: true)) _showLog = false;
-        if (Button(new(x + 77, y + 7, 70, 27), "Console", selected: _showLog, quiet: true)) _showLog = true;
-        if (!_showLog && Button(new(x + w - 62, y + 7, 28, 27), "", _profiler.Frozen ? Icon.Play : Icon.Pause,
-            selected: _profiler.Frozen, accent: _profiler.Frozen ? Gold : Muted, quiet: true))
+        ShowConsole = PanelTabs(x, y, "Profiler", "Console", ShowConsole);
+        if (!ShowConsole && Button(new(x + w - 62, y + 7, 28, 27), "", _profiler.Frozen ? Icon.Play : Icon.Pause,
+            selected: _profiler.Frozen, accent: _profiler.Frozen ? Gold : Muted, quiet: true,
+            action: "Freeze profiler", hint: _profiler.Frozen ? "Resume profiling" : "Freeze profiler"))
             _profiler.Frozen = !_profiler.Frozen;
-        if (Button(new(x + w - 30, y + 7, 28, 27), "", ExpandedProfile ? Icon.Cross : Icon.Expand, quiet: true))
+        if (Button(new(x + w - 30, y + 7, 28, 27), "", ExpandedProfile ? Icon.Cross : Icon.Expand, quiet: true,
+            action: "Expand diagnostics", hint: ExpandedProfile ? "Restore side panel" : "Expand diagnostics"))
         {
             ExpandedProfile = !ExpandedProfile;
             _profileScroll = 0;
             return;
         }
         y += 40;
-        if (_showLog)
+        if (ShowConsole)
         {
             int lines = (int)((area.Height - 44) / 22);
             if (_log.Count == 0) Label(new(x, y, w, 24), "Ready", Mint, 12);

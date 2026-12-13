@@ -125,7 +125,7 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
         _loaded = null;
         _time = 0;
         _listStart = 0;
-        ShowEffects = ExpandedProfile = _showLog = false;
+        ShowEffects = ExpandedProfile = ShowConsole = false;
         _panelScroll = _effectsScroll = 0;
         _profiler.Reset();
         _filter = "";
@@ -199,6 +199,7 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
         _draw = ui.GetWindowDrawList();
         _canvas ??= new(ui);
         _mouse = ui.GetMousePos();
+        _pointerHint = _focusHint = null;
         if (Interlocked.Exchange(ref _closePending, 0) != 0 && _dialog == null)
         {
             EndDrag();
@@ -256,11 +257,14 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
         {
             Box(new(0, bottom, size.X, foot), Panel);
             Dot(16, bottom + 15, 3.5f, _error == null ? Mint : Coral);
-            Label(new(29, bottom, size.X * .56f, foot), _error ?? _message, _error == null ? Muted : Coral, 12);
+            string? hint = _pointerHint ?? _focusHint;
+            float statusWidth = size.X < 500 ? size.X - 40 : size.X * .59f - 29;
+            Label(new(29, bottom, statusWidth, foot), _error ?? hint ?? _message,
+                _error != null ? Coral : hint != null ? Text : Muted, 12);
             var info = narrow ? "Enlarge window for panels" :
                 Playing ? "P   Pause       R   Restart       Esc   Stop" : Game is WindpostGame ?
                 "Right drag   Orbit      Shift + right drag   Pan      F   Focus" : "Wheel   Zoom       Right drag   Pan       F5   Play       F11   Focus";
-            Label(new(size.X * .6f, bottom, size.X * .4f - 16, foot), info, Muted, 12, UiItemHorizontalAlign.Right);
+            if (size.X >= 500) Label(new(size.X * .6f, bottom, size.X * .4f - 16, foot), info, Muted, 12, UiItemHorizontalAlign.Right);
         }
         if (_dialog != null) Dialog(screen);
         _unsaved = Editor.Modified;

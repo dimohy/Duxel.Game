@@ -15,7 +15,7 @@ Duxel.Game은 Windows와 Linux에서 C#으로 2D·3D 게임을 만드는 엔진�
 .NET 11 SDK와 Vulkan 드라이버가 필요합니다. Linux에서는 X11 또는 Xwayland와 DejaVu 글꼴을 준비하세요. 소리를 재생하려면 PulseAudio 클라이언트 라이브러리(Ubuntu의 `libpulse0`)와 호환 오디오 서버도 필요합니다. 쓰기 권한이 있는 폴더에서 한 번 설치하면 저장소를 내려받지 않고도 네 게임을 모두 실행할 수 있습니다.
 
 ```sh
-dotnet tool install Duxel.GameStudio --version 0.4.783 --tool-path ./.tools
+dotnet tool install Duxel.GameStudio --version 0.4.785 --tool-path ./.tools
 ./.tools/duxel-studio
 ```
 
@@ -106,7 +106,7 @@ dotnet run --file samples/fba/LightTrail.cs
 | [Duxel.Game](https://www.nuget.org/packages/Duxel.Game/0.4.783) | 고정 간격 시뮬레이션, 입력 기록·재생, 게임패드, 2D 물리, 소리, 스프라이트, 카메라, 3D 메시 |
 | [Duxel.Game.Content](https://www.nuget.org/packages/Duxel.Game.Content/0.4.783) | YAML 장면 편집과 실행 취소·다시 실행, glTF 2.0 모델과 골격 애니메이션 |
 | [Duxel.Scenes](https://www.nuget.org/packages/Duxel.Scenes/0.4.783) | Moonlake 경기와 윈드포스트의 섬 등 여러 앱에서 재사용할 수 있는 장면 |
-| [Duxel.GameStudio](https://www.nuget.org/packages/Duxel.GameStudio/0.4.783) | .NET 11 도구로 설치하는 게임 에디터와 플레이어 |
+| [Duxel.GameStudio](https://www.nuget.org/packages/Duxel.GameStudio/0.4.785) | .NET 11 도구로 설치하는 게임 에디터와 플레이어 |
 
 라이브러리는 .NET 8부터 11까지 지원합니다. 데스크톱 게임은 운영체제에 맞게 `Duxel.Windows.App`과 `Duxel.Linux.App` 중 하나 또는 둘 다 참조하세요. 솔루션은 `src`의 게임 라이브러리와 NuGet의 Duxel 호스트를 사용합니다. Light Trail은 파일 맨 위에 지정한 버전의 패키지를 사용합니다.
 

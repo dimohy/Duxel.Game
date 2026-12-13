@@ -94,8 +94,8 @@ public sealed partial class StudioScreen
     private void Dialog(UiRect screen)
     {
         var state = _dialog!;
-        _modal = false;
         bool fresh = state.Fresh;
+        _modal = fresh;
         state.Fresh = false;
         _click = !fresh && _ui.IsMouseClicked(0);
         int count = state.Options.Length;
@@ -107,21 +107,25 @@ public sealed partial class StudioScreen
         Box(new(x, y, w, h), Panel, 11);
         _draw.AddRect(new(x, y, w, h), Edge, 11);
         Label(new(x + 21, y + 9, w - 80, 38), state.Title, Text, 18);
-        bool cancel = Button(new(x + w - 48, y + 12, 30, 30), "", Icon.Cross, quiet: true) ||
+        bool cancel = Button(new(x + w - 48, y + 12, 30, 30), "", Icon.Cross, quiet: true, action: "Close dialog") ||
             (!fresh && Key(UiKey.Escape));
         bool submit = !fresh && Key(UiKey.Enter);
         if (count > 0)
         {
             state.Offset = Math.Clamp(state.Offset - (int)(_ui.GetMouseWheel() * 3), 0, count - visible);
-            if (Key(UiKey.DownArrow) || Key(UiKey.UpArrow))
+            bool tab = Key(UiKey.Tab);
+            if (!fresh && (tab || Key(UiKey.DownArrow) || Key(UiKey.UpArrow)))
             {
-                state.Index = Math.Clamp(state.Index + (Key(UiKey.DownArrow) ? 1 : -1), 0, count - 1);
+                bool next = tab ? (_ui.GetKeyModifiers() & KeyModifiers.Shift) == 0 : Key(UiKey.DownArrow);
+                int index = state.Index + (next ? 1 : -1);
+                state.Index = tab ? (index + count) % count : Math.Clamp(index, 0, count - 1);
                 state.Offset = Math.Clamp(state.Offset, state.Index - visible + 1, state.Index);
             }
             for (int i = 0; i < visible; i++)
             {
                 int n = i + state.Offset;
-                if (Button(new(x + 18, y + 55 + 37 * i, w - 36, 32), state.Options[n], selected: n == state.Index))
+                if (Button(new(x + 18, y + 55 + 37 * i, w - 36, 32), state.Options[n], selected: n == state.Index,
+                    action: $"Option {n}", hint: state.Options[n]))
                 { submit = true; state.Index = n; }
             }
             if (count != visible)
@@ -135,7 +139,7 @@ public sealed partial class StudioScreen
             _ui.InputText("##StudioValue", ref state.Value, 2048, UiInputTextFlags.AutoSelectAll);
             if (fresh) _ui.SetKeyboardFocusHere();
             cancel |= Button(new(x + w - 207, y + h - 50, 85, 31), "Cancel");
-            submit |= Button(new(x + w - 112, y + h - 50, 91, 31), "Apply", Icon.Check, true);
+            submit |= Button(new(x + w - 112, y + h - 50, 91, 31), "Apply", Icon.Check, primary: true);
         }
         if (state.Error != null)
             Label(new(x + 21, y + h - (count > 0 ? 33 : 88), w - 42, 29), state.Error, Coral, 12);

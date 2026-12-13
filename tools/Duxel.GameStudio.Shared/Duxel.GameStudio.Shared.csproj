@@ -3,6 +3,7 @@
     <TargetFrameworks>$(DuxelTargetFrameworks)</TargetFrameworks>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Duxel.App" Version="$(DuxelRuntimeVersion)" />
     <EmbeddedResource Include="Assets/Aster.gltf" LogicalName="Duxel.GameStudio.Aster.gltf" />
     <ProjectReference Include="../../src/Duxel.Game.Content/Duxel.Game.Content.csproj" />
     <ProjectReference Include="../../src/Duxel.Game/Duxel.Game.csproj" />
