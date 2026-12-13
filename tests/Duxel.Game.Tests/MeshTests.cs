@@ -46,6 +46,22 @@ internal static partial class Program
         var skin = TestQuad(true);
         var view = new UiMeshView(cam.ViewProjection, cam.Eye, .5f, light.ToLight, .6f, Vector3.One, 0, default, 0);
         var instance = new UiMeshInstance(Matrix4x4.Identity, Vector4.One);
+        var map = light.SunShadows(Vector3.Zero, 24);
+        Check(map.Enabled && map.Resolution == 1024 && Matrix4x4.Invert(map.ViewProjection, out _),
+            "Directional map has an invertible light camera");
+        Throws<ArgumentException>(() => light.SunShadows(default, 12, resolution: 384), "Reject non-power-of-two shadow map");
+        Throws<ArgumentException>(() => light.SunShadows(default, 0), "Reject zero shadow extent");
+        Throws<ArgumentException>(() => new UiMeshBatch(box, view with { ShadowMap = map with { ViewProjection = default } }, [instance]),
+            "Reject singular light camera");
+        Throws<ArgumentException>(() => new UiMeshBatch(box, view with { PointLight = new(default, 0, Vector3.One, 1) }, [instance]),
+            "Reject an active point light with no range");
+        Throws<ArgumentException>(() => new UiMeshBatch(box, view with { PostEffects = new(0, 0, float.NaN, 0) }, [instance]),
+            "Reject a non-finite post effect");
+        var casters = new MeshBatch();
+        casters.Begin(cam, light with { ShadowMap = map });
+        var offscreen = Matrix4x4.CreateTranslation(-8, 1, 0);
+        Check(!cam.Visible(box.Minimum, box.Maximum, offscreen) && casters.Visible(box.Minimum, box.Maximum, offscreen),
+            "Keep off-camera shadow casters inside the light volume");
         Throws<ArgumentException>(() => new UiMeshBatch(skin, view, [instance], joints: [Matrix4x4.Identity]), "Reject missing joints");
         Throws<ArgumentException>(() => new UiMeshBatch(box, view, [instance with { Roughness = float.NaN }]), "Reject invalid material");
         var joints = new[] { Matrix4x4.Identity, Matrix4x4.CreateTranslation(0, 1, 0) };
@@ -57,5 +73,94 @@ internal static partial class Program
         renderer.Draw(box, Matrix4x4.Identity, new(Vector4.One));
         renderer.Draw(box, Matrix4x4.CreateTranslation(100, 0, 0), new(Vector4.One));
         Check(renderer.Submitted == 1 && renderer.Culled == 1 && renderer.Triangles == 2, "Batch culls before allocating GPU records");
+        FrameStreamTests(skin, view, viewport);
+    }
+
+    private static void FrameStreamTests(UiMeshGeometry skin, UiMeshView view, UiRect viewport)
+    {
+        var context = Context();
+        var source = new UiMeshInstance[8];
+        var joints = new[] { Matrix4x4.Identity, Matrix4x4.Identity };
+        UiDrawData Frame(int count, int position, bool retain = false) => Draw(context, ui =>
+        {
+            var layer = new UiLayer3D(Matrix4x4.Identity) { Viewport = viewport, DepthScopeId = 1 };
+            if (ui.BeginLayer(retain ? "persistent" : "flight", new(false, 1, default)
+                { Scene3D = layer, ContentVersion = retain ? 1 : null }))
+            {
+                Array.Fill(source, new(Matrix4x4.CreateTranslation(position, 0, 0), Vector4.One));
+                joints[1] = Matrix4x4.CreateTranslation(0, position, 0);
+                ui.SubmitMesh(skin, view, source.AsSpan(0, count), joints: joints);
+                Array.Clear(source);
+                joints[1] = default;
+            }
+            ui.EndLayer();
+        });
+        static UiMeshBatch Read(UiDrawData frame) => frame.DrawLists.SelectMany(list => list.Commands)
+            .Select(c => c.UserData).OfType<UiMeshBatch>().Single();
+        static bool Contains(UiDrawData frame, int count, int position)
+        {
+            var mesh = Read(frame);
+            return mesh.Instances.Length == count && mesh.Instances[^1].World.M41 == position
+                && mesh.Joints.Length == 2 && mesh.Joints[1].M42 == position;
+        }
+
+        var pending = Frame(8, 1);
+        using var copy = pending.ScaleClipRects(new(1, 1));
+        using var next = Frame(4, 2);
+        Check(Contains(pending, 8, 1) && Contains(next, 4, 2), "Frame inputs can change while two mesh frames are in flight");
+        var reusable = Read(pending);
+        pending.Dispose();
+        using var shortFrame = Frame(1, 3);
+        Check(ReferenceEquals(reusable, Read(shortFrame)) && Contains(shortFrame, 1, 3)
+            && Contains(copy, 8, 1) && Contains(next, 4, 2), "Recycle only retired mesh capacity and detach scaled copies");
+        using (var first = Frame(5, 4, true))
+            Check(Contains(first, 5, 4), "Retained mesh captured");
+        using var other = Frame(2, 8);
+        using var retained = Frame(1, 11, true);
+        Check(Contains(retained, 5, 4) && Contains(other, 2, 8), "Retained layer outlives the submitting frame");
+
+        var buffer = new UiMeshInstanceBuffer();
+        using (var noLayer = Draw(context, ui =>
+        {
+            buffer.Add(new(Matrix4x4.Identity, Vector4.One));
+            Throws<InvalidOperationException>(() => ui.SubmitMeshBuffer(skin, view, buffer, joints: joints),
+                "Require a depth-writing viewport before taking the producer's storage");
+            Check(buffer.Count == 1, "A missing mesh layer leaves the buffer intact");
+            buffer.Clear();
+        })) { }
+        UiDrawData Transfer(int count, int position, bool cache = false) => Draw(context, ui =>
+        {
+            if (ui.BeginLayer("transfer", new(false, 1, default)
+                { Scene3D = new(Matrix4x4.Identity) { Viewport = viewport, DepthScopeId = 1 }, ContentVersion = cache ? 2 : null }))
+            {
+                for (int i = 0; i < count; i++)
+                    buffer.Add(new(Matrix4x4.CreateTranslation(position, i, 0), Vector4.One));
+                if (position == 7)
+                {
+                    Throws<ArgumentException>(() => ui.SubmitMeshBuffer(skin, view, buffer), "Validate before transferring storage");
+                    Check(buffer.Count == count, "Failed submission preserves the producer's instances");
+                }
+                joints[1] = Matrix4x4.CreateTranslation(0, position, 0);
+                ui.SubmitMeshBuffer(skin, view, buffer, joints: joints);
+                Check(buffer.Count == 0, "Consumed instance buffer is immediately writable");
+                joints[1] = default;
+            }
+            ui.EndLayer();
+        });
+        var firstTransfer = Transfer(513, 7);
+        using var detached = firstTransfer.ScaleClipRects(new(1, 1));
+        using var secondTransfer = Transfer(3, 9);
+        Check(Contains(firstTransfer, 513, 7) && Contains(secondTransfer, 3, 9),
+            "Overlapping transfers preserve both mesh groups");
+        firstTransfer.Dispose();
+        using var spanAgain = Frame(2, 13);
+        Check(Contains(spanAgain, 2, 13) && Contains(detached, 513, 7),
+            "Reusing a batch for a span clears the transferred count and preserves detached snapshots");
+        using (var saved = Transfer(6, 12, true))
+            Check(Contains(saved, 6, 12), "Transferred group snapshots into retained storage");
+        buffer.Add(new(Matrix4x4.Identity, Vector4.One));
+        using var replay = Transfer(1, 14, true);
+        Check(Contains(replay, 6, 12) && buffer.Count == 1, "Retained replay does not consume later writes");
+        buffer.Clear();
     }
 }

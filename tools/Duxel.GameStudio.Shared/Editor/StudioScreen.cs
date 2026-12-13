@@ -33,8 +33,10 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
     private bool _click, _down, _modal;
     private readonly string _workspace;
     private double _elapsed;
-    private readonly double[] _history = new double[80];
-    private int _historyIndex;
+    private SceneEditor? _playEffects;
+    private SceneEditor EffectsEditor => _playEffects ?? Editor;
+    private SceneEditor? CurrentHistory => !Playing ? Editor : ShowEffects ? _playEffects : null;
+    public bool ShowEffects { get; set; }
     private readonly List<string> _log = new();
     public SceneEditor Editor { get; private set; }
     public bool Playing => _session != null;
@@ -51,6 +53,8 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
     public Action? ClosePlayer { get; init; }
     public Func<GamepadState>? ReadGamepad { get; init; }
     public bool AudioEnabled { get; }
+    /// <summary>Drive scripted captures at 60 Hz without borrowing live keyboard or pointer input.</summary>
+    public bool ScriptedCapture { get; init; }
     public bool GamepadConnected { get; private set; }
 
     public StudioScreen(SceneEditor? editor = null, string? workspace = null, bool playerOnly = false, bool audioEnabled = false)
@@ -65,7 +69,7 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
 
     public void Play()
     {
-        Editor.EndGesture();
+        EndDrag();
         if (_loadError != null && ReferenceEquals(_loaded, Editor.Document) && Folder == _loadedFolder)
             throw new InvalidDataException(_loadError);
         var live = StudioGame.Create(Editor.Document);
@@ -78,6 +82,7 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
         try { _sound.Start(live, Folder); }
         catch { live.Dispose(); throw; }
         _session = new(live);
+        if (!_playerOnly) _playEffects = new(live.Document);
         _input.Reset();
         _previous = null;
         _animate = false;
@@ -95,6 +100,8 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
 
     public void Stop()
     {
+        EndDrag();
+        _playEffects = null;
         _sound?.Stop();
         _session?.Dispose();
         _session = null;
@@ -118,6 +125,9 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
         _loaded = null;
         _time = 0;
         _listStart = 0;
+        ShowEffects = ExpandedProfile = _showLog = false;
+        _panelScroll = _effectsScroll = 0;
+        _profiler.Reset();
         _filter = "";
         ResetCamera();
         Report("Opened " + editor.Document.Name);
@@ -143,6 +153,8 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
     private void Refresh()
     {
         var doc = Editor.Document;
+        if (!_reloadAssets && _loaded != null && _loadedFolder == Folder && _preview != null && _preview.TryApplyEffects(doc))
+            _loaded = doc;
         if (!ReferenceEquals(_loaded, doc) || _loadedFolder != Folder)
         {
             _loaded = _ui.IsPresentationPass ? doc : null;
@@ -182,6 +194,7 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
         // but advance the simulation and upload textures only on presentation.
         if (_canvas == null && !ui.IsPresentationPass) return;
         long start = Stopwatch.GetTimestamp();
+        long allocated = ui.IsPresentationPass && !_playerOnly ? GC.GetAllocatedBytesForCurrentThread() : 0;
         _ui = ui;
         _draw = ui.GetWindowDrawList();
         _canvas ??= new(ui);
@@ -192,17 +205,18 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
             if (Playing && !Paused) Pause();
             DiscardOr(() => ClosePlayer?.Invoke(), closing: true);
         }
-        _modal = _dialog != null;
+        _modal = _dialog != null || ScriptedCapture;
         _click = !_modal && ui.IsMouseClicked(0);
         _down = !_modal && ui.IsMouseDown(0);
         Metrics = ui.GetRendererFrameMetrics();
+        if (!_playerOnly && ui.IsPresentationPass) _profiler.Observe(ui);
         if (!_soundReported && _sound?.Fault is { } fault)
         {
             Report("Audio device: " + fault.Message, true);
             _soundReported = true;
         }
         var now = ui.GetTime();
-        _elapsed = ui.IsPresentationPass ? Math.Clamp(now - (_previous ?? now), 0, .25) : 0;
+        _elapsed = !ui.IsPresentationPass ? 0 : ScriptedCapture ? 1d / 60 : Math.Clamp(now - (_previous ?? now), 0, .25);
         if (ui.IsPresentationPass) _previous = now;
         var size = ui.GetMainViewport().Size;
         var screen = new UiRect(0, 0, size.X, size.Y);
@@ -251,7 +265,9 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
         if (_dialog != null) Dialog(screen);
         _unsaved = Editor.Modified;
         if (!ui.IsPresentationPass) return;
-        _history[_historyIndex++ % _history.Length] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        if (!_playerOnly)
+            _profiler.Submit(ui.GetDrawDataFrameId(), Stopwatch.GetElapsedTime(start).TotalMilliseconds,
+                GC.GetAllocatedBytesForCurrentThread() - allocated, Game?.VisibleCount ?? 0, Ticks);
         PresentedFrames++;
         if ((Playing && !Paused && !_session!.Finished) || _animate || _down || _ui.IsMouseDown(1))
             ui.RequestFrameAt(now + 1d / 120);
@@ -271,10 +287,16 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
         if (Key(UiKey.Escape))
         {
             if (_playerOnly) { ClosePlayer?.Invoke(); return; }
-            if (Playing) Stop();
-            else if (Editor.InGesture) EndDrag(true);
+            if (EffectsEditor.InGesture) EndDrag(true);
+            else if (Playing) Stop();
             else if (_maximize) _maximize = false;
             else Editor.Select(-1);
+            return;
+        }
+        if (ctrl && CurrentHistory is { } history && (Key(UiKey.Z) || Key(UiKey.Y)))
+        {
+            EndDrag();
+            if (shift || Key(UiKey.Y)) history.Redo(); else history.Undo();
             return;
         }
         if (Playing)
@@ -287,9 +309,7 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
         if (Key(UiKey.F5)) { TryPlay(); return; }
         if (ctrl)
         {
-            if (Key(UiKey.Z)) { if (shift) Editor.Redo(); else Editor.Undo(); }
-            else if (Key(UiKey.Y)) Editor.Redo();
-            else if (Key(UiKey.S)) Save(shift);
+            if (Key(UiKey.S)) Save(shift);
             else if (Key(UiKey.O)) AskOpen();
             else if (Key(UiKey.N)) NewScene();
             else if (Key(UiKey.D)) Duplicate();

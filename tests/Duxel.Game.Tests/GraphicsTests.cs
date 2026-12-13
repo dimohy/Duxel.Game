@@ -41,7 +41,37 @@ internal static partial class Program
             Check(batch.Submitted == 9 && batch.Batches == 3 && batch.Culled == 1 && list.GetClipRect() == previous,
                 "ordered sprite batches, rotation, culling and clip restoration");
         });
-        Check(frame.TotalVertexCount >= 36 && frame.TotalIndexCount >= 54, "sprites produced textured quads");
+        static int Instances(UiDrawData data) => data.DrawLists.SelectMany(x => x.Commands)
+            .Where(c => c.IsSpritePrimitive).Sum(c => (int)c.PrimitiveInstanceCount);
+        Check(Instances(frame) == 9 && frame.DrawLists.All(x => x.Vertices.Count == 0 && x.Indices.Count == 0),
+            "GPU sprite instances include rotated sprites without CPU vertices or indices");
+
+        TileLayer? terrain = null;
+        var view = new UiCamera2D(new(12, 24, 60, 60), new(40, 40));
+        UiDrawData RenderTiles() => Draw(context, ui =>
+        {
+            if (!ui.IsPresentationPass) return;
+            terrain ??= new(ui, map, 4);
+            terrain.Draw(view);
+        });
+        using var first = RenderTiles();
+        Check(terrain is { Rebuilt: 4, Reused: 0, ResidentChunks: 4 }, "build only visible terrain chunks");
+        view = view.PanByScreenDelta(new(2, 3)).WithZoomAt(new(30, 40), 1.2f);
+        using var moved = RenderTiles();
+        Check(terrain is { Rebuilt: 0, Reused: 4 } && Instances(first) == 64 && Instances(moved) == 64,
+            "camera motion reuses world geometry");
+        map[4, 1] = 1;
+        map[5, 7] = 1;
+        using var edited = RenderTiles();
+        Check(terrain is { Rebuilt: 1, Reused: 3 }, "one edit rebuilds one chunk and an unchanged tile stays clean");
+        terrain!.Invalidate();
+        using var painted = RenderTiles();
+        Check(terrain.Rebuilt == 4, "palette edits can invalidate all visible chunks");
+        view = view.PanByScreenDelta(new(-800, 0));
+        using var outside = RenderTiles();
+        Check(terrain is { Rebuilt: 0, Reused: 0, ResidentChunks: 0 }, "offscreen chunks are retired");
+        terrain.Dispose();
+        Throws<ObjectDisposedException>(() => terrain.Draw(view), "disposed terrain cannot retain new chunks");
 
         TextureStore? assets = null;
         UiTextureId id = default;

@@ -12,6 +12,7 @@ internal sealed class GroveAtlas
     private int _index;
     private readonly SpriteRegion _atlas;
     public SpriteAnimation Walk { get; }
+    public SpriteRegion Solid { get; }
     public SpriteRegion this[int frame] => _atlas.Cell(Columns, Rows, frame);
 
     public GroveAtlas(TextureStore store)
@@ -31,8 +32,14 @@ internal sealed class GroveAtlas
         for (int i = 13; i <= 15; ++i) { _index = i; Tuft(i); }
         _index = 16; Bridge();
         _index = 17; Crate();
+        // A white swatch lets tinted terrain, grass and bridges stay in painter order
+        // without switching textures for every patch of grass.
+        _index = 18; Box(20, 20, 8, 8, 0xffffff);
         var image = store.Add("Studio.Atlas", new(Width, Cell * Rows, _pixels));
         _atlas = new(image.TextureId);
+        var center = this[18].Min;
+        var uv = new UiVector2(center.X + .5f / Columns, center.Y + .5f / Rows);
+        Solid = new(image.TextureId, uv, uv);
         Walk = new([this[0], this[1], this[0], this[2]], 9);
     }
 

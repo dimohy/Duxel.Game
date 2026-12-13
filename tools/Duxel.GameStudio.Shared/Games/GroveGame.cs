@@ -16,6 +16,9 @@ public sealed class GroveGame : StudioGame
     private readonly bool _adventure;
     private readonly int[] _order;
     private readonly IComparer<int> _depth;
+    private GroveLights? _lights;
+    private Vector2 _pickup;
+    private double _pickupTime;
     public int Total { get; }
     public int Lit { get; private set; }
     public bool Moving { get; private set; }
@@ -153,6 +156,8 @@ public sealed class GroveGame : StudioGame
                 Vector2.DistanceSquared(Player, Transforms[i].Translation) > 32 * 32) continue;
             _collected[i] = true;
             ++Lit;
+            _pickup = Transforms[i].Translation;
+            _pickupTime = Seconds;
             Sound?.Invoke(node.Sound ?? "Chime", 1 + Lit * .12f);
         }
         Won = _lodge >= 0 && Lit == Total && Vector2.DistanceSquared(Player, Transforms[_lodge].Translation) < 62 * 62;
@@ -162,8 +167,22 @@ public sealed class GroveGame : StudioGame
 
     public override void Draw(StudioCanvas graphics, bool playing)
     {
+        int ground = _adventure ? graphics.GroveGround(_ground, Camera) : 0;
+        if (_adventure && graphics.Ui.IsPresentationPass)
+        {
+            if (!Effects.Particles || Effects.ParticleCount == 0)
+            {
+                _lights?.Dispose();
+                _lights = null;
+            }
+            else
+            {
+                _lights ??= new(graphics.Ui, _ground.Size, Effects);
+                _lights.Draw(Camera, Seconds, Lit, _pickup, _pickupTime, Effects);
+            }
+        }
         graphics.Begin(Camera);
-        if (_adventure) graphics.GroveTerrain(_ground, (float)Seconds);
+        if (_adventure) graphics.GroveDetails(_ground, (float)Seconds);
         else graphics.Grid(Camera, 32);
 
         Array.Sort(_order, _depth);
@@ -173,8 +192,13 @@ public sealed class GroveGame : StudioGame
             if (!node.Visible || _collected[i]) continue;
             graphics.Prop(node, Transforms[i], Seconds, i == _scout && Moving, i == _scout && FacingLeft);
         }
-        VisibleCount = graphics.End();
+        VisibleCount = ground + graphics.End();
+        DrawAtmosphere(graphics);
     }
 
-    public override void Dispose() => _world.Dispose();
+    public override void Dispose()
+    {
+        _lights?.Dispose();
+        _world.Dispose();
+    }
 }

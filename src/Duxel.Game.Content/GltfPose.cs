@@ -35,8 +35,7 @@ public sealed class GltfPose
         for (int i = 0; i < Model.Bones.Length; i++)
         {
             ref readonly var b = ref Model.Bones[i];
-            var local = clip >= 0 && Model.Curves[clip][i].HasTransformCurves
-                ? Model.Curves[clip][i].GetLocalTransform(t).Matrix : b.Rest;
+            var local = clip >= 0 && Model.Curves[clip][i] is { } track ? track.Sample(t) : b.Rest;
             _world[b.Index] = b.Parent < 0 ? local : local * _world[b.Parent];
         }
         for (int i = 0; i < _palettes.Length; i++)

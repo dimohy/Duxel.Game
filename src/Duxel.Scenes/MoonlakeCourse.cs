@@ -80,7 +80,7 @@ public sealed partial class MoonlakeRegatta
                 _water[i] = new(p, new(p.X + size, p.Y + h * .0019f), default, new(1,1),
                     i % 2 == 0 ? new(174, 244, 250, (byte)(41 + 76 * edge)) : new(10, 54, 96, 76));
         }
-        d.AddSprites(white, _water);
+        d.AddSpriteInstances(white, _water);
     }
 
     private void DrawBanks(UiDrawListBuilder d, RegattaCamera cam, UiTextureId white)
@@ -134,7 +134,7 @@ public sealed partial class MoonlakeRegatta
             _water[i] = new(p, new(p.X + r * (.018f + .123f * pulse), p.Y + Max(.65f, r * .009f)), default, new(1,1),
                 i % 2 == 0 ? new(129, 221, 233, (byte)(27 + pulse * 61)) : new(5, 42, 74, 96));
         }
-        d.AddSprites(white, _water);
+        d.AddSpriteInstances(white, _water);
     }
 
     private void DrawRoute(UiDrawListBuilder d, RegattaCamera cam, UiTextureId white)

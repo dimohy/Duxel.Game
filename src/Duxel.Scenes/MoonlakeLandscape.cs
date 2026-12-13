@@ -322,7 +322,7 @@ internal readonly struct MoonlakeLandscape(UiDrawListBuilder draw, UiTextureId w
                 : new(109, 206, 232, (byte)((20 + 42 * pulse) * d));
             glints[i] = new(P(x - length * .5f, y), P(x + length * .5f, y + .55f + d * 1.65f), default, new(1, 1), color);
         }
-        draw.AddSprites(white, glints);
+        draw.AddSpriteInstances(white, glints);
         if (height < 600) Sailboat(seconds);
 
         var streak = (seconds + 3) % 12;

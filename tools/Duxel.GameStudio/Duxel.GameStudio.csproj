@@ -5,9 +5,13 @@
     <IsPackable>true</IsPackable>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>duxel-studio</ToolCommandName>
+    <ApplicationIcon>Assets/Studio.ico</ApplicationIcon>
+    <PackageIcon>Studio.png</PackageIcon>
     <Description>Visual scene editor, animation timeline and game player for Duxel.Game.</Description>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Assets/Studio.ico" LogicalName="Duxel.GameStudio.ico" />
+    <None Update="Assets/Studio.png" Pack="true" PackagePath="$(PackageIcon)" />
     <ProjectReference Include="../Duxel.GameStudio.Shared/Duxel.GameStudio.Shared.csproj" />
     <PackageReference Include="Duxel.Windows.App" Version="$(DuxelRuntimeVersion)" />
     <PackageReference Include="Duxel.Linux.App" Version="$(DuxelRuntimeVersion)" />

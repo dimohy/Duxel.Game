@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Runtime.InteropServices;
 using Duxel.Core;
 
 namespace Duxel.Game;
@@ -22,6 +21,30 @@ public readonly record struct Lighting3D(Vector3 ToLight, Vector3 LightColor, fl
     float Intensity = .65f, Vector3 FogColor = default, float FogStart = 0, float FogDensity = 0)
 {
     public static Lighting3D Daylight => new(new(-.45f, .8f, .38f), new(1, .97f, .91f));
+    public UiPointLight PointLight { get; init; }
+    public UiShadowMap ShadowMap { get; init; }
+    public UiMeshPostEffects PostEffects { get; init; }
+
+    /// <summary>Focus a square sun shadow map around the part of the world that matters.
+    /// Snap the center in light space so sub-texel camera motion does not move the shadow grid.</summary>
+    public UiShadowMap SunShadows(Vector3 focus, float width, float strength = .8f, int resolution = 1024)
+    {
+        if (!float.IsFinite(width) || width <= .01f || resolution is < 128 or > 4096 || !BitOperations.IsPow2(resolution) ||
+            !float.IsFinite(strength) || strength is < 0 or > 1 || !float.IsFinite(focus.LengthSquared()) ||
+            !float.IsFinite(ToLight.LengthSquared()) || ToLight.LengthSquared() < 1e-12f)
+            throw new ArgumentException("A sun shadow map needs a finite focus, nonzero direction and valid extent.");
+        var direction = Vector3.Normalize(ToLight);
+        var up = MathF.Abs(direction.Y) > .99f ? Vector3.UnitZ : Vector3.UnitY;
+        var view = Matrix4x4.CreateLookAt(focus + direction * width, focus, up);
+        float texel = width / resolution;
+        view.M41 = MathF.Round(view.M41 / texel) * texel;
+        view.M42 = MathF.Round(view.M42 / texel) * texel;
+        var projection = Matrix4x4.CreateOrthographic(width, width, .01f, 2 * width);
+        var matrix = view * projection;
+        if (!Matrix4x4.Invert(matrix, out _) || !float.IsFinite(matrix.GetDeterminant()))
+            throw new ArgumentException("Degenerate sun shadow projection.");
+        return new(matrix, strength, .5f / resolution, texel * 1.5f, resolution);
+    }
 
     /// <summary>Projects casters onto a horizontal receiving plane along the sunlight direction.</summary>
     public Matrix4x4 ShadowPlane(float height)
@@ -38,7 +61,7 @@ public sealed class MeshBatch
 {
     private readonly record struct Group(UiMeshGeometry Mesh, UiTextureId Texture, Matrix4x4[]? Pose);
     private readonly Dictionary<Group, int> _groups = [];
-    private readonly List<List<UiMeshInstance>> _instances = [];
+    private readonly List<UiMeshInstanceBuffer> _instances = [];
     private UiMeshView _view;
     private bool _begun;
 
@@ -56,10 +79,21 @@ public sealed class MeshBatch
         Camera = camera;
         Lighting = lighting;
         _view = new(camera.ViewProjection, camera.Eye, lighting.Ambient, lighting.ToLight, lighting.Intensity,
-            lighting.LightColor, lighting.FogDensity, lighting.FogColor, lighting.FogStart);
+            lighting.LightColor, lighting.FogDensity, lighting.FogColor, lighting.FogStart)
+        {
+            PointLight = lighting.PointLight, ShadowMap = lighting.ShadowMap, PostEffects = lighting.PostEffects
+        };
         Submitted = Culled = DrawCalls = 0;
         Triangles = 0;
         _begun = true;
+    }
+
+    /// <summary>Includes off-camera casters that can still cast into the active sun map.</summary>
+    public bool Visible(Vector3 minimum, Vector3 maximum, in Matrix4x4 world)
+    {
+        if (!_begun) throw new InvalidOperationException("Call Begin first.");
+        return Camera.Visible(minimum, maximum, world) || (_view.ShadowMap.Enabled &&
+            Camera3D.Visible(minimum, maximum, world, _view.ShadowMap.ViewProjection));
     }
 
     /// <summary>The palette must remain unchanged until End. Posed meshes bypass rigid bounds culling.</summary>
@@ -69,7 +103,7 @@ public sealed class MeshBatch
         ArgumentNullException.ThrowIfNull(mesh);
         if ((palette?.Length ?? 0) < mesh.RequiredJoints || palette?.Length > 256)
             throw new ArgumentException("The skin pose does not match the mesh.", nameof(palette));
-        if (mesh.RequiredJoints == 0 && !Camera.Visible(mesh.Minimum, mesh.Maximum, world))
+        if (mesh.RequiredJoints == 0 && !Visible(mesh.Minimum, mesh.Maximum, world))
         {
             Culled++;
             return false;
@@ -79,7 +113,7 @@ public sealed class MeshBatch
         {
             index = _groups.Count;
             _groups.Add(key, index);
-            if (index == _instances.Count) _instances.Add([]);
+            if (index == _instances.Count) _instances.Add(new());
         }
         _instances[index].Add(new(world, material.Color, material.Roughness, material.Metallic, material.AlphaCutoff, material.Shader));
         Submitted++;
@@ -123,7 +157,7 @@ public sealed class MeshBatch
                 {
                     foreach (var (key, index) in _groups)
                     {
-                        draw.AddMesh(new(key.Mesh, view, CollectionsMarshal.AsSpan(_instances[index]), key.Texture, key.Pose));
+                        ui.SubmitMeshBuffer(key.Mesh, view, _instances[index], key.Texture, key.Pose);
                         DrawCalls++;
                     }
                 }

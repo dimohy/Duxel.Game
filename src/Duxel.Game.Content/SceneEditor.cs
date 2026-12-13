@@ -44,6 +44,13 @@ public sealed class SceneEditor
         Commit(Document with { Entities = Document.Entities.Add(node) }, Document.Entities.Length);
 
     public void SetDuration(float seconds) => Commit(Document with { Duration = seconds }, Selection);
+    public void SetEffects(SceneEffects effects)
+    {
+        ArgumentNullException.ThrowIfNull(effects);
+        if (Document.Effects == effects) return;
+        // Effects are independent of entities. A slider gesture need not revalidate every transform.
+        CommitValidated(Document with { Effects = effects.Validate() }, Selection);
+    }
     public void Rename(string name) => Commit(Document with { Name = name }, Selection);
 
     public void Duplicate() => Duplicate(new(24, 24, 0));
@@ -109,13 +116,16 @@ public sealed class SceneEditor
     {
         if (_gesture is not { } origin) return;
         _gesture = null;
-        if (cancel) Restore(origin);
+        if (cancel || Document == origin.Document) Restore(origin);
         else if (!ReferenceEquals(Document, origin.Document)) Push();
     }
 
     private void Commit(SceneDocument doc, int selection)
+        => CommitValidated(doc.Validate(), selection);
+
+    private void CommitValidated(SceneDocument doc, int selection)
     {
-        Document = doc.Validate();
+        Document = doc;
         Selection = selection;
         if (!InGesture) Push();
     }

@@ -1,6 +1,8 @@
 using System.Numerics;
 using Duxel.Core;
+using SharpGLTF.Animations;
 using SharpGLTF.Schema2;
+using SharpGLTF.Transforms;
 
 namespace Duxel.Game.Content;
 
@@ -13,7 +15,7 @@ public sealed partial class GltfModel
     internal readonly record struct Bone(int Index, int Parent, Matrix4x4 Rest);
     internal readonly Bone[] Bones;
     internal readonly Joint[][] Skins;
-    internal readonly NodeCurveSamplers[][] Curves;
+    internal readonly TransformTrack?[][] Curves;
     private readonly Part[] _parts;
     private readonly Clip[] _clips;
     private readonly UiImageData[] _images;
@@ -105,6 +107,52 @@ public sealed partial class GltfModel
         }
         Bones = ordered.Select(n => new Bone(n.LogicalIndex, n.VisualParent?.LogicalIndex ?? -1, n.LocalMatrix)).ToArray();
         _clips = model.LogicalAnimations.Select((a, i) => new Clip(a.Name ?? $"Clip {i + 1}", a.Duration)).ToArray();
-        Curves = model.LogicalAnimations.Select(a => ordered.Select(n => n.GetCurveSamplers(a)).ToArray()).ToArray();
+        Curves = model.LogicalAnimations.Select(a => ordered.Select(n =>
+        {
+            var curves = n.GetCurveSamplers(a);
+            return curves.HasTransformCurves ? new TransformTrack(n.LocalTransform, curves) : null;
+        }).ToArray()).ToArray();
+    }
+
+    // Decode the glTF accessors once. Each pose samples the same immutable curves
+    // without reading buffers or allocating a key array for every moving bone.
+    internal sealed class TransformTrack(AffineTransform rest, NodeCurveSamplers curves)
+    {
+        private readonly ICurveSampler<Vector3>? _scale = Decode(curves.Scale, Vector3.Lerp);
+        private readonly ICurveSampler<Quaternion>? _rotation = Decode(curves.Rotation, Quaternion.Slerp);
+        private readonly ICurveSampler<Vector3>? _translation = Decode(curves.Translation, Vector3.Lerp);
+
+        private static ICurveSampler<T>? Decode<T>(IAnimationSampler<T>? sampler, Func<T,T,float,T> blend)
+            where T : struct => sampler?.InterpolationMode switch
+        {
+            null => null,
+            AnimationInterpolationMode.CUBICSPLINE => sampler.CreateCurveSampler(isolateMemory: true),
+            _ => new Keyframes<T>(sampler.GetLinearKeys().ToArray(),
+                sampler.InterpolationMode == AnimationInterpolationMode.STEP ? null : blend)
+        };
+
+        private sealed class Keyframes<T>((float Time, T Value)[] keys, Func<T,T,float,T>? blend) : ICurveSampler<T>
+        {
+            public T GetPoint(float time)
+            {
+                int lo = 0, hi = keys.Length - 1;
+                if (time <= keys[0].Time) return keys[0].Value;
+                if (time >= keys[hi].Time) return keys[hi].Value;
+                while (hi - lo > 1)
+                {
+                    int mid = lo + (hi - lo) / 2;
+                    if (time < keys[mid].Time) hi = mid;
+                    else lo = mid;
+                }
+                if (blend == null) return keys[lo].Value;
+                float t = (time - keys[lo].Time) / (keys[hi].Time - keys[lo].Time);
+                return blend(keys[lo].Value, keys[hi].Value, t);
+            }
+        }
+
+        internal Matrix4x4 Sample(float time) => new AffineTransform(
+            _scale?.GetPoint(time) ?? rest.Scale,
+            _rotation?.GetPoint(time) ?? rest.Rotation,
+            _translation?.GetPoint(time) ?? rest.Translation).Matrix;
     }
 }

@@ -71,8 +71,11 @@ public readonly struct Camera3D
 
     /// <summary>Conservative local AABB against the six clip planes, including nonuniformly scaled models.</summary>
     public bool Visible(Vector3 minimum, Vector3 maximum, in Matrix4x4 world)
+        => Visible(minimum, maximum, world, ViewProjection);
+
+    internal static bool Visible(Vector3 minimum, Vector3 maximum, in Matrix4x4 world, in Matrix4x4 viewProjection)
     {
-        var m = world * ViewProjection;
+        var m = world * viewProjection;
         var x = new Vector4(m.M11, m.M21, m.M31, m.M41);
         var y = new Vector4(m.M12, m.M22, m.M32, m.M42);
         var z = new Vector4(m.M13, m.M23, m.M33, m.M43);

@@ -18,6 +18,7 @@ public sealed class TileMap
     public int Rows { get; }
     public float CellSize { get; }
     public Vector2 Size => new(Columns * CellSize, Rows * CellSize);
+    internal event Action<int, int>? Changed;
 
     public TileMap(int columns, int rows, float cellSize, ReadOnlySpan<Tile> palette)
     {
@@ -44,7 +45,9 @@ public sealed class TileMap
         set
         {
             if (!Contains(x, y) || (uint)value >= _palette.Length) throw new ArgumentOutOfRangeException(nameof(value));
+            if (_cells[y * Columns + x] == value) return;
             _cells[y * Columns + x] = (ushort)value;
+            Changed?.Invoke(x, y);
         }
     }
 
@@ -59,9 +62,10 @@ public sealed class TileMap
     }
 
     /// <summary>Cost depends on the visible range, even when the world contains millions of cells.</summary>
-    public void Draw(SpriteBatch batch)
+    public void Draw(SpriteBatch batch) => Draw(batch, VisibleCells(batch.VisibleWorld));
+
+    internal void Draw(SpriteBatch batch, CellRange range)
     {
-        var range = VisibleCells(batch.VisibleWorld);
         for (int y = range.Top; y < range.Bottom; y++)
         for (int x = range.Left; x < range.Right; x++)
         {

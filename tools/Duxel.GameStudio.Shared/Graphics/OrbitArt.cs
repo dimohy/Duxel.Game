@@ -58,6 +58,10 @@ internal readonly struct OrbitArt(StudioCanvas canvas, UiCamera2D camera, float 
             List.AddTriangleFilled(P(center), P(center + dir * 75), P(center - side), new(112, 173, 210, 32));
         }
         Ring(center, 13, Line, 2);
+    }
+
+    public void Stars()
+    {
         uint state = 7291;
         for (int i = 0; i < 245; i++)
         {

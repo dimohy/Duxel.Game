@@ -18,7 +18,7 @@ internal sealed partial class WindpostArt
     public void Draw(StudioCanvas canvas, WindpostGame game, Camera3D camera, bool playing)
     {
         float time = (float)game.Seconds;
-        _scene.Begin(canvas.Ui, camera, time);
+        _scene.Begin(canvas.Ui, camera, time, WindpostScene.Lighting(camera, time, game.Effects));
         _courier.Sample(time * (playing ? .89f + game.Speed * .032f : 1));
         for (int i = 0; i < game.SpatialTransforms.Length; i++)
         {

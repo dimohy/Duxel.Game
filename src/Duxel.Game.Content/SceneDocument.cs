@@ -62,6 +62,7 @@ public sealed record SceneDocument(string Name, ImmutableArray<SceneNode> Entiti
     internal const int LabelLimit = 256;
     public string Template { get; init; } = "Canvas";
     public float Duration { get; init; } = 4;
+    public SceneEffects Effects { get; init; } = SceneEffects.Default;
     public SceneDocument Validate()
     {
         static bool Label(string? s) => !string.IsNullOrWhiteSpace(s) && s.Length <= LabelLimit && !s.Any(char.IsControl);
@@ -71,6 +72,8 @@ public sealed record SceneDocument(string Name, ImmutableArray<SceneNode> Entiti
             && p.Scale.X > 0 && p.Scale.Y > 0 && p.Scale.Z > 0;
         if (!Label(Name) || !Label(Template) || !float.IsFinite(Duration) || Duration <= 0 || Entities.IsDefault)
             throw new InvalidDataException("Invalid scene header or duration.");
+        if (Effects is null) throw new InvalidDataException("Missing render settings.");
+        Effects.Validate();
         var boundsByName = new Dictionary<string, (double Radius, double Min, double Max)>(Entities.Length, StringComparer.Ordinal);
         foreach (var node in Entities)
         {

@@ -20,13 +20,7 @@ for (int i = 0; i < args.Length; i++)
 
 if (output != null && (frames != null || play || scene != null) || play && frames != null)
     throw new ArgumentException("Run --verify, --play and --benchmark separately. Verification runs all templates.");
-if (frames != null)
-{
-    scene ??= "City";
-    Environment.SetEnvironmentVariable("DUXEL_VK_PROFILE", "1");
-    Environment.SetEnvironmentVariable("DUXEL_VK_GPU_PROFILE", "1");
-    Environment.SetEnvironmentVariable("DUXEL_VK_PROFILE_EVERY", "1000000");
-}
+if (frames != null) scene ??= "City";
 var editor = scene == null || StudioScenes.Templates.Contains(scene)
     ? new SceneEditor(StudioScenes.New(scene ?? "Grove")) : SceneEditor.Open(scene);
 var check = output == null ? null : new StudioVerification(output);
@@ -34,6 +28,7 @@ using var benchmark = frames is { } n ? new StudioBenchmark(editor, n) : null;
 using var gamepad = new GamepadDevice();
 using var screen = new StudioScreen(editor, output, play, check == null)
 {
+    ScriptedCapture = check != null,
     ReadGamepad = check == null ? gamepad.Poll : null,
     ClosePlayer = DuxelApp.Exit,
     AfterFrame = check == null ? null : check.Advance
@@ -42,8 +37,10 @@ var options = GameWindow.Options(benchmark != null ? benchmark : screen,
     play ? editor.Document.Name : "Duxel Studio", 1440, 900);
 DuxelApp.Run(options with
 {
+    Renderer = options.Renderer with { CollectFrameMetrics = !play },
     Window = options.Window with
     {
+        IconData = LoadStudioIcon(),
         WindowCreated = benchmark == null ? null : benchmark.WindowCreated,
         CanClose = play || check != null || benchmark != null ? null : screen.CanClose
     },
@@ -51,3 +48,12 @@ DuxelApp.Run(options with
 });
 if (check != null && !check.Complete) throw new InvalidOperationException("Studio verification did not finish.");
 if (benchmark != null && !benchmark.Complete) throw new InvalidOperationException("Benchmark interrupted.");
+
+static byte[] LoadStudioIcon()
+{
+    using var stream = typeof(StudioVerification).Assembly.GetManifestResourceStream("Duxel.GameStudio.ico")
+        ?? throw new InvalidOperationException("The Studio icon was not packaged.");
+    var data = new byte[checked((int)stream.Length)];
+    stream.ReadExactly(data);
+    return data;
+}

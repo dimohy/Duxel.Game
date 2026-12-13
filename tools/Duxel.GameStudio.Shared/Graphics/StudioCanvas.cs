@@ -13,7 +13,6 @@ public sealed partial class StudioCanvas : IDisposable
     public SpriteBatch Batch { get; } = new();
     public TextureStore Images { get; }
     internal GroveAtlas Art { get; }
-    private readonly SpriteRegion _white;
     private readonly Dictionary<string, SpriteRegion> _files = new(StringComparer.Ordinal);
     internal static readonly UiColor White = new(255, 255, 255);
 
@@ -22,7 +21,6 @@ public sealed partial class StudioCanvas : IDisposable
         Ui = ui;
         Images = new(ui);
         Art = new(Images);
-        _white = new(ui.WhiteTextureId);
     }
 
     // Reopening a scene must see updated files, even when their paths haven't changed.
@@ -100,7 +98,7 @@ public sealed partial class StudioCanvas : IDisposable
     {
         var size = node.Size;
         bool custom = node.Texture != null;
-        var frame = custom ? _files.GetValueOrDefault(node.Texture!, _white) :
+        var frame = custom ? _files.GetValueOrDefault(node.Texture!, Art.Solid) :
             moving ? Art.Walk.Sample(seconds) : Art.Get(node.Kind);
         if (!custom && node.Kind != "Spark")
         {
@@ -119,7 +117,7 @@ public sealed partial class StudioCanvas : IDisposable
     }
 
     public void Fill(float x, float y, float width, float height, UiColor color) =>
-        Batch.Rect(_white, new(x, y, width, height), color);
+        Batch.Rect(Art.Solid, new(x, y, width, height), color);
 
     private static int Noise(int x, int y)
     {
@@ -128,10 +126,23 @@ public sealed partial class StudioCanvas : IDisposable
         return (int)((n ^ (n >> 15)) & 0x7fffffff);
     }
 
-    internal void GroveTerrain(TileMap map, float time)
+    private TileLayer? _terrain;
+
+    internal int GroveGround(TileMap map, UiCamera2D camera)
     {
-        var v = Batch.VisibleWorld;
-        var range = map.VisibleCells(new(v.X - 64, v.Y - 64, v.Width + 128, v.Height + 128));
+        if (!ReferenceEquals(_terrain?.Map, map))
+        {
+            _terrain?.Dispose();
+            _terrain = new(Ui, map, 16, PaintGround);
+        }
+        return _terrain.Draw(camera);
+    }
+
+    private void PaintGround(SpriteBatch batch, TileMap map, CellRange range)
+    {
+        void Fill(float x, float y, float width, float height, UiColor color) =>
+            batch.Rect(Art.Solid, new(x, y, width, height), color);
+
         var bridge = Art[16].Cell(1, 1, 0);
         // The bridge cell is inset past its transparent gutter so adjacent boards meet.
         bridge = new(bridge.Texture, new(bridge.Min.X + 4.5f / 448, bridge.Min.Y + 4.5f / 224),
@@ -147,7 +158,7 @@ public sealed partial class StudioCanvas : IDisposable
                 Fill(px, py, 32, 32, new(35, (byte)(122 + value), (byte)(158 + value)));
                 if (type == 2)
                 {
-                    Batch.Rect(bridge, new(px, py, 32, 32), White);
+                    batch.Rect(bridge, new(px, py, 32, 32), White);
                     if (map[x, y - 1] != 2)
                     {
                         Fill(px, py, 32, 3, new(91, 46, 48)); Fill(px, py - 3, 32, 4, new(255, 181, 92));
@@ -155,8 +166,6 @@ public sealed partial class StudioCanvas : IDisposable
                 }
                 else
                 {
-                    float ripple = MathF.Sin(time * 1.7f + seed % 46);
-                    Fill(px + 8 + ripple * 3, py + 9 + seed % 12, 7 + seed % 8, 2, new(112, 221, 207, 160));
                     if (map[x - 1, y] is 0 or 3) Fill(px, py, 5, 32, new(123, 216, 183));
                     if (map[x + 1, y] is 0 or 3) Fill(px + 27, py, 5, 32, new(123, 216, 183));
                 }
@@ -188,7 +197,21 @@ public sealed partial class StudioCanvas : IDisposable
                 }
             }
             else if (seed % 3 == 0)
-                Batch.Rect(Art[13 + (seed >> 4) % 3], new(px, py, 22, 22), White);
+                batch.Rect(Art[13 + (seed >> 4) % 3], new(px, py, 22, 22), White);
+        }
+    }
+
+    internal void GroveDetails(TileMap map, float time)
+    {
+        var v = Batch.VisibleWorld;
+        var range = map.VisibleCells(new(v.X - 64, v.Y - 64, v.Width + 128, v.Height + 128));
+        for (int y = range.Top; y < range.Bottom; y++)
+        for (int x = range.Left; x < range.Right; x++)
+        {
+            if (map[x, y] != 1) continue;
+            int seed = Noise(x, y);
+            float ripple = MathF.Sin(time * 1.7f + seed % 46);
+            Fill(32 * x + 8 + ripple * 3, 32 * y + 9 + seed % 12, 7 + seed % 8, 2, new(112, 221, 207, 160));
         }
 
         for (int y = range.Top; y < range.Bottom; y++)
@@ -205,5 +228,9 @@ public sealed partial class StudioCanvas : IDisposable
         }
     }
 
-    public void Dispose() => Images.Dispose();
+    public void Dispose()
+    {
+        _terrain?.Dispose();
+        Images.Dispose();
+    }
 }

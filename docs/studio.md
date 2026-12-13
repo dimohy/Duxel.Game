@@ -13,6 +13,29 @@ Run `./.tools/duxel-studio` from the folder where you installed the tool. Game S
 3. Press **F5**, move with **WASD** and hold **Space** to run. **P** pauses or resumes. **R** restarts. **Esc** stops the game and restores your edited scene. Progress in the running game is temporary.
 4. Choose **Ctrl+N** to start another scene. When you close, open or create a scene with unsaved changes, the default choice is **Keep editing**. Choose **Save and close** to save before exiting. If a file has changed on disk, save the current work under a different name.
 
+## Edit effects
+
+Open the islands with `./.tools/duxel-studio --scene Windpost` and select **Effects** on the right. Drag a slider or click its value to enter a number. **Ctrl+Z** undoes a whole drag.
+
+1. Change **Sun angle** and watch the shadows under the trees and blades. **Sunlight** adjusts the sun, **Ambient** controls the brightness in shade and **Point light** adjusts the moving lantern.
+2. Turn on **Sun shadows** and adjust **Strength**. Change **Map size** from 512 to 1024 and compare shadow edges on the island.
+3. In **Post-processing**, adjust **Exposure** and **Saturation**. **Vignette** darkens the edges and **Glow** softens bright highlights. These effects apply only to the 3D scene.
+4. Press **F5** to try changes while playing. Press **Esc** to discard the preview. To keep the settings, click **Apply** before **Esc**, then save the scene with **Ctrl+S**. In edit mode, **Reset** restores the default effects.
+
+![The Effects tab controls lighting, shadows and post-processing in Windpost](images/windpost-effects.png)
+
+In a 2D scene, use **Night** to tint the scene and **Vignette** to shade the edges. In **Lantern Grove**, turn on **GPU fireflies** and change their count, radius and speed. Changing the count preserves the positions of the remaining fireflies.
+
+## Compare frame costs
+
+Expand **Profiler** at the bottom to see UI and GPU times for up to 120 recent samples. A **p95** value tells you how long it took to finish about 95 out of 100 samples. Pause the chart to inspect the numbers while the game continues.
+
+- Keep the camera still and toggle **Sun shadows**. Compare **Shadow draws** and **Effect targets**. **Post passes** counts 3D composites separately from **Mesh draws**.
+- For 2D, inspect **Sprite instances**, **Particles** and **Compute dispatches**. Moving fireflies need no repeated particle uploads while the count and initial state stay the same.
+- The profiler matches UI measurements to submitted frame IDs. The latest available GPU timestamp can lag behind. A dash means no measurement is available. **Missed records** counts samples that the profiler could not include.
+
+![Windpost in play mode with the expanded Profiler showing frame times, draw counts and memory](images/windpost-play.png)
+
 ## Animate a child object
 
 Open [FirstSteps.yaml](../samples/scenes/FirstSteps.yaml) from the repository root.
@@ -75,7 +98,7 @@ Grow the town to 100 residents in 30 days. Pan with **WASD** and zoom with the w
 
 Aster flies forward automatically. Steer with **WASD**, the arrow keys or a mouse drag. Aim for the center of each ring and hold **Space** to boost. The route has eight rings. Each successful delivery adds to the score. Missing a third ring ends the flight.
 
-![A courier flying the Windpost route](images/windpost-play.png)
+[View the flight and the live Profiler](images/windpost-play.png)
 
 **Try an edit.** Select **Airway 02** and move **X** closer to zero under **Inspector → Position**. The second ring moves toward the center of the route. Keep every ring ahead of Aster at a lower Z coordinate. Keep the rings parallel to the XY plane with no parent or keyframes.
 
