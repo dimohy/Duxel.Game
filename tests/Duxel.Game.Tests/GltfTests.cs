@@ -1,0 +1,112 @@
+using System.Numerics;
+using System.Text;
+using System.Text.Json.Nodes;
+using Duxel.Game.Content;
+using Duxel.GameStudio;
+
+internal static partial class Program
+{
+    private static void GltfTests()
+    {
+        var model = WindpostAssets.Courier;
+        Check(model.NodeCount == 8 && model.SkinCount == 1 && model.Parts.Length == 1 &&
+            model.Parts[0].Geometry.RequiredJoints == 7 && model.Clips[0].Name == "Wingbeat", "glTF default scene, skin and clip");
+        Check(model.Parts[0].Geometry.Indices.Length == 786 && model.Parts[0].Material.Metallic == 0 &&
+            MathF.Abs(model.Parts[0].Material.Roughness - .9f) < 1e-4f, "glTF triangles, indexed vertex colors and material factors");
+        var pose = model.CreatePose();
+        var other = model.CreatePose();
+        for (int i = 0; i < pose.Palette(0).Length; i++)
+            Check(Vector3.Distance(pose.Palette(0)[i].Translation, default) < 1e-5f, $"Inverse bind joint {i}");
+        pose.Sample(.3f);
+        var wing = Vector3.Transform(new(1.22f, .09f, 0), pose.Palette(0)[1]);
+        Check(Vector3.Distance(wing, new(.22f + MathF.Cos(32 * MathF.PI / 180), .09f + MathF.Sin(32 * MathF.PI / 180), 0)) < .0001f,
+            "Animated joint rotates around its original shoulder");
+        Check(Math.Abs(pose.Palette(0)[2].M12 - MathF.Sin(14 * MathF.PI / 180)) < .0001f &&
+            other.Palette(0)[2].M12 == 0, "Parent and feather motion compose, poses are independent");
+        pose.Sample(1.5f);
+        other.Sample(-.9f);
+        Check(Math.Abs(pose.Palette(0)[2].M12 - other.Palette(0)[2].M12) < .0001f, "Looped clip wraps in both directions");
+        pose.Sample(50, 0, false);
+        Check(Math.Abs(pose.Palette(0)[1].M12 - MathF.Sin(7 * MathF.PI / 180)) < .0001f, "Non-looping clip holds the final key");
+        Throws<ArgumentOutOfRangeException>(() => pose.Sample(0, 2), "Reject missing animation index");
+        using var json = WindpostAssets.OpenCourier();
+        var root = JsonNode.Parse(json)!;
+        var buffer = root["buffers"]![0]!;
+        var bytes = Convert.FromBase64String(buffer["uri"]!.GetValue<string>().Split(',')[1]);
+        buffer["uri"] = "wing.bin";
+        MemoryStream Text() => new(Encoding.UTF8.GetBytes(root.ToJsonString()));
+        using (var noResource = Text())
+            Throws<InvalidDataException>(() => GltfModel.Read(noResource), "Sidecars require a resolver");
+        using (var sidecar = Text())
+            Check(GltfModel.Read(sidecar, uri => uri == "wing.bin" ? bytes : throw new InvalidDataException()).Parts.Length == 1,
+                "glTF external binary resolved once");
+        buffer.AsObject().Remove("uri");
+        using var glb = new MemoryStream();
+        using (var binary = new BinaryWriter(glb, Encoding.UTF8, true))
+        {
+            var text = Encoding.UTF8.GetBytes(root.ToJsonString());
+            int aligned = (text.Length + 3) & ~3;
+            binary.Write(0x46546C67);
+            binary.Write(2);
+            binary.Write(28 + aligned + bytes.Length);
+            binary.Write(aligned);
+            binary.Write(0x4E4F534A);
+            binary.Write(text);
+            for (int i = text.Length; i < aligned; i++) binary.Write((byte)32);
+            binary.Write(bytes.Length);
+            binary.Write(0x004E4942);
+            binary.Write(bytes);
+        }
+        glb.Position = 0;
+        var packed = GltfModel.Read(glb);
+        Check(packed.Parts[0].Geometry.Vertices.SequenceEqual(model.Parts[0].Geometry.Vertices) &&
+            packed.Parts[0].Geometry.Indices.SequenceEqual(model.Parts[0].Geometry.Indices), "GLB and embedded glTF import identical geometry");
+        GltfTextureTests();
+    }
+
+    private static void GltfTextureTests()
+    {
+        const string triangle = """
+            {
+              "asset": { "version": "2.0" },
+              "scene": 0, "scenes": [{"nodes":[0]}], "nodes": [{"mesh":0}],
+              "meshes": [{"primitives":[
+                {"attributes":{"POSITION":0, "TEXCOORD_0":1}, "material":0},
+                {"attributes":{"POSITION":0, "TEXCOORD_0":1}, "material":1}
+              ]}],
+              "materials": [
+                {"pbrMetallicRoughness":{"baseColorTexture":{"index":0}}},
+                {"alphaMode":"MASK","alphaCutoff":0.75,"pbrMetallicRoughness":{"baseColorTexture":{"index":0}}}
+              ],
+              "textures": [{"source":0}], "images": [{"uri":"leaf.png"}],
+              "buffers": [{"byteLength":60,"uri":"triangle.bin"}],
+              "bufferViews": [{"buffer":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":24}],
+              "accessors": [
+                {"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]},
+                {"bufferView":1,"componentType":5126,"count":3,"type":"VEC2"}
+              ]
+            }
+            """;
+        float[] positionsAndUv = [0,0,0, 1,0,0, 0,1,0, 0,0, 1,0, 0,1];
+        byte[] Resolve(string path) => path switch
+        {
+            "triangle.bin" => System.Runtime.InteropServices.MemoryMarshal.AsBytes(positionsAndUv.AsSpan()).ToArray(),
+            "leaf.png" => Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAABHNCSVQICAgIfAhkiAAAAA1JREFUCJljeGCg0AAABNUBsTmap/UAAAAASUVORK5CYII="),
+            _ => throw new InvalidDataException(path)
+        };
+        using var source = new MemoryStream(Encoding.UTF8.GetBytes(triangle));
+        var model = GltfModel.Read(source, Resolve);
+        var opaque = model.Parts[0];
+        var mask = model.Parts[1];
+        Check(opaque.Material.AlphaCutoff == 0 && mask.Material.AlphaCutoff == .75f &&
+            model.Images[opaque.Image].RgbaPixels.AsSpan().SequenceEqual(new byte[] {224, 48, 32, 255}) &&
+            model.Images[mask.Image].RgbaPixels.AsSpan().SequenceEqual(new byte[] {224, 48, 32, 128}),
+            "One external PNG can supply both opaque and masked materials");
+        Check(mask.Geometry.Vertices[2].UV == Vector2.UnitY && mask.Geometry.Vertices[1].Normal == Vector3.UnitZ,
+            "Import UVs and generate missing triangle normals");
+        using var broken = new MemoryStream(Encoding.UTF8.GetBytes("{ invalid glTF"));
+        Throws<InvalidDataException>(() => GltfModel.Read(broken), "Report malformed models as a content error");
+        using var blend = new MemoryStream(Encoding.UTF8.GetBytes(triangle.Replace("\"MASK\",\"alphaCutoff\":0.75", "\"BLEND\"")));
+        Throws<NotSupportedException>(() => GltfModel.Read(blend, Resolve), "Reject order-dependent blend materials");
+    }
+}

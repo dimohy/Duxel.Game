@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <IsPackable>true</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>duxel-studio</ToolCommandName>
+    <Description>Visual scene editor, animation timeline and game player for Duxel.Game.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Duxel.GameStudio.Shared/Duxel.GameStudio.Shared.csproj" />
+    <PackageReference Include="Duxel.Windows.App" Version="$(DuxelRuntimeVersion)" />
+    <PackageReference Include="Duxel.Linux.App" Version="$(DuxelRuntimeVersion)" />
+    <PackageReference Include="System.IO.Hashing" Version="10.0.13" GeneratePathProperty="true" />
+    <None Update="ThirdParty/*.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(PkgSystem_IO_Hashing)/THIRD-PARTY-NOTICES.TXT" Link="ThirdParty/System.IO.Hashing-NOTICES.txt"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

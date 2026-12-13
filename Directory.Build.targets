@@ -1,0 +1,10 @@
+<Project>
+  <ItemGroup Condition="'$(IsPackable)' == 'true'">
+    <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="/" />
+    <None Include="$(MSBuildThisFileDirectory)LICENSE;$(MSBuildThisFileDirectory)NOTICE" Pack="true" PackagePath="/">
+      <TargetPath Condition="'$(MSBuildProjectName)' == 'Duxel.Game'">Duxel.Game.%(Filename).txt</TargetPath>
+      <CopyToOutputDirectory Condition="'$(MSBuildProjectName)' == 'Duxel.Game'">PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory Condition="'$(MSBuildProjectName)' == 'Duxel.Game'">PreserveNewest</CopyToPublishDirectory>
+    </None>
+  </ItemGroup>
+</Project>

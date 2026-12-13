@@ -1,0 +1,17 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Duxel.Game/Duxel.Game.csproj" />
+    <Project Path="src/Duxel.Game.Content/Duxel.Game.Content.csproj" />
+    <Project Path="src/Duxel.Scenes/Duxel.Scenes.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/Duxel.Moonlake/Duxel.Moonlake.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Duxel.GameStudio/Duxel.GameStudio.csproj" />
+    <Project Path="tools/Duxel.GameStudio.Shared/Duxel.GameStudio.Shared.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Duxel.Game.Tests/Duxel.Game.Tests.csproj" />
+  </Folder>
+</Solution>

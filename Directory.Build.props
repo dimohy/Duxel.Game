@@ -1,0 +1,18 @@
+<Project>
+  <PropertyGroup>
+    <DuxelTargetFrameworks>net8.0;net9.0;net10.0;net11.0</DuxelTargetFrameworks>
+    <DuxelVersion>0.4.782</DuxelVersion>
+    <DuxelRuntimeVersion Condition="'$(DuxelRuntimeVersion)' == ''">0.4.782</DuxelRuntimeVersion>
+    <Version>$(DuxelVersion)</Version>
+    <Authors>dimohy</Authors>
+    <RepositoryUrl>https://github.com/dimohy/Duxel.Game</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/dimohy/Duxel.Game</PackageProjectUrl>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <Copyright>Copyright 2026 dimohy</Copyright>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+</Project>

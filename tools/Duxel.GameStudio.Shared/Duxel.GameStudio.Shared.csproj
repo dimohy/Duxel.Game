@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>$(DuxelTargetFrameworks)</TargetFrameworks>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Assets/Aster.gltf" LogicalName="Duxel.GameStudio.Aster.gltf" />
+    <ProjectReference Include="../../src/Duxel.Game.Content/Duxel.Game.Content.csproj" />
+    <ProjectReference Include="../../src/Duxel.Game/Duxel.Game.csproj" />
+    <ProjectReference Include="../../src/Duxel.Scenes/Duxel.Scenes.csproj" />
+  </ItemGroup>
+</Project>

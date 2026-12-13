@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework Condition="'$(DuxelBenchmarkFramework)' == ''">net11.0</TargetFramework>
+    <TargetFramework Condition="'$(DuxelBenchmarkFramework)' != ''">$(DuxelBenchmarkFramework)</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../tools/Duxel.GameStudio.Shared/Duxel.GameStudio.Shared.csproj" />
+    <ProjectReference Include="../../src/Duxel.Game/Duxel.Game.csproj" />
+    <ProjectReference Include="../../src/Duxel.Game.Content/Duxel.Game.Content.csproj" />
+    <ProjectReference Include="../../src/Duxel.Scenes/Duxel.Scenes.csproj" />
+    <PackageReference Include="Duxel.Windows.App" Version="$(DuxelRuntimeVersion)" />
+    <PackageReference Include="Duxel.Linux.App" Version="$(DuxelRuntimeVersion)" />
+  </ItemGroup>
+</Project>

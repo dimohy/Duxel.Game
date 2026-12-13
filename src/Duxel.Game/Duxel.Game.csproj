@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>$(DuxelTargetFrameworks)</TargetFrameworks>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsPackable>true</IsPackable>
+    <Description>Fixed-step games, input, 2D worlds, audio and 3D scenes for Duxel.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Duxel.App" Version="$(DuxelRuntimeVersion)" />
+    <None Include="buildTransitive/Duxel.Game.targets" Pack="true" PackagePath="buildTransitive/" />
+    <None Include="Runtime/FixedStepClock.cs;Runtime/InputTape.cs;Runtime/GameInput.cs" Pack="true" PackagePath="game-sources/" />
+    <None Include="Graphics3D/*.cs" Pack="true" PackagePath="game-sources/" />
+  </ItemGroup>
+</Project>
