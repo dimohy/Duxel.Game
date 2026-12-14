@@ -14,6 +14,29 @@ For a project, reference `Duxel.Game` and the relevant desktop host (`Duxel.Wind
 
 In this 0.4.787 checkout, `GameScript.ContinuousRendering` defaults to true. Return false while idle to wait for input or a scheduled update. In `Draw`, use `ui.RequestFrameAt(ui.GetTime() + 0.1)` for a deadline 100 ms away. Switch VSync with `ui.SetVSync`. Pass the intervals between successful presentations in seconds to `GameFrameHistory`. It reports mean FPS and separate 95th and 99th percentiles for FPS and frame times. Call `Reset()` when changing modes.
 
+## Display settings
+
+In the 0.4.787 source build, each `GameScript` owns a [GameDisplay](../src/Duxel.Game/Runtime/GameDisplay.cs). Set `Display.Mode` to `GameWindowMode.Windowed`, `FullWindow` (work area), or `Fullscreen` (entire current monitor). Bind `Display.CycleMode()` and `Display.VSync = !Display.VSync` to your own actions. The defaults are a window and VSync on. Switching does not change the monitor resolution or require exclusive GPU access. Windows restores the previous placement. On Linux, the X11 window manager handles maximization and fullscreen requests. In a custom screen, use `display.Bind(options)` before launch and call `display.Apply(ui)` on presentation passes. To collect performance data, enable `Display.CollectFrameMetrics` in `Start`.
+
+## Composing objects
+
+[ObjectHierarchy](../src/Duxel.Game/Runtime/ObjectHierarchy.cs) composes transforms in parent order, independently of the order of the source nodes. Keep a stable object key for each mesh or cell. Only the rotor spins. The house moves the mill and both of its parts. The neighboring lamp stays put.
+
+```csharp
+var angle = MathF.PI / 4;
+var pivot = new Vector3(0, 4, 0);
+var tree = new ObjectHierarchy([
+    new("house"), new("mill", "house"), new("tower", "mill"),
+    new("rotor", "mill"), new("lamp")
+]);
+var poses = Enumerable.Repeat(Matrix4x4.Identity, tree.Count).ToArray();
+poses[tree.IndexOf("house")] = Matrix4x4.CreateTranslation(3, 0, 0);
+poses[tree.IndexOf("rotor")] = Matrix4x4.CreateRotationZ(angle, pivot);
+tree.Compose(poses, poses);
+```
+
+Allocate buffers once and reset local transforms before each composition. Use the same world transforms for rendering and collision. The constructor rejects cycles, unknown parents and duplicate keys.
+
 ## Animating a group of blocks
 
 The 0.4.787 checkout includes [MotionTrack](../src/Duxel.Game/Runtime/MotionTrack.cs). Keep the model at rest in its own coordinate space. Sample the track with the same clock as its state. A server can replicate only the start, phase and target. The client computes the transform locally, even when it joins late.

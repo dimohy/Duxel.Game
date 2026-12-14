@@ -34,7 +34,7 @@ internal sealed class Control(GameScript game, GameSession session, string direc
         ReadNext();
         if (graphics)
         {
-            var options = GameWindow.Options(this, game.Document.Name + "  /  Studio");
+            var options = game.Display.Bind(GameWindow.Options(this, game.Document.Name + "  /  Studio"));
             DuxelApp.Run(options with
             {
                 Renderer = options.Renderer with { CollectFrameMetrics = true },
@@ -145,6 +145,7 @@ internal sealed class Control(GameScript game, GameSession session, string direc
         if (size.X > 0 && size.Y > 0)
         {
             game.Viewport = new(0, 0, size.X, size.Y);
+            game.Display.Apply(ui);
             game.Draw(ui, game.Viewport);
             if (_pending != null)
             {

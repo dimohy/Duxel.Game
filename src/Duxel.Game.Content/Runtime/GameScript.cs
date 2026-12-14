@@ -12,6 +12,7 @@ public abstract class GameScript : IGameSimulation, IDisposable
 
     public SceneDocument Document { get; private set; } = null!;
     public GameScene Scene => _scene ?? throw new InvalidOperationException("The game is not running.");
+    public GameDisplay Display { get; } = new();
     public GameInputMap Input { get; } = new();
     public string SaveDirectory { get; private set; } = null!;
     public string AssetDirectory => Path.Combine(AppContext.BaseDirectory, "Assets");
@@ -91,7 +92,7 @@ public abstract class GameScript : IGameSimulation, IDisposable
         if (_scene == null || !ReferenceEquals(session.Simulation, this))
             throw new InvalidOperationException("Open a session on this script before showing the game.");
         using var screen = new PlayerScreen(this, session, capturePath);
-        var options = GameWindow.Options(screen, Document.Name);
+        var options = Display.Bind(GameWindow.Options(screen, Document.Name));
         DuxelApp.Run(options with { Frame = options.Frame with { Capture = screen.Capture } });
         if (capturePath != null && !screen.Saved) throw new IOException("The game closed before capturing a frame.");
     }
@@ -119,6 +120,7 @@ public abstract class GameScript : IGameSimulation, IDisposable
             }
             else if (!ui.IsPresentationPass) return;
 
+            game.Display.Apply(ui);
             game.Draw(ui, game.Viewport);
             if (Capture != null)
             {
