@@ -42,8 +42,10 @@ internal static partial class Program
         var live = new Inputs();
         using var session = new GameSession(live);
         var tape = session.StartRecording();
-        session.Advance(1d / 240, new(Pressed: GameButtons.Primary, Wheel: 1));
-        session.Advance(5d / 240, new(Released: GameButtons.Primary, Wheel: 2));
+        session.Advance(1d / 240, new(Pressed: GameButtons.Primary, Wheel: 1) { Relative = true, PointerDelta = new(3, 6) });
+        session.Advance(5d / 240, new(Released: GameButtons.Primary, Wheel: 2) { PointerDelta = new(5, -9), DragCancelled = true });
+        Check(tape[0].PointerDelta == new Vector2(8, -3) && tape[0].Relative && tape[0].DragCancelled &&
+            tape[1] == default && tape[2] == default, "accumulate relative motion and cancellation exactly once");
         Check(tape.Count == 3 && tape[0].WasPressed(GameButtons.Primary) && tape[0].WasReleased(GameButtons.Primary)
             && tape[0].Wheel == 3 && tape[1] == default, "short taps survive a zero-tick frame and fire once");
         var replay = new Inputs();

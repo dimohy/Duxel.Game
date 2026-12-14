@@ -96,6 +96,15 @@ internal sealed class ProjectFiles
     {
         if (!Files.ContainsKey(MainPath)) throw new InvalidDataException($"Supply {MainPath} with a class Game : GameScript.");
         if (Files.ContainsKey(TestPath)) _ = PlayTest();
+        if (Files.TryGetValue(GameRelease.Asset, out var config))
+        {
+            if (config.Length > 16384) throw new InvalidDataException("release.json must be at most 16 KiB.");
+            _ = GameRelease.Parse(config);
+        }
+        if (Files.TryGetValue("Assets/game.ico", out var icon) &&
+            (icon.Length < 22 || icon[0] != 0 || icon[1] != 0 || icon[2] != 1 || icon[3] != 0 ||
+             icon[4] + icon[5] * 256 is not (>= 1 and <= 256)))
+            throw new InvalidDataException("Assets/game.ico must be a Windows icon.");
         var doc = SceneYaml.Parse(ReadText(ScenePath));
         foreach (var node in doc.Entities)
         {

@@ -13,6 +13,18 @@ public abstract class GameScript : IGameSimulation, IDisposable
     public SceneDocument Document { get; private set; } = null!;
     public GameScene Scene => _scene ?? throw new InvalidOperationException("The game is not running.");
     public GameDisplay Display { get; } = new();
+    /// <summary>Optional version and update channel compiled into the player by Studio.</summary>
+    public GameRelease? ReleaseInfo { get; internal set; }
+    public virtual string WindowTitle => ReleaseInfo == null ? Document.Name : $"{Document.Name} v{ReleaseInfo.Version}";
+    internal bool HasGameIcon { get; set; }
+    internal Action? Ready { get; set; }
+
+    internal DuxelAppOptions WindowOptions(UiScreen screen, string title, int width = 1280, int height = 720)
+    {
+        var options = GameWindow.Options(screen, title, width, height);
+        return Display.Bind(options with { Window = options.Window with {
+            IconPath = HasGameIcon ? Path.Combine(AssetDirectory, "game.ico") : null, RelativePointer = Input.RightDrag } });
+    }
     public GameInputMap Input { get; } = new();
     public string SaveDirectory { get; private set; } = null!;
     public string AssetDirectory => Path.Combine(AppContext.BaseDirectory, "Assets");
@@ -92,7 +104,7 @@ public abstract class GameScript : IGameSimulation, IDisposable
         if (_scene == null || !ReferenceEquals(session.Simulation, this))
             throw new InvalidOperationException("Open a session on this script before showing the game.");
         using var screen = new PlayerScreen(this, session, capturePath);
-        var options = Display.Bind(GameWindow.Options(screen, Document.Name));
+        var options = WindowOptions(screen, WindowTitle);
         DuxelApp.Run(options with { Frame = options.Frame with { Capture = screen.Capture } });
         if (capturePath != null && !screen.Saved) throw new IOException("The game closed before capturing a frame.");
     }
@@ -122,6 +134,7 @@ public abstract class GameScript : IGameSimulation, IDisposable
 
             game.Display.Apply(ui);
             game.Draw(ui, game.Viewport);
+            if (game.Ready is { } ready) { game.Ready = null; ready(); }
             if (Capture != null)
             {
                 if (++_frames == 5 && !Capture.Request(image =>

@@ -3,6 +3,8 @@
     <TargetFramework>net11.0</TargetFramework>
     <OutputType>WinExe</OutputType>
     <AssemblyName>__PROJECT__</AssemblyName>
+    <Version>__VERSION__</Version>
+    <ApplicationIcon Condition="Exists('Assets/game.ico')">Assets/game.ico</ApplicationIcon>
     <StartupObject>StudioPlayer.Entry</StartupObject>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>

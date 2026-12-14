@@ -12,6 +12,19 @@ Press **Ctrl+N** and choose **Blank project**, **Signal Garden**, **Tidekeep** o
 
 The controls below describe the built-in scene editor. You can still open any of its five scenes with **Ctrl+N**.
 
+### Player icon and version
+
+Put a multi-size Windows icon in `Assets/game.ico` for the game window and executable. Set `{"version":"1.0.0"}` in `Assets/release.json` to compile a version into the build. Read `ReleaseInfo?.Version` in a game or override `WindowTitle`. Projects without these assets keep their existing launch behavior.
+
+### Automatic updates on Windows
+
+1. Run `duxel-studio --init-update-key Garden` under the Windows account that will sign releases. Replace `Garden` with the project directory name. This creates a signing key in the Windows key store once and prints its public part on every call. Keep access to the account and key for future releases.
+2. Add `feed` and `publicKey` alongside `version` in `release.json`. Use an HTTPS directory ending in a slash, such as `https://example.org/garden/win-x64/`, and the public key from step 1. Omit both fields to disable updates.
+3. Increment the version and run `duxel-studio --project Garden --publish` on Windows x64. Create a ZIP containing `Garden/Garden.exe`, `Garden/Assets/release.json` and all required runtime files and notices under the same directory.
+4. Run `duxel-studio --update-feed Garden Garden.zip feed` with a fresh output directory. Host `blocks/` at the configured URL before publishing the signed `current.dgu`. Use a unique version for each build.
+
+Opening the downloaded NativeAOT executable compares local files in 1 MiB blocks, downloads changed blocks and verifies the new copy in a separate directory. The first frame confirms the switch. The original game and player saves stay in place. If the update service is offline the player can start a verified local build. Online play still requires access to the game server. Studio development runs and play tests skip updates.
+
 ## Use the toolbar and tabs
 
 Hover over a button to see its function and any shortcut in the status bar. To cancel a click, move the pointer outside the button before releasing it.

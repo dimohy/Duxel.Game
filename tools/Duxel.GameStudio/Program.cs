@@ -13,7 +13,7 @@ if (args is ["--help" or "-h"])
 }
 
 bool projectEditor = args is ["--project", _] or ["--project", _, "--verify", _];
-if (!projectEditor && args is ["--new" or "--project" or "--mcp" or "--mcp-config", ..])
+if (!projectEditor && args is ["--new" or "--project" or "--mcp" or "--mcp-config" or "--update-feed" or "--init-update-key", ..])
 {
     if (args is ["--project", _, "--play"])
         ReleaseToolConsole();

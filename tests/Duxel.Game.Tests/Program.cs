@@ -6,6 +6,12 @@ internal static partial class Program
 
     public static int Main(string[] args)
     {
+        if (args is ["--updates", var root])
+        {
+            UpdateTests(Path.GetFullPath(root)).GetAwaiter().GetResult();
+            Console.WriteLine($"Game update checks passed: {_passes}");
+            return 0;
+        }
         if (args is ["--studio-controls", var directory])
         {
             StudioControlTests(directory);

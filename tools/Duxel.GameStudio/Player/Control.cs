@@ -34,7 +34,7 @@ internal sealed class Control(GameScript game, GameSession session, string direc
         ReadNext();
         if (graphics)
         {
-            var options = game.Display.Bind(GameWindow.Options(this, game.Document.Name + "  /  Studio"));
+            var options = game.WindowOptions(this, game.WindowTitle + "  /  Studio");
             DuxelApp.Run(options with
             {
                 Renderer = options.Renderer with { CollectFrameMetrics = true },
