@@ -13,9 +13,12 @@ function pad() {
 
 async function saves(project, korean) {
     const files = new Map();
-    let db;
+    const database = "Duxel.Game/" + project;
+    const pending = database + "/pending/";
+    const alert = document.querySelector("#storage");
+    let db, storage, outstanding = 0, failed = false;
     const warn = e => {
-        const alert = document.querySelector("#storage");
+        failed = true;
         alert.hidden = false;
         alert.textContent = korean
             ? "브라우저에 저장할 수 없습니다. 이 탭을 닫으면 진행 상황이 사라질 수 있습니다."
@@ -24,7 +27,7 @@ async function saves(project, korean) {
     };
     try {
         db = await new Promise((resolve, reject) => {
-            const request = indexedDB.open("Duxel.Game/" + project, 1);
+            const request = indexedDB.open(database, 1);
             request.onupgradeneeded = () => request.result.createObjectStore("files");
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error);
@@ -47,16 +50,81 @@ async function saves(project, korean) {
         files.clear();
         warn(e);
     }
+    // Closing the tab can abort IndexedDB before the write reaches disk. Keep only
+    // small changes in synchronous storage until their transactions commit.
+    const maxPending = 256 * 1024;
+    if (db && Uint8Array.prototype.toBase64 && Uint8Array.fromBase64) {
+        try {
+            storage = window.localStorage;
+            for (const name of Object.keys(storage)) {
+                if (!name.startsWith(pending)) continue;
+                const key = name.slice(pending.length);
+                const marker = storage.getItem(name);
+                if (marker === null) continue;
+                let data;
+                try { data = marker === "-" ? null : Uint8Array.fromBase64(marker); }
+                catch (e) {
+                    if (!(e instanceof SyntaxError)) throw e;
+                    console.warn("Invalid pending save. Keeping the committed copy.", e);
+                    continue;
+                }
+                if (data) files.set(key, data);
+                else files.delete(key);
+                update(key, data);
+            }
+        } catch (e) {
+            storage = null;
+            console.warn("Cannot recover pending saves. Using IndexedDB.", e);
+        }
+    }
+
+    function stage(name, data) {
+        if (!storage) return null;
+        if (data && data.byteLength > maxPending) {
+            storage.removeItem(name);
+            return null;
+        }
+        const marker = data ? data.toBase64() : "-";
+        try {
+            storage.setItem(name, marker);
+            return marker;
+        } catch (e) {
+            if (e.name === "QuotaExceededError") storage.removeItem(name);
+            else {
+                storage = null;
+                console.warn("Cannot stage this save. Using IndexedDB.", e);
+            }
+            return null;
+        }
+    }
+
     function update(key, data) {
         if (!db) return;
         try {
+            const name = pending + key;
+            const marker = stage(name, data);
+            if (marker === null) outstanding++;
+            if (marker === null && !failed) {
+                alert.textContent = korean ? "저장 중입니다. 탭을 닫지 마세요." : "Saving… Keep this tab open.";
+                alert.hidden = false;
+            }
             const tx = db.transaction("files", "readwrite");
             tx.onabort = () => warn(tx.error);
+            tx.oncomplete = () => {
+                if (marker === null) {
+                    if (--outstanding === 0 && !failed) alert.hidden = true;
+                } else if (storage?.getItem(name) === marker) {
+                    // A newer write to the same file may still be pending.
+                    storage.removeItem(name);
+                }
+            };
             const store = tx.objectStore("files");
             if (data) store.put(data, key);
             else store.delete(key);
+            tx.commit?.();
         } catch (e) { warn(e); }
     }
+
     return {
         names: () => Array.from(files.keys()).join("\0"),
         read(key) {

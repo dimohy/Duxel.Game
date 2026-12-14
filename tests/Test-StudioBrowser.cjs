@@ -71,24 +71,28 @@ async function preview(suite, project, starter, play) {
 
     await standalone(suite, project, build);
     // Subscribe to stdout synchronously after spawn. A cached preview can start before a browser opens a tab.
-    const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, locale: "ko-KR" });
+    const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: "ko-KR" });
+    let page = await context.newPage();
     const child = spawn("dotnet", [studio, "--project", folder, "--play-web"], { windowsHide: true });
     const closed = once(child, "close");
     child.stderr.on("data", data => process.stderr.write(data));
     const reader = createInterface({ input: child.stdout });
     const errors = [];
     let resources = 0;
-    page.on("pageerror", e => errors.push(String(e.stack || e)));
-    page.on("console", e => {
-        if (e.type() === "error" || e.text().includes("WebGL: INVALID_")) errors.push(e.text());
-    });
-    page.on("response", response => {
-        if (!response.ok()) errors.push(response.status() + " " + response.url());
-        if (response.url().endsWith(".wasm")) {
-            resources++;
-            if (response.headers()["content-type"] !== "application/wasm") errors.push("Bad wasm type " + response.url());
-        }
-    });
+    function watch(tab) {
+        tab.on("pageerror", e => errors.push(String(e.stack || e)));
+        tab.on("console", e => {
+            if (e.type() === "error" || e.text().includes("WebGL: INVALID_")) errors.push(e.text());
+        });
+        tab.on("response", response => {
+            if (!response.ok()) errors.push(response.status() + " " + response.url());
+            if (response.url().endsWith(".wasm")) {
+                resources++;
+                if (response.headers()["content-type"] !== "application/wasm") errors.push("Bad wasm type " + response.url());
+            }
+        });
+    }
+    watch(page);
     const snap = name => page.screenshot({ path: path.join(output, project + "-" + name + ".png") });
     async function ready() {
         await page.waitForFunction(() => window.duxel?.stats?.frames >= 3 ||
@@ -126,7 +130,16 @@ async function preview(suite, project, starter, play) {
             await wait(name, value);
         };
         await snap("start");
-        await play({ page, observe, wait, press, ready, snap });
+        async function reopen() {
+            const url = page.url();
+            await page.close();
+            page = await context.newPage();
+            watch(page);
+            await page.goto(url, { waitUntil: "domcontentloaded" });
+            await ready();
+            return page;
+        }
+        await play({ page, observe, wait, press, ready, snap, reopen });
         assert.equal(await page.evaluate(() => duxel.stats.renderer.missing), 0);
         assert.equal(await page.evaluate(() => document.querySelector("#duxel").getContext("webgl2").getError()), 0);
         assert.equal(errors.length, 0, errors.slice(0, 5).join("\n"));
@@ -136,7 +149,7 @@ async function preview(suite, project, starter, play) {
         if (errors.length) console.error(errors.slice(0, 5).join("\n"));
         throw error;
     } finally {
-        await page.close();
+        await context.close();
         reader.close();
         child.stdin.end("\n");
         const timer = setTimeout(() => child.kill(), 8000);
@@ -186,7 +199,7 @@ async function exercise(channel, output, reuse) {
             await page.waitForFunction(() => duxel.stats.size[0] === 900, null, options);
             await snap("resized");
         });
-        await preview(suite, "Tidekeep", "voxel", async ({ page, observe, wait, press, snap, ready }) => {
+        await preview(suite, "Tidekeep", "voxel", async ({ page, observe, wait, press, snap, ready, reopen }) => {
             await wait("blocks", 12426);
             assert.equal((await observe()).chunks, 36);
             const graphics = await page.evaluate(() => duxel.stats.renderer);
@@ -230,6 +243,13 @@ async function exercise(channel, output, reuse) {
             await press("Space", "grounded", 0);
             await wait("grounded", 1);
             await snap("walk");
+            // Replace the previous save and close without waiting for an IndexedDB transaction.
+            await press("F5", "saves", 1);
+            page = await reopen();
+            await press("F9", "loads", 1);
+            await wait("blocks", 12426);
+            await page.waitForFunction(() =>
+                localStorage.getItem("Duxel.Game/Tidekeep/pending/Harbor.dxv") === null, null, options);
         });
         await preview(suite, "NewGame", "blank", async ({ page }) => {
             await page.waitForFunction(() => duxel.observe().state.ticks >= 60, null, options);

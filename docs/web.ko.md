@@ -64,5 +64,6 @@ MCP에서는 신뢰하는 작업 폴더에 한해 `--allow-code`를 사용하세
 
 - WebGL 2와 WebAssembly를 지원하는 최신 브라우저를 사용하세요. 단일 파일에는 `DecompressionStream`과 Blob 주소로 불러오는 모듈이 필요합니다. 브라우저 설정에 따라 포인터 잠금과 게임패드 사용이 제한될 수 있습니다.
 - 게임이 `SaveDirectory`에 쓴 파일을 브라우저의 IndexedDB에 보관합니다. 같은 브라우저 프로필, 접속 주소와 프로젝트 이름에서 다시 열어야 합니다. 저장소를 이용할 수 없으면 경고가 나타납니다. 진행 상황을 유지하려면 같은 웹 주소를 사용하세요.
+- 브라우저의 저장 공간이 부족하거나 큰 파일을 기록하는 동안에는 ‘저장 중’ 표시가 사라진 뒤 탭을 닫으세요. 지원하는 브라우저에서는 256 KiB 이하의 파일을 IndexedDB에 기록하는 동안 `localStorage`에 임시 사본을 둡니다. 저장이 끝나기 전에 탭을 닫으면 다음 실행 때 사본을 복구하고, 기록이 끝나면 사본을 지웁니다.
 - 배포 폴더의 파일과 어셈블리에 포함된 에셋은 누구나 읽을 수 있습니다. 키와 비공개 데이터는 넣지 마세요. Windows 자동 업데이트와 데스크톱 전용 라이브러리는 웹에서 동작하지 않습니다. 네이티브 QUIC 클라이언트를 사용하는 게임에는 별도의 브라우저 통신 경로가 필요합니다.
 - [실행 검사](../tests/Test-StudioBrowser.cjs)에는 Node.js, `playwright-core`, Chrome이 필요합니다. `node tests/Test-StudioBrowser.cjs artifacts/studio-browser/Studio/Duxel.GameStudio.dll artifacts/browser-check`를 실행하세요. 결과 폴더는 매번 새로 지정합니다. 검사 도구는 `?inspect=1`로 열고 게임의 `Observe`가 제공하는 숫자와 렌더러 통계를 확인합니다. 같은 게임 파일을 여러 브라우저에서 확인하려면 `DUXEL_BROWSER=chrome,msedge,firefox,webkit`을 지정하세요. 먼저 Chrome과 Edge, Playwright 버전에 맞는 Firefox와 WebKit을 설치합니다. Chromium 계열에서 `DUXEL_WEBGL=software`를 지정하면 SwiftShader로 검사할 수 있습니다.
