@@ -23,7 +23,7 @@ internal sealed class Control(GameScript game, GameSession session, string direc
     private PlayResponse? _pending;
     private volatile string? _hash;
     private int _width, _height;
-    private bool _running, _graphics;
+    private bool _running, _graphics, _liveInput;
     private GameButtons _held;
     private long _previous;
     private double _updateMs;
@@ -51,12 +51,12 @@ internal sealed class Control(GameScript game, GameSession session, string direc
         }
     }
 
-    private bool Pump(bool graphics)
+    private bool Pump(bool graphics, GameInput liveInput = default)
     {
         if (_running)
         {
             long now = Stopwatch.GetTimestamp();
-            session.Advance(Math.Min(.25, Stopwatch.GetElapsedTime(_previous, now).TotalSeconds), game.Input.Sample(_held));
+            session.Advance(Math.Min(.25, Stopwatch.GetElapsedTime(_previous, now).TotalSeconds), _liveInput ? liveInput : game.Input.Sample(_held));
             _previous = now;
             if (session.Finished) _running = false;
         }
@@ -70,13 +70,15 @@ internal sealed class Control(GameScript game, GameSession session, string direc
         switch (request.Action)
         {
             case "stop": return false;
+            case "live" when graphics && !session.Finished:
             case "resume" when !session.Finished:
+                _liveInput = request.Action == "live";
                 _previous = Stopwatch.GetTimestamp();
                 _running = true;
                 _held = request.Held;
                 break;
-            case "input" when _running: _held = request.Held; break;
-            case "pause": _running = false; break;
+            case "input" when _running && !_liveInput: _held = request.Held; break;
+            case "pause": _running = _liveInput = false; break;
             case "inspect": break;
             case "step" when !_running && request.Steps != null:
                 long start = Stopwatch.GetTimestamp();
@@ -124,6 +126,13 @@ internal sealed class Control(GameScript game, GameSession session, string direc
 
     public override void Render(UiImmediateContext ui)
     {
+        var size = ui.GetMainViewport().Size;
+        GameInput liveInput = default;
+        if (_liveInput && _running && size.X > 0 && size.Y > 0)
+        {
+            game.Viewport = new(0, 0, size.X, size.Y);
+            liveInput = game.ReadInput(ui, default);
+        }
         if (!ui.IsPresentationPass) return;
         int count;
         do
@@ -140,8 +149,7 @@ internal sealed class Control(GameScript game, GameSession session, string direc
                 }
             }
         } while (count == _frames.Length);
-        var size = ui.GetMainViewport().Size;
-        if (_pending == null && !Pump(true)) { DuxelApp.Exit(); return; }
+        if (_pending == null && !Pump(true, liveInput)) { DuxelApp.Exit(); return; }
         if (size.X > 0 && size.Y > 0)
         {
             game.Viewport = new(0, 0, size.X, size.Y);
