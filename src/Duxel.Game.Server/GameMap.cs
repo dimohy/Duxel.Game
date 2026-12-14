@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.IO.Hashing;
 using Microsoft.Win32.SafeHandles;
@@ -80,6 +81,19 @@ public partial class GameDataView
     private MapRegion _header;
     internal Dictionary<int, byte[]>? Pending;
     internal long _partition;
+    private const int Window = 16384;
+    private byte[]? _buffer;
+    private long _windowStart = -1;
+
+    private void CloseReader()
+    {
+        _reader?.Dispose();
+        _reader = null;
+        if (_buffer == null) return;
+        ArrayPool<byte>.Shared.Return(_buffer);
+        _buffer = null;
+        _windowStart = -1;
+    }
 
     internal MapRegion Region(long region)
     {
@@ -87,8 +101,7 @@ public partial class GameDataView
         {
             var descriptor = Lookup(MapRegion.Key(region));
             _header = descriptor == null ? default : MapRegion.Decode(descriptor);
-            _reader?.Dispose();
-            _reader = null;
+            CloseReader();
             _lastRegion = region;
         }
         return _header;
@@ -124,14 +137,14 @@ public partial class GameDataView
             if (slot > last) return false;
             var location = MapLocation.Decode(bytes);
             if (location.Revision <= since || (since == 0 && location.Length == 0) || include?.Invoke(slot) == false) return true;
-            return consume(ReadPage(region, slot, location));
+            return consume(ReadPage(region, slot, location, prefetch: since == 0 && include == null));
         }, MapRegion.Key(region, true, first));
     }
 
     internal static int Slot(ReadOnlySpan<byte> key) =>
         key.Length == 14 && key[10] < 128 ? ReadInt32BigEndian(key[10..]) : throw new InvalidDataException("Invalid page key.");
 
-    internal GameMapPage ReadPage(long region, int slot, MapLocation location)
+    internal GameMapPage ReadPage(long region, int slot, MapLocation location, bool prefetch = false)
     {
         if (region == _partition && Pending != null && Pending.TryGetValue(slot, out var staged))
             return new(slot, location.Revision, (byte[])staged.Clone());
@@ -143,17 +156,36 @@ public partial class GameDataView
         {
             _reader ??= File.OpenHandle(header.PathIn(_directory, region), FileMode.Open, FileAccess.Read,
                 FileShare.ReadWrite | FileShare.Delete, FileOptions.RandomAccess);
-            int pos = 0;
-            while (pos < bytes.Length)
+            // Coalesce small payloads during full scans. Point reads, deltas and bounded queries stay exact.
+            long start = location.Offset & ~(Window - 1L);
+            int index = (int)(location.Offset - start);
+            if (prefetch && index + bytes.Length <= Window)
             {
-                int read = RandomAccess.Read(_reader, bytes.AsSpan(pos), location.Offset + pos);
-                if (read == 0) throw new InvalidDataException($"Truncated map page {region}/{slot}.");
-                pos += read;
+                _buffer ??= ArrayPool<byte>.Shared.Rent(Window);
+                if (start != _windowStart)
+                {
+                    _windowStart = -1;
+                    ReadExactly(_reader, start, _buffer.AsSpan(0, (int)Math.Min(Window, header.End - start)));
+                    _windowStart = start;
+                }
+                _buffer.AsSpan(index, bytes.Length).CopyTo(bytes);
             }
+            else ReadExactly(_reader, location.Offset, bytes);
         }
         if (XxHash3.HashToUInt64(bytes) != location.Digest)
             throw new InvalidDataException($"Damaged map page {region}/{slot}.");
         return new(slot, location.Revision, bytes);
+
+        static void ReadExactly(SafeFileHandle file, long offset, Span<byte> target)
+        {
+            while (!target.IsEmpty)
+            {
+                int read = RandomAccess.Read(file, target, offset);
+                if (read == 0) throw new InvalidDataException("Truncated map page.");
+                target = target[read..];
+                offset += read;
+            }
+        }
     }
 }
 
@@ -196,7 +228,8 @@ public sealed partial class GameDataUpdate
             compact ? live : end, live, count);
         string path = header.PathIn(_directory, id);
         using var file = new FileStream(path, compact || previous.Count == 0 ? FileMode.Create : FileMode.Open,
-            FileAccess.Write, FileShare.ReadWrite | FileShare.Delete, 65536);
+            FileAccess.Write, FileShare.ReadWrite | FileShare.Delete,
+            compact ? 65536 : Pending.Count == 1 ? 1 : (int)Math.Min(65536, end - previous.End));
         if (!compact)
         {
             if (file.Length < previous.End) throw new InvalidDataException("The map region has been truncated.");
@@ -214,7 +247,7 @@ public sealed partial class GameDataUpdate
             Visit(MapRegion.Key(id, true), (key, value) => { pages.Add((Slot(key), MapLocation.Decode(value))); return true; });
             if (pages.Count != count) throw new InvalidDataException("Invalid map index during compaction.");
             foreach (var (slot, location) in pages)
-                Append(MapRegion.Key(id, true, slot), location, ReadPage(id, slot, location).Data);
+                Append(MapRegion.Key(id, true, slot), location, ReadPage(id, slot, location, prefetch: true).Data);
         }
         if (file.Position != header.End) throw new InvalidDataException("Map byte count mismatch.");
         file.Flush(flushToDisk: true);
