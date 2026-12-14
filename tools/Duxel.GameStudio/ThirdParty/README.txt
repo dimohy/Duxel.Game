@@ -38,3 +38,9 @@ https://github.com/dotnet/dotnet/blob/4099f83977f4d29604a9aeb971fb0a7bc1d5f699/L
 
 YamlDotNet 16.3.0
 https://github.com/aaubry/YamlDotNet/tree/ae480660f4fb26f3eb0b41c1d1fcf21c0e9d9e73
+
+ModelContextProtocol.Core 2.4.1
+https://github.com/modelcontextprotocol/csharp-sdk/tree/668a3f817e379f3b74353328ea75b9ac476c56eb
+
+Microsoft.Extensions.AI.Abstractions 10.11.0
+https://github.com/dotnet/extensions/tree/25f07afa51034e37b334210642d7dc5f191c142d

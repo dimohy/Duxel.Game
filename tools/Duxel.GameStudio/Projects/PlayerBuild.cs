@@ -1,0 +1,210 @@
+using System.Diagnostics;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Duxel.Game;
+using Duxel.Game.Content;
+
+namespace Duxel.GameStudio.Projects;
+
+internal sealed record BuildDiagnostic(string File, int Line, int Column, string Code, string Message);
+internal sealed class BuildFailure(BuildDiagnostic[] diagnostics, string message) : Exception(message)
+{
+    public BuildDiagnostic[] Diagnostics { get; } = diagnostics;
+}
+
+internal sealed record PlayerBuild(string Revision, string Target, string Rid, string ProjectFile, string Executable,
+    string Sha256, bool Cached, long ElapsedMs)
+{
+    public string DirectoryPath => Path.GetDirectoryName(Executable)!;
+}
+
+internal sealed record PlayReport(string Revision, bool DynamicCode, GamePlayResult Result);
+internal sealed record PlayRun(PlayerBuild Build, PlayReport Report, string? ImagePath, long ElapsedMs);
+
+internal static partial class PlayerCompiler
+{
+    private static readonly Assembly Tool = typeof(PlayerCompiler).Assembly;
+    private static readonly string RuntimeVersion = Tool.GetCustomAttributes<AssemblyMetadataAttribute>()
+        .Single(a => a.Key == "DuxelRuntime").Value!;
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    // Tool and engine module IDs are deterministic build inputs. A tool update or source change
+    // gets a fresh staging directory, so an old executable cannot satisfy a new request.
+    private static string BuildKey(ProjectFiles files, bool native)
+    {
+        string seed = $"{files.Name}:{files.Revision}:{Tool.ManifestModule.ModuleVersionId}:" +
+            $"{typeof(GameScript).Module.ModuleVersionId}:{typeof(GameScene).Module.ModuleVersionId}:" +
+            $"{RuntimeInformation.RuntimeIdentifier}:{native}";
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(seed)))[..24];
+    }
+
+    public static async Task<PlayerBuild> BuildAsync(StudioWorkspace workspace, ProjectFiles files, bool native,
+        CancellationToken token, string? baseRevision = null)
+    {
+        if (!workspace.AllowCode) throw new InvalidOperationException("Start a trusted workspace with --allow-code.");
+        var watch = Stopwatch.StartNew();
+        var scene = files.Validate();
+        string key = BuildKey(files, native);
+        string target = native ? "native" : "managed";
+        string parent = StudioWorkspace.Child(workspace.Output, files.Name);
+        Directory.CreateDirectory(parent);
+        string destination = StudioWorkspace.Child(parent, target + "-" + key);
+        string exe = files.Name + (OperatingSystem.IsWindows() ? ".exe" : "");
+        string rid = RuntimeInformation.RuntimeIdentifier;
+        PlayerBuild Result(bool cached) => new(files.Revision, target, rid, Path.Combine(destination, "Game.csproj"),
+            Path.Combine(destination, "out", exe), Hash(Path.Combine(destination, "out", exe)), cached, watch.ElapsedMilliseconds);
+
+        if (Directory.Exists(destination))
+        {
+            string done = StudioWorkspace.Child(destination, ".built");
+            string output = StudioWorkspace.Child(destination, "out");
+            if (!File.Exists(done) || !Directory.Exists(output) ||
+                File.ReadAllText(done) != Stamp(output))
+                throw new InvalidDataException($"Build output changed. Move '{destination}' aside, then build again.");
+            return Result(true);
+        }
+
+        var temp = ProjectIO.CreateTempSubdirectoryIn(parent, "build-");
+        try
+        {
+            string dir = temp.FullName;
+            Prepare(dir, files, scene);
+            var args = new List<string> { native ? "publish" : "build", "Game.csproj", "-c", "Release", "-o", "out",
+                "--nologo", "-v:q", "-m:4", "-warnaserror", "-p:Utf8Output=true", "-clp:NoSummary;ForceNoAlign" };
+            if (native) args.AddRange(["-r", rid, "--self-contained", "true", "-p:PublishAot=true"]);
+            var result = await ChildProcess.RunAsync("dotnet", args, dir, native ? 900 : 180, token);
+            if (result.Code != 0)
+            {
+                string log = result.Output.Replace(dir + Path.DirectorySeparatorChar, "", StringComparison.OrdinalIgnoreCase);
+                var diagnostics = Diagnostics(log);
+                throw new BuildFailure(diagnostics, diagnostics.Length == 0 ? log.Trim() :
+                    string.Join("\n", diagnostics.Select(d => $"{d.File}({d.Line},{d.Column}): {d.Code} {d.Message}")));
+            }
+            string output = Path.Combine(dir, "out");
+            foreach (var file in new[] { exe, "Duxel.Game.NOTICE.txt", "Duxel.Game.LICENSE.txt" })
+                if (!File.Exists(Path.Combine(output, file))) throw new IOException($"Missing build output: {file}.");
+            File.WriteAllText(Path.Combine(dir, ".built"), Stamp(output));
+            // Recheck after compilation: the editor or a human may have saved outside this process.
+            workspace.Read(files.Name, baseRevision ?? files.Revision);
+            // Publish the source snapshot and player as one directory. Keep intermediate compiler data out.
+            foreach (string folder in new[] { "obj", "bin" })
+            {
+                string path = Path.Combine(dir, folder);
+                if (Directory.Exists(path)) Directory.Delete(path, true);
+            }
+            Directory.Move(dir, destination);
+            return Result(false);
+        }
+        finally { if (Directory.Exists(temp.FullName)) temp.Delete(true); }
+    }
+
+    private static void Prepare(string dir, ProjectFiles files, SceneDocument scene)
+    {
+        files.WriteTo(dir);
+        // Keep a generated game independent of build defaults inherited from a containing repository.
+        foreach (string name in new[] { "Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props" })
+            File.WriteAllText(Path.Combine(dir, name), "<Project />");
+        Directory.CreateDirectory(Path.Combine(dir, "lib"));
+        File.Copy(typeof(GameScene).Assembly.Location, Path.Combine(dir, "lib", "Duxel.Game.dll"));
+        string runtime = Directory.CreateDirectory(Path.Combine(dir, "Runtime")).FullName;
+        foreach (string resource in Tool.GetManifestResourceNames())
+            if (resource.StartsWith("player/runtime/", StringComparison.Ordinal))
+                File.WriteAllText(Path.Combine(runtime, Path.GetFileName(resource)), Starters.Resource(resource));
+        foreach (string notice in new[] { "Duxel.Game.LICENSE.txt", "Duxel.Game.NOTICE.txt" })
+            File.Copy(Path.Combine(AppContext.BaseDirectory, notice), Path.Combine(dir, notice));
+        string thirdParty = Directory.CreateDirectory(Path.Combine(dir, "ThirdParty")).FullName;
+        foreach (string license in new[] { "FreeType-FTL", "FreeTypeSharp-LICENSE", "Markdig-LICENSE",
+            "Clipper2-LICENSE", "System.IO.Hashing-LICENSE", "System.IO.Hashing-NOTICES" })
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "ThirdParty", license + ".txt"), Path.Combine(thirdParty, license + ".txt"));
+        string project = Starters.Resource("player/Game.csproj.txt")
+            .Replace("__RUNTIME__", RuntimeVersion).Replace("__PROJECT__", files.Name);
+        File.WriteAllText(Path.Combine(dir, "Game.csproj"), project);
+        File.WriteAllText(Path.Combine(dir, "Entry.cs"), Starters.Resource("player/Entry.cs"));
+        File.WriteAllBytes(Path.Combine(dir, "game.scene"), CompiledScene.Encode(scene));
+        var source = new StringBuilder("""
+            using Duxel.Game;
+            using Duxel.Game.Content;
+            namespace StudioPlayer;
+            internal static partial class Entry
+            {
+            """).AppendLine();
+        source.AppendLine($"    private const string Project = \"{files.Name}\";");
+        source.AppendLine($"    private const string Revision = \"{files.Revision}\";");
+        source.AppendLine("    private static Dictionary<string, Func<SceneNode, GameBehavior>> Bindings() => new()");
+        source.AppendLine("    {");
+        foreach (var name in scene.Entities.Select(n => n.Behavior).OfType<string>().Distinct(StringComparer.Ordinal))
+        {
+            // Only simple identifiers verified by ProjectFiles.Validate can reach generated source.
+            source.AppendLine($"        [\"{name}\"] = static _ => new global::@{name}(),");
+        }
+        source.AppendLine("    };").AppendLine("}");
+        File.WriteAllText(Path.Combine(dir, "Bindings.g.cs"), source.ToString());
+    }
+
+    public static async Task<PlayRun> TestAsync(StudioWorkspace workspace, ProjectFiles files, bool native,
+        GameStep[] steps, bool capture, CancellationToken token, string? baseRevision = null)
+    {
+        GamePlayTest.Validate(steps);
+        var build = await BuildAsync(workspace, files, native, token, baseRevision);
+        var watch = Stopwatch.StartNew();
+        var run = ProjectIO.CreateTempSubdirectoryIn(workspace.Output, "test-");
+        try
+        {
+            string input = Path.Combine(run.FullName, "steps.json"), reply = Path.Combine(run.FullName, "report.json");
+            string png = Path.Combine(run.FullName, "frame.png");
+            File.WriteAllBytes(input, JsonSerializer.SerializeToUtf8Bytes(steps, Json));
+            var args = new List<string> { "--test", input, reply };
+            if (capture) args.AddRange(["--capture", png]);
+            var result = await ChildProcess.RunAsync(build.Executable, args, build.DirectoryPath, 60, token);
+            if (result.Code is not (0 or 2) || !File.Exists(reply))
+                throw new InvalidOperationException($"Player exited with {result.Code}. {result.Output}");
+            StudioWorkspace.CheckEntry(reply);
+            if (new FileInfo(reply).Length > 4 * 1024 * 1024) throw new InvalidDataException("Test response exceeds 4 MiB.");
+            var report = JsonSerializer.Deserialize<PlayReport>(File.ReadAllBytes(reply), Json);
+            if (report?.Revision != build.Revision || report.DynamicCode == native || report.Result == null ||
+                report.Result.Observations.Length != steps.Length || report.Result.Passed != (result.Code == 0))
+                throw new InvalidDataException("Unexpected player revision, runtime or play-test result.");
+            string? image = null;
+            if (capture)
+            {
+                StudioWorkspace.CheckEntry(png);
+                var dest = StudioWorkspace.Child(workspace.Output, "captures");
+                Directory.CreateDirectory(dest);
+                image = Path.Combine(dest, $"{files.Name}-{build.Target}-{Guid.NewGuid():N}.png");
+                File.Move(png, image);
+            }
+            workspace.Read(files.Name, baseRevision ?? files.Revision);
+            var runResult = new PlayRun(build, report, image, watch.ElapsedMilliseconds);
+            if (baseRevision == null) ProjectSession.RememberFrame(workspace, files, runResult);
+            return runResult;
+        }
+        finally { run.Delete(true); }
+    }
+
+    private static string Hash(string path)
+    {
+        using var input = File.OpenRead(path);
+        return Convert.ToHexStringLower(SHA256.HashData(input));
+    }
+
+    private static string Stamp(string root)
+    {
+        var entries = Directory.EnumerateFiles(root, "*", new EnumerationOptions
+        {
+            RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = false
+        }).Order(StringComparer.Ordinal);
+        return string.Join('\n', entries.Select(path => Hash(path) + " " + Path.GetRelativePath(root, path)));
+    }
+
+    [GeneratedRegex(@"^(.+?)\((\d+),(\d+)\):\s*(?:error|warning)\s+(\w+):\s*(.+?)(?:\s+\[.*\])?\s*$",
+        RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    private static partial Regex DiagnosticPattern();
+
+    private static BuildDiagnostic[] Diagnostics(string log) => DiagnosticPattern().Matches(log)
+        .Select(m => new BuildDiagnostic(m.Groups[1].Value.Trim().Replace('\\', '/'), int.Parse(m.Groups[2].Value),
+            int.Parse(m.Groups[3].Value), m.Groups[4].Value, m.Groups[5].Value)).Distinct().Take(24).ToArray();
+}

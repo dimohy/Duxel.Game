@@ -1,0 +1,13 @@
+[
+  {"x": 640, "y": 420, "expect": {"blocks": 12426, "chunks": 36}},
+  {"buttons": "Pointer", "x": 640, "y": 420, "expect": {"edits": 1, "blocks": 12425}},
+  {"buttons": "Save", "expect": {"saves": 1}},
+  {"buttons": "Undo", "expect": {"blocks": 12426}},
+  {"buttons": "Redo", "expect": {"blocks": 12425}},
+  {"buttons": "Load", "expect": {"loads": 1, "edits": 0, "blocks": 12425}},
+  {"buttons": "AlternatePointer", "x": 640, "y": 420},
+  {"x": 640, "y": 420, "expect": {"edits": 1, "blocks": 12426}},
+  {"buttons": "Secondary", "ticks": 40, "expect": {"walking": 1, "grounded": 1}},
+  {"buttons": "Primary", "ticks": 9, "expect": {"grounded": 0}},
+  {"buttons": "Reset", "ticks": 120, "expect": {"walking": 0}}
+]

@@ -76,7 +76,16 @@ public sealed partial class StudioScreen
             Line(x, y, x + w, y, Edge);
             Label(new(x, y, w, 34), "Components", Text, 14);
             y += 35;
-            if (spatial)
+            if (ActiveProject is { } project)
+            {
+                if (Choice("Behavior", node.Behavior ?? "None", x, y, w))
+                {
+                    var choices = project.Scripts.Where(s => !s.Contains('/') && s != "Game.cs")
+                        .Select(s => s[..^3]).Prepend("None").ToArray();
+                    Choose("C# behavior", choices, index => Editor.Replace(node with { Behavior = index == 0 ? null : choices[index] }));
+                }
+            }
+            else if (spatial)
                 Label(new(x, y, w, 29), "Role         " + (node.Kind switch
                 {
                     "Courier" => "Pilot", "Ring" => "Delivery gate", _ => "Scenery"
@@ -100,7 +109,7 @@ public sealed partial class StudioScreen
                 if (Choice("Model", node.Model ?? (node.Kind == "Courier" ? "Aster.gltf" : "Built-in / " + node.Kind), x, y, w))
                     ModelAsset(false);
             }
-            else if (Choice("Texture", node.Texture ?? "Built-in / " + node.Kind, x, y, w)) ImageAsset(false);
+            else if (Choice("Texture", node.Texture ?? (ActiveProject != null ? "None" : "Built-in / " + node.Kind), x, y, w)) ImageAsset(false);
             y += 36;
             if (Choice("Sound", node.Sound ?? "Default", x, y, w))
                 Prompt("Sound effect", "WAV file relative to " + Folder, node.Sound ?? "", value =>

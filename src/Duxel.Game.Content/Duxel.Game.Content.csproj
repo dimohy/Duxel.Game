@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFrameworks>$(DuxelTargetFrameworks)</TargetFrameworks>
     <IsPackable>true</IsPackable>
-    <Description>Editable YAML scenes and asset import for Duxel.Game.</Description>
+    <Description>C# game scripts, repeatable play tests, editable YAML scenes and asset import for Duxel.Game.</Description>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Duxel.Game/Duxel.Game.csproj" />

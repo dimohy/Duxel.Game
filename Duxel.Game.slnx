@@ -13,5 +13,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Duxel.Game.Tests/Duxel.Game.Tests.csproj" />
+    <Project Path="tests/Duxel.GameStudio.Mcp.Tests/Duxel.GameStudio.Mcp.Tests.csproj" />
   </Folder>
 </Solution>

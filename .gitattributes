@@ -1,6 +1,16 @@
 * text=auto
+.gitattributes text eol=lf
+llms.txt text eol=lf
+tools/Duxel.GameStudio/ThirdParty/README.txt text eol=lf
+tools/Duxel.GameStudio/ThirdParty/Microsoft.Extensions.AI.Abstractions-*.txt text eol=lf
+tools/Duxel.GameStudio/ThirdParty/ModelContextProtocol.Core-*.txt text eol=lf
 *.cs text eol=lf
 *.csproj text eol=lf
+*.csproj.txt text eol=lf
+*.props text eol=lf
+*.ps1 text eol=lf
+*.json text eol=lf
+*.yaml text eol=lf
 *.slnx text eol=lf
 *.sh text eol=lf
 *.md text eol=lf

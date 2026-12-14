@@ -22,6 +22,28 @@ internal sealed class StudioVerification
     {
         if (Complete) return;
         if (screen.Error != null) throw new InvalidOperationException(screen.Error);
+        if (screen.Project != null)
+        {
+            _frames++;
+            if (_frames == 8)
+            {
+                if (screen.Project.Frame != null && !screen.ShowingProjectFrame)
+                    throw new InvalidDataException("The editor did not display the saved MCP capture.");
+                if (!Capture.Request(image => DuxelFrameCapture.SavePng(Path.Combine(_folder, "Project.png"), image)))
+                    throw new InvalidOperationException("Pending editor capture.");
+            }
+            if (_frames == 11) screen.EditScript("Game.cs");
+            if (_frames == 15 && (!screen.EditingCode || screen.ScriptModified ||
+                !Capture.Request(image => DuxelFrameCapture.SavePng(Path.Combine(_folder, "Code.png"), image))))
+                throw new InvalidOperationException("The script editor did not present the clean source.");
+            if (_frames > 17 && !Capture.Pending)
+            {
+                Complete = true;
+                DuxelApp.Exit();
+            }
+            else DuxelApp.RequestFrame();
+            return;
+        }
         string key = StudioScenes.Templates[_scene];
         _frames++;
         if (_frames == 1)

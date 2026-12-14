@@ -8,7 +8,7 @@ public enum GameButtons : uint
 {
     None = 0, Primary = 1, Secondary = 2, Pause = 4, Reset = 8,
     Left = 16, Right = 32, Up = 64, Down = 128, Pointer = 256, AlternatePointer = 512,
-    Previous = 1024, Next = 2048
+    Previous = 1024, Next = 2048, Save = 4096, Load = 8192, Undo = 16384, Redo = 32768
 }
 
 /// <summary>A snapshot of logical actions. Pointer and movement use positive Y down.</summary>

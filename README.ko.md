@@ -1,21 +1,21 @@
 # Duxel.Game
 
-[English](README.md) · [게임 스튜디오 사용법](docs/studio.ko.md) · [C# 개발 안내](docs/runtime.ko.md) · [Duxel](https://github.com/dimohy/Duxel)
+[English](README.md) · [Studio MCP](docs/agent-games.ko.md) · [게임 스튜디오 사용법](docs/studio.ko.md) · [C# 개발 안내](docs/runtime.ko.md) · [Duxel](https://github.com/dimohy/Duxel)
 
-Duxel.Game은 Windows와 Linux에서 C#으로 2D·3D 게임을 만드는 엔진입니다. **게임 스튜디오**에서 네 가지 게임을 플레이하고 장면을 고쳐 보세요. 빈 장면에서 나만의 게임을 만들거나 예제로 게임 루프와 카메라, 애니메이션을 익힐 수도 있습니다.
+Duxel.Game은 Windows와 Linux에서 C#으로 2D·3D 게임을 만드는 엔진입니다. **Duxel Studio**에서 장면을 편집하고 C#으로 게임 규칙을 작성해 바로 실행할 수 있습니다. AI 에이전트도 MCP로 같은 프로젝트를 다룰 수 있습니다. 복셀 섬이나 회로 퍼즐을 고쳐 보고 NativeAOT 실행 파일을 만들어 보세요.
 
 ![우편물을 실은 글라이더가 금빛 고리를 지나 하늘에 떠 있는 섬으로 향하는 윈드포스트 표지 그림](docs/images/duxel-game.png)
 
-[게임 네 가지와 빈 장면](#게임-네-가지와-빈-장면) · [저장소 예제](#저장소에서-실행) · [갤러리 예제](#duxel-갤러리에서-보기) · [패키지 선택](#패키지-선택)
+[C# 프로젝트와 MCP](#c-게임-만들기) · [게임 네 가지와 빈 장면](#게임-네-가지와-빈-장면) · [저장소 예제](#저장소에서-실행) · [갤러리 예제](#duxel-갤러리에서-보기) · [패키지 선택](#패키지-선택)
 
 ## 에디터 실행
 
 <img src="tools/Duxel.GameStudio/Assets/Studio.png" width="56" height="56" alt="Duxel Studio 아이콘">
 
-.NET 11 SDK와 Vulkan 드라이버가 필요합니다. Linux에서는 X11 또는 Xwayland와 DejaVu 글꼴을 준비하세요. 소리를 재생하려면 PulseAudio 클라이언트 라이브러리(Ubuntu의 `libpulse0`)와 호환 오디오 서버도 필요합니다. 쓰기 권한이 있는 폴더에서 한 번 설치하면 저장소를 내려받지 않고도 네 게임을 모두 실행할 수 있습니다.
+.NET 11 SDK와 Vulkan 드라이버가 필요합니다. Linux에서는 X11 또는 Xwayland와 DejaVu 글꼴을 준비하세요. 소리를 재생하려면 PulseAudio 클라이언트 라이브러리(Ubuntu의 `libpulse0`)와 호환 오디오 서버도 필요합니다. 쓰기 권한이 있는 폴더에 설치하세요. 편집할 수 있는 장면과 C# 예제 프로젝트가 함께 설치됩니다.
 
 ```sh
-dotnet tool install Duxel.GameStudio --version 0.4.785 --tool-path ./.tools
+dotnet tool install Duxel.GameStudio --version 0.4.786 --tool-path ./.tools
 ./.tools/duxel-studio
 ```
 
@@ -24,6 +24,32 @@ dotnet tool install Duxel.GameStudio --version 0.4.785 --tool-path ./.tools
 3. **Ctrl+S**로 편집한 장면을 YAML 파일에 저장합니다. 게임은 장면의 복사본에서 진행하므로 플레이 중에 모은 별이나 지은 건물은 저장되지 않습니다. 다른 게임을 고르려면 편집 화면에서 **Ctrl+N**을 누르세요.
 
 **Effects**에서 장면의 조명과 색상을 바꿔 보세요. 게임을 실행하며 조절한 값은 **Apply**를 눌러야 편집 중인 장면에 남습니다. **Profiler**를 펼치면 프레임 시간과 메모리 사용량, 그리기 횟수를 볼 수 있습니다. [효과 편집과 성능 비교](docs/studio.ko.md#효과-편집하기)
+
+## C# 게임 만들기
+
+Duxel Studio에서 **Ctrl+N**을 눌러 C# 프로젝트를 고르거나 아래 명령으로 시작하세요. 새 프로젝트를 만들 때는 아직 없는 폴더 이름을 지정합니다. **Ctrl+O**로 프로젝트를 다시 열 수 있습니다. 장면과 C# 코드, 게임에 쓰는 파일, 테스트 입력은 같은 프로젝트에 저장됩니다.
+
+```sh
+./.tools/duxel-studio --new Games/Tidekeep --starter voxel
+./.tools/duxel-studio --project Games/Tidekeep
+```
+
+| [Tidekeep](samples/Studio/voxel) · `voxel` | [Signal Garden](samples/Studio/relay) · `relay` |
+| --- | --- |
+| ![등대와 선착장이 있는 복셀 섬과 화면 아래의 블록 선택 도구](docs/images/tidekeep.png) | ![해와 전구 사이의 전선을 돌려 연결하는 회로 퍼즐](docs/images/signal-garden.png) |
+| 마우스 오른쪽 버튼을 누른 채 끌면 시점이 바뀝니다. 왼쪽 클릭으로 블록을 지우고 오른쪽 클릭으로 놓으세요. **X**로 걷기 모드로 바꾸고 **Space**로 점프합니다. **F5**로 섬을 저장하고 **F9**로 불러옵니다. | 해에서 전구까지 전선을 연결하세요. 타일을 클릭하거나 방향키로 고른 뒤 **Space**를 누르면 돌아갑니다. **R**로 처음부터 다시 풉니다. |
+
+게임 규칙을 직접 만들려면 `--starter blank`로 [빈 프로젝트](samples/Studio/blank)를 만들고 `Scripts/Game.cs`를 편집하세요. **Run**으로 플레이하고 **Test**로 `playtest.json`에 저장한 조작을 재현합니다. **NativeAOT**를 누르면 현재 운영체제에서 실행할 수 있는 게임이 만들어집니다. 배포할 때는 출력 폴더 전체를 복사하세요.
+
+### AI 에이전트 연결하기
+
+**Game** 탭의 **MCP** 버튼을 누르면 클라이언트 설정을 복사할 수 있습니다. 기본 설정에서는 프로젝트를 읽고 편집할 수 있습니다. 신뢰하는 작업 폴더에서 C# 실행을 허용하면 에이전트가 빌드하고, 게임을 조작해 결과와 화면을 확인하고, 배포용 파일까지 만들 수 있습니다. 아래는 클라이언트가 표준 입출력으로 서버를 시작하는 명령입니다.
+
+```sh
+./.tools/duxel-studio --mcp --workspace ./Games --allow-code
+```
+
+[프로젝트를 만들고 저장 전에 검사한 뒤 NativeAOT 실행 파일 만들기](docs/agent-games.ko.md) · [C# 편집 화면](docs/images/studio-script.png)
 
 ## 게임 네 가지와 빈 장면
 
@@ -103,10 +129,10 @@ dotnet run --file samples/fba/LightTrail.cs
 
 | NuGet | 제공하는 기능 |
 | --- | --- |
-| [Duxel.Game](https://www.nuget.org/packages/Duxel.Game/0.4.783) | 고정 간격 시뮬레이션, 입력 기록·재생, 게임패드, 2D 물리, 소리, 스프라이트, 카메라, 3D 메시 |
-| [Duxel.Game.Content](https://www.nuget.org/packages/Duxel.Game.Content/0.4.783) | YAML 장면 편집과 실행 취소·다시 실행, glTF 2.0 모델과 골격 애니메이션 |
-| [Duxel.Scenes](https://www.nuget.org/packages/Duxel.Scenes/0.4.783) | Moonlake 경기와 윈드포스트의 섬 등 여러 앱에서 재사용할 수 있는 장면 |
-| [Duxel.GameStudio](https://www.nuget.org/packages/Duxel.GameStudio/0.4.785) | .NET 11 도구로 설치하는 게임 에디터와 플레이어 |
+| [Duxel.Game](https://www.nuget.org/packages/Duxel.Game/0.4.786) | 고정 간격 시뮬레이션, 입력 기록·재생, 게임패드, 2D 물리, 소리, 스프라이트, 카메라, 3D 메시와 복셀 지형 |
+| [Duxel.Game.Content](https://www.nuget.org/packages/Duxel.Game.Content/0.4.786) | C# 스크립트, 게임 동작 검사, YAML 장면 편집, glTF 2.0 모델과 골격 애니메이션 |
+| [Duxel.Scenes](https://www.nuget.org/packages/Duxel.Scenes/0.4.786) | Moonlake 경기와 윈드포스트의 섬 등 여러 앱에서 재사용할 수 있는 장면 |
+| [Duxel.GameStudio](https://www.nuget.org/packages/Duxel.GameStudio/0.4.786) | .NET 11 게임 에디터, MCP 서버, 플레이어와 NativeAOT 빌드 도구 |
 
 라이브러리는 .NET 8부터 11까지 지원합니다. 데스크톱 게임은 운영체제에 맞게 `Duxel.Windows.App`과 `Duxel.Linux.App` 중 하나 또는 둘 다 참조하세요. 솔루션은 `src`의 게임 라이브러리와 NuGet의 Duxel 호스트를 사용합니다. Light Trail은 파일 맨 위에 지정한 버전의 패키지를 사용합니다.
 

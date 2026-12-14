@@ -1,0 +1,60 @@
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Duxel.Game;
+using Duxel.Game.Content;
+
+namespace StudioPlayer;
+
+internal sealed record TestReport(string Revision, bool DynamicCode, GamePlayResult Result);
+
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+[JsonSerializable(typeof(GameStep[]))]
+[JsonSerializable(typeof(TestReport))]
+internal partial class Protocol : JsonSerializerContext;
+
+internal static partial class Entry
+{
+    public static void Main(string[] args)
+    {
+        bool testing = args is ["--test", _, _] or ["--test", _, _, "--capture", _];
+        if (args.Length != 0 && !testing)
+            throw new ArgumentException("Run without arguments to play, or use --test steps.json result.json [--capture frame.png].");
+        if (!testing) { Run(args, false); return; }
+
+        // Report script errors over the same UTF-8 pipe as the compiler. Unhandled exceptions in
+        // a desktop process can otherwise open a platform crash dialog during an unattended test.
+        Console.OutputEncoding = new System.Text.UTF8Encoding(false);
+        try { Run(args, true); }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine(error);
+            Environment.ExitCode = 3;
+        }
+    }
+
+    private static void Run(string[] args, bool testing)
+    {
+        using var stream = typeof(Entry).Assembly.GetManifestResourceStream("game.scene")
+            ?? throw new InvalidDataException("The compiled scene is missing.");
+        var document = CompiledScene.Decode(stream);
+        // A test must never read or overwrite the player's progress.
+        string saves = testing ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(args[2]))!, "test-saves")
+            : Path.Combine(GameWindow.LocalDataRoot, "Duxel", "Games", Project);
+        var game = new global::Game();
+        using var session = game.Open(document, Bindings(), saves);
+        if (!testing)
+        {
+            game.Show(session);
+            return;
+        }
+
+        var steps = JsonSerializer.Deserialize(File.ReadAllBytes(args[1]), Protocol.Default.GameStepArray)
+            ?? throw new InvalidDataException("Missing test inputs.");
+        var result = GamePlayTest.Run(session, steps);
+        if (args.Length == 5) game.Show(session, args[4]);
+        var report = new TestReport(Revision, RuntimeFeature.IsDynamicCodeSupported, result);
+        File.WriteAllBytes(args[2], JsonSerializer.SerializeToUtf8Bytes(report, Protocol.Default.TestReport));
+        Environment.ExitCode = result.Passed ? 0 : 2;
+    }
+}

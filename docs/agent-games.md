@@ -1,0 +1,143 @@
+# Build a C# game with Studio and MCP
+
+[한국어](agent-games.ko.md) · [Editor controls](studio.md) · [C# runtime](runtime.md) · [All examples](../README.md)
+
+Start from an empty game, a circuit puzzle or a voxel island. Your C# code defines the rules, the cameras, the UI and what counts as a win. Duxel Studio and an AI agent can work on the same files and replay the same inputs.
+
+## Play and edit
+
+Install the .NET 11 SDK and a Vulkan driver. On Linux, see the [desktop requirements](../README.md#try-the-editor). From a writable folder, run the following commands once to install Studio, create the island and open its editor.
+
+```sh
+dotnet tool install Duxel.GameStudio --version 0.4.786 --tool-path ./.tools
+./.tools/duxel-studio --new Games/Tidekeep --starter voxel
+./.tools/duxel-studio --project Games/Tidekeep
+```
+
+![Duxel Studio showing the NativeAOT island after 11 test steps](images/studio-project.png)
+
+- **Run** or **F5** builds your saved C# code and starts a separate player. Close the player to end that run. **Capture** runs one tick and shows the rendered frame in **Game**. **Test** replays the saved inputs and shows the final frame. A frame marked **Earlier revision** shows a previous build.
+- **Scene** edits the layout and properties. In Tidekeep, change the **Landing** node to move the starting point for walking. Save with **Ctrl+S**. **Reload** reads the scene from disk.
+- **C#** opens `Scripts/Game.cs`. Select another script under **Project files**. Save before switching between the scene and code. If someone else saved first, copy your changes before reloading and merging them.
+- **Ctrl+N** offers all three C# starters alongside the [five built-in scenes](studio.md#play-the-included-games). **Ctrl+O** accepts a project folder or its `scene.yaml`. Opening a project leaves its scripts idle.
+
+![The C# editor showing input bindings and the initial world load](images/studio-script.png)
+
+| Starter | Try it |
+| --- | --- |
+| [`blank`](../samples/Studio/blank) | `./.tools/duxel-studio --new Games/Drift`. The player displays the project name. After 60 ticks the test expects `ticks = 60`. Replace the rules and the test together. |
+| [`relay`](../samples/Studio/relay) | `./.tools/duxel-studio --new Games/SignalGarden --starter relay`. Connect the sun to the lamp. Click a tile or use the arrows and **Space** to rotate it. **R** resets the puzzle. [Selector.cs](../samples/Studio/relay/Scripts/Selector.cs) moves the selection. [The saved solution](../samples/Studio/relay/playtest.json) powers seven tiles in five turns. |
+| [`voxel`](../samples/Studio/voxel) | **WASD** or arrows move, right drag turns, wheel zooms in build mode. Select a material with **Q/E** or a swatch. Left-click removes a block, right-click places one. **Z/Y** undo and redo. **X** switches between building and walking. **Space** jumps, **R** resets the camera. In the player, **F5/F9** save and load the island. |
+
+Studio generates the island once from [Island.cs](../samples/Studio/voxel/Island.cs) when you create the project. Changes made during play go to `Duxel/Games/<project>/Harbor.dxv` under the current user's local application data. The starter asset stays in `Assets/World.dxv`. Automated play tests get their own temporary save directory.
+
+## Connect an agent
+
+In the **Game** tab, press **MCP** to copy settings for a client that accepts `mcpServers` JSON. The first option enables editing. The second also permits building and running C#. You can print either configuration from the terminal.
+
+```sh
+./.tools/duxel-studio --mcp-config --workspace ./Games
+./.tools/duxel-studio --mcp-config --workspace ./Games --allow-code
+```
+
+Copy the desired entry into your client's MCP settings. Clients that use another format need the same `command` and individual `args`. Regenerate the settings if the installation moves or its version changes. The client starts Studio over standard input and output. The graphical editor can be open or closed.
+
+The workspace is the **parent** of the project directories. Choose a dedicated folder. The command `./.tools/duxel-studio --mcp --workspace ./Games` exposes six editing tools. Add `--allow-code` only for trusted workspaces. **Scripts run with the local user's permissions.** Building can restore NuGet packages. The test save directory and project lock do not isolate user code from the machine.
+
+| Tool | Inputs and result |
+| --- | --- |
+| `game_workspace` | List projects, starters, permitted operations, actions and default keys. |
+| `game_reference` | Omit `type` to list installed types. Try `{"type":"VoxelWorld","member":"Raycast"}` to see the actual C# signature. |
+| `game_create` | Create a new `project` with an optional `starter`. Returns a file list and `revision`. |
+| `game_read` | Read the scene summary and revision. Supply `paths` for UTF-8 source text. |
+| `game_edit` | Save a revision-checked batch of file edits, palette colors and blocks. This can save a C# draft before it compiles. |
+| `game_voxels` | Read the palette and up to 4,096 cells, with X varying first, then Y and Z. |
+| `game_apply` | With code execution enabled, build and test a candidate. Save the edited files only if the expectations pass. |
+| `game_build` | Build a managed player. Returns `executable`, `directoryPath`, `projectFile`, SHA-256, cache status and elapsed time. |
+| `game_test` | Run a fresh player and compare observations. Set `capture` to receive the final PNG. |
+| `game_publish` | Publish the requested revision as a NativeAOT game for this machine. |
+
+### Check an edit before saving
+
+1. Call `game_create` with `{"project":"Drift","starter":"blank"}` in a new workspace. For an existing project, call `game_read` with `{"project":"Drift","paths":["Scripts/Game.cs","playtest.json"]}`.
+2. Use the returned `revision` in the `game_apply` arguments below. The script increases the counter by three on each tick while Right is held. The same call replaces the test.
+
+```json
+{
+  "project": "Drift",
+  "revision": "<revision>",
+  "edits": [
+    {
+      "path": "Scripts/Game.cs",
+      "find": "_ticks++;",
+      "text": "_ticks += input.IsDown(GameButtons.Right) ? 3 : 1;"
+    },
+    {
+      "path": "playtest.json",
+      "text": "[{\"buttons\":\"Right\",\"ticks\":5,\"expect\":{\"ticks\":15}}]"
+    }
+  ],
+  "capture": true
+}
+```
+
+3. Expect `applied: true` and `ticks = 15` after five simulation ticks. Pass the **new** revision to `game_test` with `native: true` to check the NativeAOT build. Both `game_test` and `game_apply` accept inline `steps` or use the project's `playtest.json`. For a native check before saving, use `native: true` on `game_apply` itself.
+4. On `revision_conflict`, read the current text and reapply the intended change. On `build_failed`, inspect `diagnostics` for a file, line, column and compiler code. For a mismatch, look under `report.result.mismatches` for the step, key, expected value and actual value. A failed candidate can still return its own image. Its frame does not replace the project's last capture.
+
+A file edit has `path` plus `text` for replacement, `find` and `text` for one exact match, `delete: true` for removal, or `base64` for a binary asset. A batch accepts up to 256 file edits and block boxes in total. Keep project IDs to 64 ASCII letters, digits, underscores or hyphens, starting with a letter. Use forward slashes. Each project can contain up to 1,024 input files and 128 MiB. Read at most 512 KiB of text per call.
+
+## Write the rules
+
+- Put a parameterless global `class Game : GameScript` in [Scripts/Game.cs](../samples/Studio/blank/Scripts/Game.cs). Keep helper classes under `Scripts/`. For `behavior: Selector`, define a global `Selector : GameBehavior` in `Scripts/Selector.cs`. Studio generates direct constructor calls at build time.
+- `Start` initializes state. Scene behaviors run before `Update` on every fixed tick. Return `false` to finish. The default script rate is 60 ticks per second. Use `Draw` for presentation and `Stop` for cleanup. Use `Document` for authored data and `Scene` for live objects.
+- Set `Input.Keys` or override `ReadInput` to customize live input. Implement `Command(string)` for actions such as planting a tree or choosing a dialogue response. Call the same logic from live controls. Report named, finite numbers through `Observe`.
+- A test step holds `buttons` for `ticks`, with optional pointer `x` and `y`, `wheel`, `command` and numeric `expect` values. Commands run once before the first tick. An empty step releases held buttons. Use one to separate repeated presses. Pointer coordinates are relative to the initial 1280 × 720 viewport. Use 1–256 steps and at most 36,000 ticks. The test compares each expected number with an absolute tolerance of 0.000001.
+- `game_apply` needs at least one expectation. Capture renders the last state. Tests check only what the script reports. Keep timing and game decisions in simulated ticks, and check the image for layout and lighting.
+
+## Create voxel terrain
+
+Create `Plateau` with the blank starter. Use `game_edit` with its revision to create a two-material world and place 67 blocks. Material IDs start at 1. ID 0 clears cells. The bottom color defaults to the side color, and the side defaults to the top.
+
+```json
+{
+  "project": "Plateau",
+  "revision": "<revision>",
+  "palette": [
+    { "top": "#6ED89C", "side": "#975438" },
+    { "top": "#E4CF99" }
+  ],
+  "blocks": [
+    { "x": -4, "y": 0, "z": -4, "width": 8, "depth": 8, "material": 1 },
+    { "x": 0, "y": 1, "z": 0, "height": 3, "material": 2 }
+  ]
+}
+```
+
+Read the platform with `game_voxels` and `{"project":"Plateau","x":-4,"y":0,"z":-4,"width":8,"depth":8}`. Each box may span up to 256 blocks per axis. A batch may touch up to 262,144 cells. Palette changes preserve block IDs. Clear blocks before removing a material they use.
+
+A blank script still draws its title until you add rendering. Load `World.dxv` from `AssetDirectory` in `Start`. In `Draw`, call `world.Draw(batch)` between `MeshBatch.Begin` and `End`. See [the island renderer](../samples/Studio/voxel/Scripts/Views/Landscape.cs) and [the voxel API](runtime.md#voxel-worlds).
+
+## Build and distribute
+
+```sh
+./.tools/duxel-studio --project Games/Tidekeep --play
+./.tools/duxel-studio --project Games/Tidekeep --build
+./.tools/duxel-studio --project Games/Tidekeep --test --capture
+./.tools/duxel-studio --project Games/Tidekeep --publish
+./.tools/duxel-studio --project Games/Tidekeep --test --native --capture
+```
+
+Both builds compile the same scripts. Studio embeds the validated scene and a typed JSON reader. It stores disposable builds and captures in `Games/.duxel`, outside the projects. An unchanged revision can reuse a verified build. Keep the project files under source control and ignore `.duxel/`.
+
+For NativeAOT, install the [platform build tools](https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot/), including **Desktop development with C++** on Windows. Build on each target platform. Write code that can be compiled ahead of time. Runtime C# compilation and loading new script DLLs are outside this workflow. Test the actual native output after changing the code.
+
+Distribute the entire `directoryPath` printed by `--publish`. Keep assets, native libraries and notices beside the executable. The player runs independently of Studio. A test returns exit code 0 on success or 2 for mismatched expectations.
+
+## Reproduce the agent workflow
+
+From a source checkout with PowerShell 7.4 or later, use a new output folder. The test installs Studio from locally packed packages, launches a C# MCP client with the exported settings, creates the games and compares managed and native observations. [Orchard](../tests/Duxel.GameStudio.Mcp.Tests/Candidate.cs) is the turn-based game the client writes from scratch. **Space** harvests apples and **X** spends two to plant a tree.
+
+```powershell
+pwsh ./tests/Test-StudioMcp.ps1 -Output ./artifacts/StudioCheck -NativeAot -Graphics
+./artifacts/StudioCheck/tools/duxel-studio --project "./artifacts/StudioCheck/Studio workspace/Orchard" --play
+```

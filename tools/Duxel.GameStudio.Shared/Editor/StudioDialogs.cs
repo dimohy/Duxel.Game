@@ -33,6 +33,7 @@ public sealed partial class StudioScreen
 
     private void Save(bool asCopy = false, Action? afterSave = null)
     {
+        if (EditingCode) { if (SaveScript()) afterSave?.Invoke(); return; }
         if (Editor.FilePath == null || asCopy)
         {
             var stem = string.Concat(Editor.Document.Name.Select(ch => Path.GetInvalidFileNameChars().Contains(ch) ? '-' : ch));
@@ -58,6 +59,7 @@ public sealed partial class StudioScreen
         }
         try
         {
+            using var projectLock = ActiveProject?.LockForSave();
             Editor.Save();
             Report("Saved " + Editor.FilePath);
             afterSave?.Invoke();
@@ -65,23 +67,51 @@ public sealed partial class StudioScreen
         catch (Exception e) when (Recoverable(e)) { Report(e.Message, true); }
     }
 
-    private void AskOpen()
+    private void AskOpen() => DiscardOr(() => Prompt(Projects == null ? "Open scene" : "Open scene or project",
+        Projects == null ? "Path to a Duxel scene (.yaml)" : "Enter a project folder or a scene file (.yaml)",
+        Editor.FilePath ?? Folder + Path.DirectorySeparatorChar, name => OpenPath(Path.GetFullPath(name, Folder), null)));
+
+    private void OpenPath(string path, string? starter)
     {
-        void Load() => Prompt("Open scene", "Path to a Duxel scene (.yaml)", Editor.FilePath ?? Folder + Path.DirectorySeparatorChar, name =>
+        if (ActiveProject?.Busy == true) throw new IOException("Wait for the current build to finish.");
+        var project = Projects?.Open(path, starter);
+        SceneEditor editor;
+        try
         {
-            var candidate = SceneEditor.Open(Path.GetFullPath(name, Folder));
-            using var check = StudioGame.Create(candidate.Document);
-            Open(candidate);
-        });
-        DiscardOr(Load);
+            editor = SceneEditor.Open(project?.ScenePath ?? path);
+            if (project == null) { using var check = StudioGame.Create(editor.Document); }
+        }
+        catch
+        {
+            project?.Dispose();
+            throw;
+        }
+        _project?.Dispose();
+        _project = project;
+        _showLayout = false;
+        Open(editor);
     }
 
-    private void NewScene() => DiscardOr(() => Choose("New scene",
-        StudioScenes.Templates.Select(key => StudioScenes.New(key).Name).ToArray(),
-        index => Open(new(StudioScenes.New(StudioScenes.Templates[index])))));
+    private void NewScene() => DiscardOr(() =>
+    {
+        var scenes = StudioScenes.Templates;
+        var starters = Projects?.Starters ?? [];
+        var labels = scenes.Select(key => StudioScenes.New(key).Name).Concat(starters.Select(s => s.Title)).ToArray();
+        Choose(starters.Count == 0 ? "New scene" : "New scene or project", labels, index =>
+        {
+            if (index < scenes.Length) { Open(new(StudioScenes.New(scenes[index]))); return; }
+            var starter = starters[index - scenes.Length];
+            string parent = ActiveProject == null ? _workspace : Path.GetDirectoryName(Folder)!;
+            string path = Path.Combine(parent, "MyGame");
+            for (int i = 2; Directory.Exists(path) || File.Exists(path); i++) path = Path.Combine(parent, $"MyGame{i}");
+            Prompt(starter.Title, "New project folder. Start the name with a letter. Use A-Z, 0-9, _ or -.", path,
+                name => OpenPath(Path.GetFullPath(name, parent), starter.Id));
+        });
+    });
 
     private void DiscardOr(Action next, bool closing = false)
     {
+        if (EditingCode) { LeaveScript(next); return; }
         if (!Editor.Modified) { next(); return; }
         Choose("Unsaved changes", ["Keep editing", closing ? "Save and close" : "Save and continue",
             closing ? "Discard and close" : "Discard and continue"], index =>
