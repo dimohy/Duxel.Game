@@ -150,12 +150,9 @@ public sealed partial class VoxelWorld
         if (blocks.Length is not (0 or Volume)) throw new ArgumentException("Expected a full chunk or an empty span.", nameof(blocks));
         _chunks.TryGetValue(chunk, out var previous);
         if (previous != null && blocks.SequenceEqual(previous.Blocks)) return false;
-        int count = 0;
-        foreach (byte id in blocks)
-        {
-            if (id > _palette.Length) throw new ArgumentOutOfRangeException(nameof(blocks));
-            if (id != 0) count++;
-        }
+        if (blocks.ContainsAnyExceptInRange((byte)0, (byte)_palette.Length))
+            throw new ArgumentOutOfRangeException(nameof(blocks));
+        int count = blocks.Length - blocks.Count((byte)0);
         if (previous == null && count == 0) return false;
         BlockCount += count - (previous?.Count ?? 0);
         if (count == 0) _chunks.Remove(chunk);
@@ -204,9 +201,14 @@ public sealed partial class VoxelWorld
         var white = new Material3D(Vector4.One);
         foreach (var (key, chunk) in _chunks)
         {
+            if (!chunk.Dirty && chunk.Mesh.Geometry == null) continue;
             var world = Matrix4x4.CreateTranslation(key.Origin * ChunkSize) * transform;
-            if (!batch.Visible(Vector3.Zero, new(ChunkSize), world)) continue;
-            if (chunk.Dirty) built++;
+            // For cached meshes Draw already tests the tighter geometry bounds.
+            if (chunk.Dirty)
+            {
+                if (!batch.Visible(Vector3.Zero, new(ChunkSize), world)) continue;
+                built++;
+            }
             var mesh = MeshFor(key, chunk);
             if (mesh.Geometry == null || !batch.Draw(mesh.Geometry, world, white)) continue;
             drawn++;

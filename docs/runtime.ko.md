@@ -14,6 +14,21 @@
 
 이 저장소의 0.4.787에서 `GameScript.ContinuousRendering`은 기본적으로 참입니다. 화면이 가만히 있을 때 거짓을 반환하면 입력이나 다음 갱신 시점까지 기다릴 수 있습니다. `Draw`에서 `ui.RequestFrameAt(ui.GetTime() + 0.1)`을 호출하면 0.1초 뒤 갱신을 예약합니다. `ui.SetVSync`로 수직 동기화를 바꿀 수 있습니다. `GameFrameHistory`는 실제 표시 요청 사이의 시간(초)을 받아 평균 FPS와 FPS·프레임 시간의 95·99백분위수를 각각 계산합니다. 실행 설정을 바꿀 때는 `Reset()`으로 이전 표본을 비우세요.
 
+## 여러 블록을 함께 움직이기
+
+저장소의 0.4.787에는 [MotionTrack](../src/Duxel.Game/Runtime/MotionTrack.cs)이 포함됩니다. 움직일 물체를 자체 좌표계에 그대로 두고, 동작 상태와 같은 기준으로 시간을 잽니다. 서버는 동작을 시작한 시각과 진행 위치, 작동 여부를 보냅니다. 뒤늦게 접속한 클라이언트도 이 정보로 현재 위치와 각도를 계산합니다.
+
+```csharp
+var hinge = new MotionTrack(MotionPlayback.Switch, 650,
+    pivot: new Vector3(0, 0, .5f), axis: Vector3.UnitY, radians: MathF.PI / 2);
+var state = new MotionState(1000, Phase: 0, Enabled: false);
+state = hinge.SetEnabled(state, 1500, true);
+var transform = hinge.Transform(state, 1825);
+movingBlocks.Draw(batch, transform * world);
+```
+
+`Switch`는 목표를 도중에 바꿔도 끊기지 않습니다. `Loop`는 일정한 속도로 반복합니다. `PingPong`은 한 주기 동안 한 번 왕복합니다. `MotionTrack.Wrap`으로 여러 물결이나 빛의 위치에 서로 다른 간격을 주면 정해진 구간에서 이어져 보입니다. `DurationMilliseconds`와 시각은 밀리초 단위입니다. 매 프레임 복셀을 다시 만들지 않고 같은 변환을 렌더링과 충돌 판정에 사용하세요.
+
 ## 시간과 입력 처리
 
 - `IGameSimulation.Update`에 게임 규칙을 구현합니다. 이동 속도에 `tick.DeltaSeconds`를 곱해 한 번에 움직일 거리를 구합니다. `false`를 반환하면 그 시점에 게임이 끝납니다.

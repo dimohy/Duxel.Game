@@ -14,6 +14,21 @@ For a project, reference `Duxel.Game` and the relevant desktop host (`Duxel.Wind
 
 In this 0.4.787 checkout, `GameScript.ContinuousRendering` defaults to true. Return false while idle to wait for input or a scheduled update. In `Draw`, use `ui.RequestFrameAt(ui.GetTime() + 0.1)` for a deadline 100 ms away. Switch VSync with `ui.SetVSync`. Pass the intervals between successful presentations in seconds to `GameFrameHistory`. It reports mean FPS and separate 95th and 99th percentiles for FPS and frame times. Call `Reset()` when changing modes.
 
+## Animating a group of blocks
+
+The 0.4.787 checkout includes [MotionTrack](../src/Duxel.Game/Runtime/MotionTrack.cs). Keep the model at rest in its own coordinate space. Sample the track with the same clock as its state. A server can replicate only the start, phase and target. The client computes the transform locally, even when it joins late.
+
+```csharp
+var hinge = new MotionTrack(MotionPlayback.Switch, 650,
+    pivot: new Vector3(0, 0, .5f), axis: Vector3.UnitY, radians: MathF.PI / 2);
+var state = new MotionState(1000, Phase: 0, Enabled: false);
+state = hinge.SetEnabled(state, 1500, true);
+var transform = hinge.Transform(state, 1825);
+movingBlocks.Draw(batch, transform * world);
+```
+
+Use `Switch` for reversible movement, `Loop` for constant speed and `PingPong` for a full round trip. Use `MotionTrack.Wrap` for repeated elements such as ripples or lights with different starting offsets. Times and `DurationMilliseconds` use milliseconds. Apply the transform to rendering and collision and reuse the original mesh.
+
 ## Time and input
 
 - Keep the simulation in `IGameSimulation.Update`. Move by speed multiplied by `tick.DeltaSeconds`. Return `false` to end on that tick.

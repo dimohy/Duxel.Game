@@ -18,6 +18,7 @@ internal static partial class Program
         MeshTests();
         VoxelTests();
         TerrainTests();
+        MotionTests();
         var motion = new Duxel.Game.RemoteMotion(12);
         motion.Receive(new(0, 0, 0), 1100, 0);
         motion.Receive(new(.5f, 0, 0), 1150, .05f);

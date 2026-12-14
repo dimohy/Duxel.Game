@@ -1,42 +1,84 @@
 using System.Numerics;
+using System.Runtime.Intrinsics;
 
 namespace Duxel.Game;
 
 public sealed partial class VoxelWorld
 {
+    private readonly MeshBuilder _scratchMesh = new();
+
+    // Each 16-cell X row is a bit mask. Bit n is set exactly when cell n is solid.
+    private static uint Occupancy(byte[]? blocks, int offset)
+    {
+        if (blocks == null) return 0;
+        var row = Vector128.LoadUnsafe(ref blocks[offset]);
+        return ~Vector128.Equals(row, Vector128<byte>.Zero).ExtractMostSignificantBits() & 0xffffu;
+    }
+
     private VoxelMesh BuildMesh(VoxelCoord key, Chunk chunk)
     {
-        // Sweep each interface once. Sign selects winding, magnitude selects material.
-        Span<short> mask = stackalloc short[Area];
-        ReadOnlySpan<int> stride = [1, ChunkSize, Area];
+        Span<uint> rows = stackalloc uint[Area];
+        for (int i = 0; i < Area; i++) rows[i] = Occupancy(chunk.Blocks, i * ChunkSize);
+        Span<short> masks = stackalloc short[(ChunkSize + 1) * Area];
+        masks.Clear();
+        Span<int> counts = stackalloc int[ChunkSize + 1];
         ReadOnlySpan<VoxelCoord> axes = [new(1, 0, 0), new(0, 1, 0), new(0, 0, 1)];
-        var builder = new MeshBuilder();
+        var builder = _scratchMesh;
+        builder.Clear();
         int faces = 0;
         for (int axis = 0; axis < 3; axis++)
         {
             int u = (axis + 1) % 3, v = (axis + 2) % 3;
             var normal = axes[axis];
-            var before = _chunks.GetValueOrDefault(key + new VoxelCoord(-normal.X, -normal.Y, -normal.Z));
-            var after = _chunks.GetValueOrDefault(key + normal);
+            var before = _chunks.GetValueOrDefault(key + new VoxelCoord(-normal.X, -normal.Y, -normal.Z))?.Blocks;
+            var after = _chunks.GetValueOrDefault(key + normal)?.Blocks;
+            counts.Clear();
+            for (int row = 0; row < Area; row++)
+            {
+                uint solid = rows[row];
+                if (solid == 0) continue;
+                int start = row * ChunkSize;
+                if (axis == 0)
+                {
+                    // The two end bits belong to this chunk only when the neighbor is air.
+                    uint transitions = solid ^ (solid << 1);
+                    if (before != null && before[start + Mask] != 0) transitions &= ~1u;
+                    if (after != null && after[start] != 0) transitions &= 0xffffu;
+                    while (transitions != 0)
+                    {
+                        int x = BitOperations.TrailingZeroCount(transitions);
+                        transitions &= transitions - 1;
+                        masks[x * Area + row] = (short)(((solid >> x) & 1) != 0
+                            ? -chunk.Blocks[start + x] : chunk.Blocks[start + x - 1]);
+                        counts[x]++;
+                    }
+                    continue;
+                }
+                int y = row & Mask, z = row >> Shift;
+                int plane = axis == 1 ? y : z;
+                int stride = axis == 1 ? 1 : ChunkSize;
+                uint next = plane == Mask ? Occupancy(after, (row - Mask * stride) * ChunkSize) : rows[row + stride];
+                uint prev = plane == 0 ? Occupancy(before, (row + Mask * stride) * ChunkSize) : rows[row - stride];
+                uint low = solid & ~prev, high = solid & ~next;
+                counts[plane] += BitOperations.PopCount(low);
+                counts[plane + 1] += BitOperations.PopCount(high);
+                uint edges = low | high;
+                while (edges != 0)
+                {
+                    int bit = BitOperations.TrailingZeroCount(edges);
+                    edges &= edges - 1;
+                    int index = plane * Area + (axis == 1 ? bit * ChunkSize + z : y * ChunkSize + bit);
+                    byte color = chunk.Blocks[start + bit];
+                    if ((low & (1u << bit)) != 0) masks[index] = (short)-color;
+                    if ((high & (1u << bit)) != 0) masks[index + Area] = color;
+                }
+            }
+            // Merge consumes every nonzero entry, so the next axis reuses clean masks.
             for (int plane = 0; plane <= ChunkSize; plane++)
             {
-                var left = plane == 0 ? before?.Blocks : chunk.Blocks;
-                var right = plane == ChunkSize ? after?.Blocks : chunk.Blocks;
-                int offsetA = ((plane - 1) & Mask) * stride[axis], offsetB = (plane & Mask) * stride[axis];
-                int n = 0, count = 0;
-                for (int j = 0; j < ChunkSize; j++)
-                    for (int i = 0; i < ChunkSize; i++)
-                    {
-                        int pos = i * stride[u] + j * stride[v];
-                        int a = left?[offsetA + pos] ?? 0, b = right?[offsetB + pos] ?? 0;
-                        // The neighboring chunk owns the reverse face at an outer boundary.
-                        int face = b == 0 && plane != 0 ? a : a == 0 && plane != ChunkSize ? -b : 0;
-                        mask[n++] = (short)face;
-                        if (face != 0) count++;
-                    }
-                if (count == 0) continue;
-                faces += count;
-                Merge(builder, mask, normal.Origin * plane, axes[u].Origin, axes[v].Origin, axis == 1);
+                if (counts[plane] == 0) continue;
+                faces += counts[plane];
+                Merge(builder, masks.Slice(plane * Area, Area), normal.Origin * plane, axes[u].Origin, axes[v].Origin, axis == 1);
             }
         }
         return faces == 0 ? default : new(builder.Build(), faces);
