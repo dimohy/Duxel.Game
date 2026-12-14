@@ -10,6 +10,8 @@ Run `./.tools/duxel-studio` from the folder where you installed the tool. Game S
 
 Press **Ctrl+N** and choose **Blank project**, **Signal Garden**, **Tidekeep** or **Emberwatch** (the `survival` starter in the 0.4.787 source build) to create a C# project. Open an existing folder with **Ctrl+O**. In a project, **F5** launches a separate player, **Test** replays `playtest.json`, **MCP** copies client settings and **NativeAOT** builds a native game. Only run code you trust. [Edit scripts, connect an agent and test the game](agent-games.md).
 
+In the [0.4.789 source build](web.md), save the project and select **Web** to play in your default browser. The globe button exports both a static site and a standalone `preview.html` file.
+
 The controls below describe the built-in scene editor. You can still open any of its five scenes with **Ctrl+N**.
 
 ### Player icon and version

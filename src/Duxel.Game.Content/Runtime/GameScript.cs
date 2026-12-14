@@ -18,6 +18,7 @@ public abstract class GameScript : IGameSimulation, IDisposable
     public virtual string WindowTitle => ReleaseInfo == null ? Document.Name : $"{Document.Name} v{ReleaseInfo.Version}";
     internal bool HasGameIcon { get; set; }
     internal Action? Ready { get; set; }
+    internal Action? FlushSaves { get; set; }
 
     internal DuxelAppOptions WindowOptions(UiScreen screen, string title, int width = 1280, int height = 720)
     {
@@ -83,7 +84,10 @@ public abstract class GameScript : IGameSimulation, IDisposable
     bool IGameSimulation.Update(GameTick tick, GameInput input)
     {
         Scene.Update(tick, input);
-        return Update(tick, input);
+        bool running = Update(tick, input);
+        // A host with asynchronous storage must see the save before presenting this tick.
+        if (input.WasPressed(GameButtons.Save)) FlushSaves?.Invoke();
+        return running;
     }
 
     public void Dispose()
@@ -98,56 +102,95 @@ public abstract class GameScript : IGameSimulation, IDisposable
         }
     }
 
-    /// <summary>Run the live game or present a frozen play-test result to the renderer for capture.</summary>
-    public void Show(GameSession session, string? capturePath = null)
+    /// <summary>Create a host-independent, fixed-step game screen. The caller owns the session and the input device.</summary>
+    public UiScreen CreateScreen(GameSession session, Action requestFrame, Action finished, Func<GamepadState>? readGamepad = null)
+    {
+        ArgumentNullException.ThrowIfNull(requestFrame);
+        ArgumentNullException.ThrowIfNull(finished);
+        ValidateSession(session);
+        return new LiveScreen(this, session, requestFrame, finished, readGamepad);
+    }
+
+    private void ValidateSession(GameSession session)
     {
         if (_scene == null || !ReferenceEquals(session.Simulation, this))
             throw new InvalidOperationException("Open a session on this script before showing the game.");
-        using var screen = new PlayerScreen(this, session, capturePath);
-        var options = WindowOptions(screen, WindowTitle);
-        DuxelApp.Run(options with { Frame = options.Frame with { Capture = screen.Capture } });
-        if (capturePath != null && !screen.Saved) throw new IOException("The game closed before capturing a frame.");
     }
 
-    private sealed class PlayerScreen(GameScript game, GameSession session, string? capturePath) : UiScreen, IDisposable
+    /// <summary>Run the live game or present a frozen play-test result to the renderer for capture.</summary>
+    public void Show(GameSession session, string? capturePath = null)
+    {
+        ValidateSession(session);
+        if (capturePath == null)
+        {
+            using var pad = new GamepadDevice();
+            var live = CreateScreen(session, DuxelApp.RequestFrame, DuxelApp.Exit, pad.Poll);
+            DuxelApp.Run(WindowOptions(live, WindowTitle));
+            return;
+        }
+
+        var screen = new CaptureScreen(this, capturePath);
+        var options = WindowOptions(screen, WindowTitle);
+        DuxelApp.Run(options with { Frame = options.Frame with { Capture = screen.Capture } });
+        if (!screen.Saved) throw new IOException("The game closed before capturing a frame.");
+    }
+
+    private bool SetViewport(UiImmediateContext ui)
+    {
+        var size = ui.GetMainViewport().Size;
+        if (size.X <= 0 || size.Y <= 0) return false;
+        Viewport = new(0, 0, size.X, size.Y);
+        return true;
+    }
+
+    private void Present(UiImmediateContext ui)
+    {
+        Display.Apply(ui);
+        Draw(ui, Viewport);
+        if (Ready is { } ready) { Ready = null; ready(); }
+    }
+
+    private sealed class LiveScreen(GameScript game, GameSession session, Action requestFrame, Action finished,
+        Func<GamepadState>? readGamepad) : UiScreen
     {
         private double? _previous;
+        private bool _finished;
+
+        public override void Render(UiImmediateContext ui)
+        {
+            if (_finished || !game.SetViewport(ui)) return;
+            var input = game.ReadInput(ui, readGamepad?.Invoke() ?? default);
+            if (!ui.IsPresentationPass) return;
+            double now = ui.GetTime();
+            session.Advance(Math.Clamp(now - (_previous ?? now), 0, .25), input);
+            _previous = now;
+            game.Present(ui);
+            if (session.Finished)
+            {
+                _finished = true;
+                finished();
+            }
+            else if (game.ContinuousRendering) requestFrame();
+        }
+    }
+
+    private sealed class CaptureScreen(GameScript game, string capturePath) : UiScreen
+    {
         private int _frames;
-        private readonly GamepadDevice? _pad = capturePath == null ? new() : null;
-        public DuxelFrameCapture? Capture { get; } = capturePath == null ? null : new();
+        public DuxelFrameCapture Capture { get; } = new();
         public bool Saved { get; private set; }
 
         public override void Render(UiImmediateContext ui)
         {
-            var size = ui.GetMainViewport().Size;
-            if (size.X <= 0 || size.Y <= 0) return;
-            game.Viewport = new(0, 0, size.X, size.Y);
-            if (Capture == null)
+            if (!game.SetViewport(ui) || !ui.IsPresentationPass) return;
+            game.Present(ui);
+            if (++_frames == 5 && !Capture.Request(image =>
             {
-                var input = game.ReadInput(ui, _pad!.Poll());
-                if (!ui.IsPresentationPass) return;
-                double now = ui.GetTime();
-                session.Advance(Math.Clamp(now - (_previous ?? now), 0, .25), input);
-                _previous = now;
-            }
-            else if (!ui.IsPresentationPass) return;
-
-            game.Display.Apply(ui);
-            game.Draw(ui, game.Viewport);
-            if (game.Ready is { } ready) { game.Ready = null; ready(); }
-            if (Capture != null)
-            {
-                if (++_frames == 5 && !Capture.Request(image =>
-                {
-                    DuxelFrameCapture.SavePng(capturePath!, image);
-                    Saved = true;
-                })) throw new InvalidOperationException("Frame capture is busy.");
-                if (Saved && !Capture.Pending) { DuxelApp.Exit(); return; }
-            }
-            if (session.Finished && Capture == null) { DuxelApp.Exit(); return; }
-            if (Capture != null || game.ContinuousRendering) DuxelApp.RequestFrame();
+                DuxelFrameCapture.SavePng(capturePath, image);
+                Saved = true;
+            })) throw new InvalidOperationException("Frame capture is busy.");
+            if (Saved && !Capture.Pending) DuxelApp.Exit();
+            else DuxelApp.RequestFrame();
         }
-
-        public void Dispose() => _pad?.Dispose();
     }
 }

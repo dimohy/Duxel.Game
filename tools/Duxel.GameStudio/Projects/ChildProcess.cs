@@ -23,6 +23,18 @@ internal static class ChildProcess
         start.Environment["DOTNET_CLI_FORCE_UTF8_ENCODING"] = "true";
         start.Environment["DOTNET_ADD_GLOBAL_TOOLS_TO_PATH"] = "false";
         start.Environment["DOTNET_NOLOGO"] = "1";
+        // A source build can carry its matching, unpublished runtime packages next to the editor.
+        // Only the player SDK process sees this feed. Leave the user's NuGet configuration intact.
+        if (file == "dotnet")
+        {
+            string local = Path.Combine(AppContext.BaseDirectory, "PlayerPackages");
+            if (Directory.Exists(local))
+            {
+                const string key = "RestoreAdditionalProjectSources";
+                start.Environment.TryGetValue(key, out string? sources);
+                start.Environment[key] = string.IsNullOrEmpty(sources) ? local : sources + ";" + local;
+            }
+        }
         return start;
     }
 

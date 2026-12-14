@@ -11,7 +11,7 @@ public sealed partial class StudioScreen
         Blue = new(127, 173, 255), Mint = new(95, 225, 185), Gold = new(249, 193, 103), Coral = new(255, 128, 122);
 
     private enum Icon { Play, Pause, Stop, Undo, Redo, New, Open, Save, Plus, Minus, Copy,
-        Eye, Hidden, Focus, Move, Scale, Rotate, Arrow, Grid, Search, Key, Expand, Check, Cross, Back, Next }
+        Eye, Hidden, Focus, Move, Scale, Rotate, Arrow, Grid, Search, Key, Expand, Check, Cross, Back, Next, Web }
 
     // PushFontSize takes an explicit logical size. Respect the user's text scale first,
     // then shrink only captions which would collide with their neighbours.
@@ -73,6 +73,12 @@ public sealed partial class StudioScreen
                 L(-7 * s, -3, -3 * s, -7); L(-7 * s, -3, -3 * s, 1); break;
             case Icon.New: R(-5, -7, 10, 14); L(-3, 0, 3, 0); L(0, -3, 0, 3); break;
             case Icon.Open: R(-7, -4, 14, 10); R(-7, -6, 6, 2); L(-7, -1, 7, -1); break;
+            case Icon.Web:
+                _draw.AddCircle(P(0, 0), 7, color, 20, 1.5f);
+                _draw.AddBezierCubic(P(0, -7), P(-4, -5), P(-4, 5), P(0, 7), color, 1.3f);
+                _draw.AddBezierCubic(P(0, -7), P(4, -5), P(4, 5), P(0, 7), color, 1.3f);
+                L(-7, 0, 7, 0);
+                break;
             case Icon.Save: R(-7, -7, 14, 14); R(-4, 1, 8, 6); L(-4, -4, 3, -4); break;
             case Icon.Plus: L(0, -6, 0, 6); L(-6, 0, 6, 0); break;
             case Icon.Minus: L(-6, 0, 6, 0); break;
@@ -116,7 +122,7 @@ public sealed partial class StudioScreen
             icon.Prepare(_ui, UiImageEffects.Default);
             _draw.AddImage(icon.TextureId, new(10, 8), new(50, 48), new(0, 0), new(1, 1), StudioCanvas.White);
         }
-        if (width > 565) Label(new(55, 0, 118, 55), "Duxel Studio", Text, 19);
+        if (width > 565 && (ActiveProject == null || width >= 640)) Label(new(55, 0, 118, 55), "Duxel Studio", Text, 19);
         if (width < 118) return;
         float start = MathF.Round(Math.Max(width >= 238 ? 53 : 5, width / 2 - 82));
         bool compact = width < 182;
@@ -124,12 +130,21 @@ public sealed partial class StudioScreen
         if (compact) start = MathF.Round((width - 107) * .5f);
         if (ActiveProject is { } project)
         {
+            compact = width < 330;
+            run = compact ? 33 : 80;
+            float native = width < 185 ? 40 : 86, web = compact ? 33 : 76;
+            float group = run + native + web + 8;
+            float end = width - (width >= 760 ? 290 : width >= 580 ? 200 : width >= 420 ? 116 : 2);
+            start = MathF.Round(Math.Clamp((width - group) * .5f, width >= 238 ? 54 : 2, end - group));
             if (Button(new(start, 11, run, 33), compact ? "" : "Run", Icon.Play,
                 enabled: !project.Busy, action: "Run C# project", hint: "Run trusted C# in a separate window  ·  F5", primary: true))
                 TryPlay();
-            if (Button(new(start + run + 4, 11, compact ? 68 : 86, 33), "NativeAOT",
+            if (Button(new(start + run + 4, 11, native, 33), width < 185 ? "AOT" : "NativeAOT",
                 enabled: !project.Busy, action: "Publish NativeAOT", hint: "Compile this trusted C# project to a native player"))
                 ProjectAction(StudioProjectAction.Publish);
+            if (Button(new(start + run + native + 8, 11, web, 33), compact ? "" : "Web", Icon.Web,
+                enabled: !project.Busy, action: "Publish WebAssembly", hint: "Build HTML + WebAssembly and open a local preview"))
+                ProjectAction(StudioProjectAction.Web);
         }
         else
         {

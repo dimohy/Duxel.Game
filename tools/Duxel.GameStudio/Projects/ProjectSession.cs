@@ -13,6 +13,7 @@ internal sealed class ProjectSession : IStudioProject
     private readonly FileSystemWatcher _watcher;
     private readonly CancellationTokenSource _stop = new();
     private Task<string>? _action;
+    private WebPreview? _preview;
     private DateTime _last;
     private int _changed = 1;
     private (string, bool)? _message;
@@ -156,9 +157,22 @@ internal sealed class ProjectSession : IStudioProject
                 return replay ? $"{report.Observations.Length} test steps passed." :
                     $"Captured {files.Name} at tick {report.Observations[0].Tick}.";
             }
-            bool publish = action == StudioProjectAction.Publish;
-            var result = await PlayerCompiler.BuildAsync(_workspace, files, publish, _stop.Token);
-            if (publish) return "NativeAOT   " + result.DirectoryPath;
+            var target = action switch
+            {
+                StudioProjectAction.Publish => PlayerTarget.Native,
+                StudioProjectAction.Web => PlayerTarget.Web,
+                _ => PlayerTarget.Managed
+            };
+            var result = await PlayerCompiler.BuildAsync(_workspace, files, target, _stop.Token);
+            if (target == PlayerTarget.Native) return "NativeAOT   " + result.DirectoryPath;
+            if (target == PlayerTarget.Web)
+            {
+                _stop.Token.ThrowIfCancellationRequested();
+                _preview?.Dispose();
+                _preview = new WebPreview(result, _workspace.Folder(_project));
+                using var browser = Process.Start(new ProcessStartInfo(_preview.Url) { UseShellExecute = true });
+                return $"Web   {_preview.Url}   {result.DirectoryPath}";
+            }
             using var player = Process.Start(new ProcessStartInfo(result.Executable)
                 { WorkingDirectory = result.DirectoryPath, UseShellExecute = false })
                 ?? throw new InvalidOperationException("Unable to start the player.");
@@ -172,6 +186,6 @@ internal sealed class ProjectSession : IStudioProject
         _stop.Cancel();
         try { _action?.GetAwaiter().GetResult(); }
         catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
-        finally { _stop.Dispose(); }
+        finally { _preview?.Dispose(); _stop.Dispose(); }
     }
 }

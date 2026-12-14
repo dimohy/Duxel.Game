@@ -4,6 +4,8 @@
 
 Duxel.Game은 Windows와 Linux에서 C#으로 2D·3D 게임을 만드는 엔진입니다. **Duxel Studio**에서 장면을 편집하고 C#으로 게임 규칙을 작성해 바로 실행할 수 있습니다. AI 에이전트도 MCP로 같은 프로젝트를 다룰 수 있습니다. 복셀 섬이나 회로 퍼즐을 고쳐 보고 NativeAOT 실행 파일을 만들어 보세요.
 
+**[브라우저에서 게임 실행하기](docs/web.ko.md)** · 소스에서 빌드한 Studio 0.4.789로 C# 프로젝트를 열고 **Web**을 누르세요. `preview.html` 파일 하나로 인터넷 없이 실행하거나, `index.html`이 있는 폴더를 웹 서버에 올릴 수 있습니다.
+
 ![우편물을 실은 글라이더가 금빛 고리를 지나 하늘에 떠 있는 섬으로 향하는 윈드포스트 표지 그림](docs/images/duxel-game.png)
 
 [C# 프로젝트와 MCP](#c-게임-만들기) · [게임 네 가지와 빈 장면](#게임-네-가지와-빈-장면) · [저장소 예제](#저장소에서-실행) · [갤러리 예제](#duxel-갤러리에서-보기) · [패키지 선택](#패키지-선택)
@@ -45,7 +47,7 @@ Duxel Studio에서 **Ctrl+N**을 눌러 C# 프로젝트를 고르거나 아래 �
 
 ### Emberwatch · 복셀 생존 게임
 
-이 저장소의 Studio 0.4.788로 [Emberwatch](samples/Studio/survival)를 실행해 보세요. 위에서 설치한 0.4.786 패키지에는 기존 예제만 들어 있습니다.
+[소스에서 빌드한 Studio 0.4.789](docs/web.ko.md#소스에서-studio-빌드하기)로 [Emberwatch](samples/Studio/survival)를 실행해 보세요. 위에서 설치한 0.4.786 패키지에는 기존 예제만 들어 있습니다.
 
 ```sh
 dotnet run -c Release --project tools/Duxel.GameStudio -- --new Games/Emberwatch --starter survival
@@ -92,9 +94,10 @@ dotnet run -c Release --project tools/Duxel.GameStudio -- --project Games/Emberw
 
 ## 저장소에서 실행
 
-[저장소](https://github.com/dimohy/Duxel.Game)를 내려받았다면 `global.json`에 맞는 .NET 11 SDK를 준비하세요. 저장소 루트에서 다음 명령을 실행하면 도구를 따로 설치하지 않고도 스튜디오가 열립니다.
+[저장소](https://github.com/dimohy/Duxel.Game)를 내려받았다면 `global.json`에 맞는 .NET 11 SDK를 준비하고 [Duxel 0.4.789 패키지를 빌드](docs/web.ko.md#소스에서-studio-빌드하기)하세요. 소스 예제를 실행할 때는 저장소 루트에서 PowerShell을 열고 현재 세션에 로컬 패키지 경로를 지정합니다.
 
-```sh
+```powershell
+$env:RestoreAdditionalProjectSources = (Resolve-Path artifacts/duxel-0.4.789).Path
 dotnet run --project tools/Duxel.GameStudio -c Release
 ```
 

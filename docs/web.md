@@ -1,0 +1,68 @@
+# Export a web game from Studio
+
+[한국어](web.ko.md) · [Studio guide](studio.md) · [Connect an MCP client](agent-games.md)
+
+**Web** builds your C# game, scene and assets for .NET 11 WebAssembly and opens the game in a browser. It uses [Duxel's WebGL 2 renderer](https://github.com/dimohy/Duxel/blob/0dd921efd11fe893e8e71cc9a8c2a57aafa31586/docs/browser.md). This feature is in the Studio 0.4.789 source build. The 0.4.786 NuGet tool predates Web export.
+
+## Try a game
+
+1. [Build Studio](#build-studio-from-source), press **Ctrl+N** and choose **Tidekeep**. Use **Ctrl+O** for an existing C# project.
+2. Save with **Ctrl+S**, then select **Web** on the toolbar. Look for the globe icon in a narrow window. Studio opens a loopback preview in your default browser. The server stops when you close the project.
+3. Left-click to remove a block and right-click to place one. Press **X** to walk with **WASD** and jump with **Space**. Press **F5** to save the map, refresh the page and press **F9** to restore it.
+
+| Goal | Files |
+| --- | --- |
+| Open or share a single file | Double-click `preview.html`. It includes the runtime, game, assets and notices. Copy it to another folder and play offline. |
+| Serve a website | Publish only the `wwwroot` directory returned as `directoryPath`. Start at `index.html`. Relative URLs support hosting under a subpath. You can omit `preview.html` on the server. |
+| Distribute a desktop game | Select **NativeAOT** or use `--publish`. Distribute the whole output folder with the executable. |
+
+Opening the published `index.html` from disk redirects to the adjacent `preview.html`. Configure the web server to send `.wasm` as `application/wasm` and `.js` as `text/javascript`. If you serve precompressed files, include the corresponding `Content-Encoding`.
+
+## Build Studio from source
+
+Use the .NET 11 SDK selected by [global.json](../global.json) and the [Duxel 0.4.789 source](https://github.com/dimohy/Duxel/tree/0dd921efd11fe893e8e71cc9a8c2a57aafa31586). This example assumes the latter is at `../Duxel`. Run these commands in PowerShell 7 at the Duxel.Game repository root. See the [editor prerequisites](../README.md#try-the-editor) for platform requirements.
+
+```powershell
+$ErrorActionPreference = "Stop"
+$feed = (New-Item -ItemType Directory -Force artifacts/duxel-0.4.789).FullName
+$studio = "artifacts/studio-browser/Studio"
+foreach ($id in "Duxel.App", "Duxel.Windows.App", "Duxel.Linux.App", "Duxel.Browser.App") {
+    dotnet pack "../Duxel/src/$id" -c Release -o $feed
+    if ($LASTEXITCODE) { throw $id }
+}
+dotnet publish tools/Duxel.GameStudio -c Release -o $studio "-p:RestoreAdditionalProjectSources=$feed"
+if ($LASTEXITCODE) { throw "Studio" }
+New-Item -ItemType Directory -Force "$studio/PlayerPackages" | Out-Null
+Copy-Item "$feed/Duxel.*.0.4.789.nupkg" "$studio/PlayerPackages/"
+dotnet "$studio/Duxel.GameStudio.dll"
+```
+
+Studio adds its adjacent `PlayerPackages` directory to the NuGet sources for player builds only. Your machine's NuGet configuration stays unchanged. The SDK may need network access for the first restore. Use only trusted projects and packages. Build and test commands can execute code under your account.
+
+## CLI and MCP
+
+This example creates a new project and prints the paths for preview and hosting. Open the `url` printed by the last command. Press Enter or Ctrl+C to stop serving the game.
+
+```powershell
+$cli = "artifacts/studio-browser/Studio/Duxel.GameStudio.dll"
+dotnet $cli --new Games/Harbor --starter voxel
+$game = dotnet $cli --project Games/Harbor --publish-web | ConvertFrom-Json
+$game.previewHtml
+$game.directoryPath
+dotnet $cli --project Games/Harbor --play-web
+```
+
+Choose `blank`, `relay`, `voxel` or `survival` for `--starter`. Use `--publish-web` to build the files and `--play-web` to serve them on loopback. Studio reuses a build only when the project and tool versions match and the output files are intact.
+
+In a trusted MCP workspace started with `--allow-code`, use `game_read` to get the current revision. Pass the following arguments to `game_publish`. The result includes `previewHtml`, `indexHtml` and `directoryPath`. This tool neither uploads files nor starts a server. Omit `target` for NativeAOT.
+
+```json
+{ "project": "Harbor", "revision": "<revision from game_read>", "target": "web" }
+```
+
+## Browser requirements and tests
+
+- Use a modern browser with WebAssembly and WebGL 2. The standalone file requires `DecompressionStream` and modules loaded from blob URLs. Browser policy can restrict pointer lock and gamepads.
+- The player persists files in `SaveDirectory` to IndexedDB for the browser profile, origin and project name. It displays a warning if storage is unavailable. Use a stable web origin to keep saves between visits.
+- Visitors can inspect the published files and embedded assets. Keep private data and keys out of projects. Windows updates and desktop-only native APIs are unavailable in the browser. Games using a native QUIC client need a browser-compatible transport.
+- To run the [browser checks](../tests/Test-StudioBrowser.cjs), install Node.js, `playwright-core` and Chrome. Run `node tests/Test-StudioBrowser.cjs artifacts/studio-browser/Studio/Duxel.GameStudio.dll artifacts/browser-check` with a fresh output directory. The tests open the game with `?inspect=1` to inspect the numeric values from `Observe` and the renderer statistics. To check the same exported files across browsers, set `DUXEL_BROWSER=chrome,msedge,firefox,webkit`. Install Chrome, Edge and the Firefox and WebKit builds for your Playwright version first. Set `DUXEL_WEBGL=software` for a separate Chromium run using SwiftShader.

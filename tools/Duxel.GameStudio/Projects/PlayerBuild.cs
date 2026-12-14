@@ -16,10 +16,15 @@ internal sealed class BuildFailure(BuildDiagnostic[] diagnostics, string message
     public BuildDiagnostic[] Diagnostics { get; } = diagnostics;
 }
 
+internal enum PlayerTarget { Managed, Native, Web }
 internal sealed record PlayerBuild(string Revision, string Target, string Rid, string ProjectFile, string Executable,
     string Sha256, bool Cached, long ElapsedMs)
 {
     public string DirectoryPath => Path.GetDirectoryName(Executable)!;
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? IndexHtml => Target == "web" ? Executable : null;
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? PreviewHtml => Target == "web" ? Path.Combine(DirectoryPath, "preview.html") : null;
 }
 
 internal sealed record PlayReport(string Revision, bool DynamicCode, GamePlayResult Result);
@@ -34,34 +39,45 @@ internal static partial class PlayerCompiler
 
     // Tool and engine module IDs are deterministic build inputs. A tool update or source change
     // gets a fresh staging directory, so an old executable cannot satisfy a new request.
-    private static string BuildKey(ProjectFiles files, bool native)
+    private static string BuildKey(ProjectFiles files, PlayerTarget target)
     {
         string seed = $"{files.Name}:{files.Revision}:{Tool.ManifestModule.ModuleVersionId}:" +
             $"{typeof(GameScript).Module.ModuleVersionId}:{typeof(GameScene).Module.ModuleVersionId}:" +
-            $"{RuntimeInformation.RuntimeIdentifier}:{native}";
+            $"{RuntimeInformation.RuntimeIdentifier}:{RuntimeVersion}:{target}";
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(seed)))[..24];
     }
 
-    public static async Task<PlayerBuild> BuildAsync(StudioWorkspace workspace, ProjectFiles files, bool native,
+    public static Task<PlayerBuild> BuildAsync(StudioWorkspace workspace, ProjectFiles files, bool native,
+        CancellationToken token, string? baseRevision = null) =>
+        BuildAsync(workspace, files, native ? PlayerTarget.Native : PlayerTarget.Managed, token, baseRevision);
+
+    public static async Task<PlayerBuild> BuildAsync(StudioWorkspace workspace, ProjectFiles files, PlayerTarget platform,
         CancellationToken token, string? baseRevision = null)
     {
         if (!workspace.AllowCode) throw new InvalidOperationException("Start a trusted workspace with --allow-code.");
         var watch = Stopwatch.StartNew();
         var scene = files.Validate();
-        string key = BuildKey(files, native);
-        string target = native ? "native" : "managed";
+        string key = BuildKey(files, platform);
+        string target = platform.ToString().ToLowerInvariant();
+        bool web = platform == PlayerTarget.Web, native = platform == PlayerTarget.Native;
         string parent = StudioWorkspace.Child(workspace.Output, files.Name);
         Directory.CreateDirectory(parent);
         string destination = StudioWorkspace.Child(parent, target + "-" + key);
-        string exe = files.Name + (OperatingSystem.IsWindows() ? ".exe" : "");
-        string rid = RuntimeInformation.RuntimeIdentifier;
-        PlayerBuild Result(bool cached) => new(files.Revision, target, rid, Path.Combine(destination, "Game.csproj"),
-            Path.Combine(destination, "out", exe), Hash(Path.Combine(destination, "out", exe)), cached, watch.ElapsedMilliseconds);
+        string exe = web ? "index.html" : files.Name + (OperatingSystem.IsWindows() ? ".exe" : "");
+        string rid = web ? "browser-wasm" : RuntimeInformation.RuntimeIdentifier;
+        string Output(string root) => web ? StudioWorkspace.Child(StudioWorkspace.Child(root, "out"), "wwwroot")
+            : StudioWorkspace.Child(root, "out");
+        PlayerBuild Result(bool cached)
+        {
+            var path = StudioWorkspace.Child(Output(destination), exe);
+            return new(files.Revision, target, rid, Path.Combine(destination, "Game.csproj"),
+                path, Hash(path), cached, watch.ElapsedMilliseconds);
+        }
 
         if (Directory.Exists(destination))
         {
             string done = StudioWorkspace.Child(destination, ".built");
-            string output = StudioWorkspace.Child(destination, "out");
+            string output = Output(destination);
             if (!File.Exists(done) || !Directory.Exists(output) ||
                 File.ReadAllText(done) != Stamp(output))
                 throw new InvalidDataException($"Build output changed. Move '{destination}' aside, then build again.");
@@ -72,11 +88,11 @@ internal static partial class PlayerCompiler
         try
         {
             string dir = temp.FullName;
-            Prepare(dir, files, scene);
-            var args = new List<string> { native ? "publish" : "build", "Game.csproj", "-c", "Release", "-o", "out",
+            Prepare(dir, files, scene, web);
+            var args = new List<string> { native || web ? "publish" : "build", "Game.csproj", "-c", "Release", "-o", "out",
                 "--nologo", "-v:q", "-m:4", "-warnaserror", "-p:Utf8Output=true", "-clp:NoSummary;ForceNoAlign" };
             if (native) args.AddRange(["-r", rid, "--self-contained", "true", "-p:PublishAot=true"]);
-            var result = await ChildProcess.RunAsync("dotnet", args, dir, native ? 900 : 180, token);
+            var result = await ChildProcess.RunAsync("dotnet", args, dir, native || web ? 900 : 180, token);
             if (result.Code != 0)
             {
                 string log = result.Output.Replace(dir + Path.DirectorySeparatorChar, "", StringComparison.OrdinalIgnoreCase);
@@ -84,7 +100,8 @@ internal static partial class PlayerCompiler
                 throw new BuildFailure(diagnostics, diagnostics.Length == 0 ? log.Trim() :
                     string.Join("\n", diagnostics.Select(d => $"{d.File}({d.Line},{d.Column}): {d.Code} {d.Message}")));
             }
-            string output = Path.Combine(dir, "out");
+            string output = Output(dir);
+            if (web) WebPreview.Validate(output);
             foreach (var file in new[] { exe, "Duxel.Game.NOTICE.txt", "Duxel.Game.LICENSE.txt" })
                 if (!File.Exists(Path.Combine(output, file))) throw new IOException($"Missing build output: {file}.");
             if (native && OperatingSystem.IsWindows() && !File.Exists(Path.Combine(output, "msquic.dll")))
@@ -104,7 +121,7 @@ internal static partial class PlayerCompiler
         finally { if (Directory.Exists(temp.FullName)) temp.Delete(true); }
     }
 
-    private static void Prepare(string dir, ProjectFiles files, SceneDocument scene)
+    private static void Prepare(string dir, ProjectFiles files, SceneDocument scene, bool web)
     {
         files.WriteTo(dir);
         // Keep a generated game independent of build defaults inherited from a containing repository.
@@ -114,7 +131,8 @@ internal static partial class PlayerCompiler
         File.Copy(typeof(GameScene).Assembly.Location, Path.Combine(dir, "lib", "Duxel.Game.dll"));
         string runtime = Directory.CreateDirectory(Path.Combine(dir, "Runtime")).FullName;
         foreach (string resource in Tool.GetManifestResourceNames())
-            if (resource.StartsWith("player/runtime/", StringComparison.Ordinal))
+            if (resource.StartsWith("player/runtime/", StringComparison.Ordinal) &&
+                !(web && Path.GetFileName(resource) is "Control.cs" or "PlayProtocol.cs" or "Update.cs"))
                 File.WriteAllText(Path.Combine(runtime, Path.GetFileName(resource)), Starters.Resource(resource));
         foreach (string notice in new[] { "Duxel.Game.LICENSE.txt", "Duxel.Game.NOTICE.txt" })
             File.Copy(Path.Combine(AppContext.BaseDirectory, notice), Path.Combine(dir, notice));
@@ -123,11 +141,21 @@ internal static partial class PlayerCompiler
             "Clipper2-LICENSE", "System.IO.Hashing-LICENSE", "System.IO.Hashing-NOTICES" })
             File.Copy(Path.Combine(AppContext.BaseDirectory, "ThirdParty", license + ".txt"), Path.Combine(thirdParty, license + ".txt"));
         var release = files.Files.TryGetValue(GameRelease.Asset, out var config) ? GameRelease.Parse(config) : null;
-        string project = Starters.Resource("player/Game.csproj.txt")
+        string template = web ? "player/web/" : "player/";
+        string project = Starters.Resource(template + "Game.csproj.txt")
             .Replace("__VERSION__", release?.Version ?? "1.0.0")
             .Replace("__RUNTIME__", RuntimeVersion).Replace("__PROJECT__", files.Name);
         File.WriteAllText(Path.Combine(dir, "Game.csproj"), project);
-        File.WriteAllText(Path.Combine(dir, "Entry.cs"), Starters.Resource("player/Entry.cs"));
+        File.WriteAllText(Path.Combine(dir, "Entry.cs"), Starters.Resource(template + "Entry.cs"));
+        if (web)
+        {
+            var site = Directory.CreateDirectory(Path.Combine(dir, "wwwroot")).FullName;
+            File.WriteAllText(Path.Combine(site, "index.html"), Starters.Resource(template + "index.html")
+                .Replace("__PROJECT__", files.Name)
+                .Replace("__ICON__", files.Files.ContainsKey("Assets/game.ico") ? "./game.ico" : "data:,")
+                .Replace("__TITLE__", System.Net.WebUtility.HtmlEncode(scene.Name)));
+            File.WriteAllText(Path.Combine(site, "game.js"), Starters.Resource(template + "game.js"));
+        }
         File.WriteAllBytes(Path.Combine(dir, "game.scene"), CompiledScene.Encode(scene));
         var source = new StringBuilder("""
             using Duxel.Game;
@@ -136,8 +164,13 @@ internal static partial class PlayerCompiler
             internal static partial class Entry
             {
             """).AppendLine();
-        string metadata = config == null ? "" : Convert.ToBase64String(config);
-        source.AppendLine($"    private const string ReleaseData = \"{metadata}\";");
+        if (web)
+            source.AppendLine($"    private const string ReleaseVersion = \"{release?.Version}\";");
+        else
+        {
+            string metadata = config == null ? "" : Convert.ToBase64String(config);
+            source.AppendLine($"    private const string ReleaseData = \"{metadata}\";");
+        }
         source.AppendLine($"    private const bool HasGameIcon = {(files.Files.ContainsKey("Assets/game.ico") ? "true" : "false")};");
         source.AppendLine($"    private const string Project = \"{files.Name}\";");
         source.AppendLine($"    private const string Revision = \"{files.Revision}\";");

@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>__PROJECT__</AssemblyName>
+    <Version>__VERSION__</Version>
+    <StartupObject>StudioPlayer.Entry</StartupObject>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DefineConstants>$(DefineConstants);DUXEL_BROWSER</DefineConstants>
+    <DuxelBrowserPreview>true</DuxelBrowserPreview>
+    <WasmBuildNative>false</WasmBuildNative>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>full</TrimMode>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <DuxelPreviewAsset Include="game.js" />
+    <SupportedPlatform Include="browser" />
+    <Compile Include="Entry.cs;Bindings.g.cs;Scripts/**/*.cs;Runtime/*.cs" />
+    <EmbeddedResource Include="game.scene" LogicalName="game.scene" />
+    <EmbeddedResource Include="Assets/**/*" Exclude="Assets/release.json" WithCulture="false"
+                      LogicalName="DuxelAssets/Assets/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Reference Include="Duxel.Game" HintPath="lib/Duxel.Game.dll" />
+    <PackageReference Include="Duxel.Browser.App" Version="[__RUNTIME__]" />
+    <Content Include="wwwroot/index.html;wwwroot/game.js" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Duxel.Game.*.txt;ThirdParty/*.txt" Link="wwwroot/%(Identity)"
+             CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Assets/game.ico" Condition="Exists('Assets/game.ico')" Link="wwwroot/game.ico"
+             CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

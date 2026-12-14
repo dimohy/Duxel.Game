@@ -4,7 +4,7 @@ using Duxel.Game.Content;
 
 namespace Duxel.GameStudio;
 
-public enum StudioProjectAction { Preview, Play, Publish, Test }
+public enum StudioProjectAction { Preview, Play, Publish, Test, Web }
 
 public sealed record StudioProjectFrame(string Image, string Revision, string Target, bool Passed, long Tick,
     int Steps, string[] Observations);
@@ -65,6 +65,7 @@ public sealed partial class StudioScreen
             StudioProjectAction.Test => "Running playtest.json…",
             StudioProjectAction.Preview => "Rendering the first frame…",
             StudioProjectAction.Publish => "Publishing a NativeAOT player…",
+            StudioProjectAction.Web => "Publishing WebAssembly and opening a local preview…",
             _ => "Building the C# player…"
         });
     }
