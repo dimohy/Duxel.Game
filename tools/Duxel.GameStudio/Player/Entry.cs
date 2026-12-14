@@ -11,6 +11,8 @@ internal sealed record TestReport(string Revision, bool DynamicCode, GamePlayRes
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(GameStep[]))]
 [JsonSerializable(typeof(TestReport))]
+[JsonSerializable(typeof(PlayRequest))]
+[JsonSerializable(typeof(PlayResponse))]
 internal partial class Protocol : JsonSerializerContext;
 
 internal static partial class Entry
@@ -18,6 +20,7 @@ internal static partial class Entry
     public static void Main(string[] args)
     {
         bool testing = args is ["--test", _, _] or ["--test", _, _, "--capture", _];
+        testing |= args is ["--control", _] or ["--control", _, "--graphics"];
         if (args.Length != 0 && !testing)
             throw new ArgumentException("Run without arguments to play, or use --test steps.json result.json [--capture frame.png].");
         if (!testing) { Run(args, false); return; }
@@ -39,7 +42,10 @@ internal static partial class Entry
             ?? throw new InvalidDataException("The compiled scene is missing.");
         var document = CompiledScene.Decode(stream);
         // A test must never read or overwrite the player's progress.
-        string saves = testing ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(args[2]))!, "test-saves")
+        bool control = testing && args[0] == "--control";
+        if (control) Console.SetOut(TextWriter.Null); // Reserve the protocol pipe before running user code.
+        string saves = control ? Path.Combine(args[1], "test-saves")
+            : testing ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(args[2]))!, "test-saves")
             : Path.Combine(GameWindow.LocalDataRoot, "Duxel", "Games", Project);
         var game = new global::Game();
         using var session = game.Open(document, Bindings(), saves);
@@ -49,6 +55,11 @@ internal static partial class Entry
             return;
         }
 
+        if (control)
+        {
+            new Control(game, session, args[1], Revision).Run(args.Length == 3);
+            return;
+        }
         var steps = JsonSerializer.Deserialize(File.ReadAllBytes(args[1]), Protocol.Default.GameStepArray)
             ?? throw new InvalidDataException("Missing test inputs.");
         var result = GamePlayTest.Run(session, steps);

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <IsPackable>true</IsPackable>
+    <Description>Host multiple independently registered games with player identity and isolated game storage.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Duxel.Game/Network/GameWire.cs" Link="GameWire.cs" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+</Project>

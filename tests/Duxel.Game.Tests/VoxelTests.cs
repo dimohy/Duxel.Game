@@ -7,6 +7,20 @@ internal static partial class Program
     private static void VoxelTests()
     {
         VoxelMaterial[] palette = [new(new(32, 160, 55), new(104, 89, 37), new(80, 68, 20)), new(new(60, 80, 90))];
+        var streamed = new VoxelWorld(palette);
+        var cells = new byte[4096];
+        cells[15 + 2 * 16 + 4 * 256] = 2;
+        VoxelCoord left = new(-1, 0, 0);
+        streamed[0, 2, 4] = 1;
+        Check(streamed.GetMesh(default).Faces == 6 && streamed.ReplaceChunk(left, cells) &&
+            streamed[-1, 2, 4] == 2 && streamed.BlockCount == 2 && streamed.GetMesh(default).Faces == 5 &&
+            !streamed.ReplaceChunk(left, cells), "Apply a streamed chunk across zero and rebuild its shared face");
+        cells[0] = 3;
+        Throws<ArgumentOutOfRangeException>(() => streamed.ReplaceChunk(left, cells), "Invalid chunk is atomic");
+        Throws<ArgumentException>(() => streamed.ReplaceChunk(left, new byte[8]), "Partial chunk");
+        Check(streamed.BlockCount == 2 && streamed[-16, 0, 0] == 0 && streamed.ReplaceChunk(left, []) &&
+            streamed.GetMesh(default).Faces == 6 && streamed.ChunkCount == 1 && streamed.BlockCount == 1 &&
+            !streamed.ReplaceChunk(left, []), "Unload one chunk without retaining stale geometry");
         var world = new VoxelWorld(palette);
         Check(world.ChunkCount == 0 && !world.Set(default, 0), "Writing air does not allocate chunks");
         Throws<ArgumentOutOfRangeException>(() => world[0, 0, 0] = 3, "Unknown material");

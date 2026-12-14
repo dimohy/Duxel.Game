@@ -140,6 +140,48 @@ public sealed partial class VoxelWorld
         }
     }
 
+    /// <summary>Replace one 16³ chunk using local X, then Y, then Z order. An empty span unloads it.
+    /// Coordinates identify the chunk, not the first cell. Returns false when unchanged.</summary>
+    public bool ReplaceChunk(VoxelCoord chunk, ReadOnlySpan<byte> blocks)
+    {
+        static bool Valid(int v) => v is >= -(Limit / ChunkSize) and < Limit / ChunkSize;
+        if (!Valid(chunk.X) || !Valid(chunk.Y) || !Valid(chunk.Z))
+            throw new ArgumentOutOfRangeException(nameof(chunk));
+        if (blocks.Length is not (0 or Volume)) throw new ArgumentException("Expected a full chunk or an empty span.", nameof(blocks));
+        _chunks.TryGetValue(chunk, out var previous);
+        if (previous != null && blocks.SequenceEqual(previous.Blocks)) return false;
+        int count = 0;
+        foreach (byte id in blocks)
+        {
+            if (id > _palette.Length) throw new ArgumentOutOfRangeException(nameof(blocks));
+            if (id != 0) count++;
+        }
+        if (previous == null && count == 0) return false;
+        BlockCount += count - (previous?.Count ?? 0);
+        if (count == 0) _chunks.Remove(chunk);
+        else
+        {
+            var data = previous ?? new Chunk();
+            blocks.CopyTo(data.Blocks);
+            data.Count = count;
+            data.Dirty = true;
+            _chunks[chunk] = data;
+        }
+        // Only a shared face can have exposed or hidden geometry.
+        Touch(new(chunk.X - 1, chunk.Y, chunk.Z));
+        Touch(new(chunk.X + 1, chunk.Y, chunk.Z));
+        Touch(new(chunk.X, chunk.Y - 1, chunk.Z));
+        Touch(new(chunk.X, chunk.Y + 1, chunk.Z));
+        Touch(new(chunk.X, chunk.Y, chunk.Z - 1));
+        Touch(new(chunk.X, chunk.Y, chunk.Z + 1));
+        return true;
+
+        void Touch(VoxelCoord key)
+        {
+            if (_chunks.TryGetValue(key, out var adjacent)) adjacent.Dirty = true;
+        }
+    }
+
     public VoxelMesh GetMesh(VoxelCoord chunk) =>
         _chunks.TryGetValue(chunk, out var data) ? MeshFor(chunk, data) : default;
 

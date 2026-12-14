@@ -19,7 +19,7 @@ dotnet tool install Duxel.GameStudio --version 0.4.786 --tool-path ./.tools
 - **Run** or **F5** builds your saved C# code and starts a separate player. Close the player to end that run. **Capture** runs one tick and shows the rendered frame in **Game**. **Test** replays the saved inputs and shows the final frame. A frame marked **Earlier revision** shows a previous build.
 - **Scene** edits the layout and properties. In Tidekeep, change the **Landing** node to move the starting point for walking. Save with **Ctrl+S**. **Reload** reads the scene from disk.
 - **C#** opens `Scripts/Game.cs`. Select another script under **Project files**. Save before switching between the scene and code. If someone else saved first, copy your changes before reloading and merging them.
-- **Ctrl+N** offers all three C# starters alongside the [five built-in scenes](studio.md#play-the-included-games). **Ctrl+O** accepts a project folder or its `scene.yaml`. Opening a project leaves its scripts idle.
+- **Ctrl+N** offers the installed C# starters alongside the [five built-in scenes](studio.md#play-the-included-games). **Ctrl+O** accepts a project folder or its `scene.yaml`. Opening a project leaves its scripts idle.
 
 ![The C# editor showing input bindings and the initial world load](images/studio-script.png)
 
@@ -28,6 +28,7 @@ dotnet tool install Duxel.GameStudio --version 0.4.786 --tool-path ./.tools
 | [`blank`](../samples/Studio/blank) | `./.tools/duxel-studio --new Games/Drift`. The player displays the project name. After 60 ticks the test expects `ticks = 60`. Replace the rules and the test together. |
 | [`relay`](../samples/Studio/relay) | `./.tools/duxel-studio --new Games/SignalGarden --starter relay`. Connect the sun to the lamp. Click a tile or use the arrows and **Space** to rotate it. **R** resets the puzzle. [Selector.cs](../samples/Studio/relay/Scripts/Selector.cs) moves the selection. [The saved solution](../samples/Studio/relay/playtest.json) powers seven tiles in five turns. |
 | [`voxel`](../samples/Studio/voxel) | **WASD** or arrows move, right drag turns, wheel zooms in build mode. Select a material with **Q/E** or a swatch. Left-click removes a block, right-click places one. **Z/Y** undo and redo. **X** switches between building and walking. **Space** jumps, **R** resets the camera. In the player, **F5/F9** save and load the island. |
+| [`survival`](../samples/Studio/survival) | In 0.4.787 gather six blocks, place three and keep three for fuel. Press **P** to skip to dusk. |
 
 Studio generates the island once from [Island.cs](../samples/Studio/voxel/Island.cs) when you create the project. Changes made during play go to `Duxel/Games/<project>/Harbor.dxv` under the current user's local application data. The starter asset stays in `Assets/World.dxv`. Automated play tests get their own temporary save directory.
 
@@ -55,6 +56,7 @@ The workspace is the **parent** of the project directories. Choose a dedicated f
 | `game_apply` | With code execution enabled, build and test a candidate. Save the edited files only if the expectations pass. |
 | `game_build` | Build a managed player. Returns `executable`, `directoryPath`, `projectFile`, SHA-256, cache status and elapsed time. |
 | `game_test` | Run a fresh player and compare observations. Set `capture` to receive the final PNG. |
+| `game_play`, `game_replay` | Control a running game or compare checkpoints and rendered frames in 0.4.787. |
 | `game_publish` | Publish the requested revision as a NativeAOT game for this machine. |
 
 ### Check an edit before saving
@@ -85,6 +87,17 @@ The workspace is the **parent** of the project directories. Choose a dedicated f
 4. On `revision_conflict`, read the current text and reapply the intended change. On `build_failed`, inspect `diagnostics` for a file, line, column and compiler code. For a mismatch, look under `report.result.mismatches` for the step, key, expected value and actual value. A failed candidate can still return its own image. Its frame does not replace the project's last capture.
 
 A file edit has `path` plus `text` for replacement, `find` and `text` for one exact match, `delete: true` for removal, or `base64` for a binary asset. A batch accepts up to 256 file edits and block boxes in total. Keep project IDs to 64 ASCII letters, digits, underscores or hyphens, starting with a letter. Use forward slashes. Each project can contain up to 1,024 input files and 128 MiB. Read at most 512 KiB of text per call.
+
+## Inspect an active game and compare builds
+
+Use the Studio sources at 0.4.787 for these commands. The earlier published package above does not contain them. Run the stdio server with `--allow-code` only for a trusted workspace. Use `game_read` to get the current revision. Each call below also takes `project` and `revision`.
+
+1. Call `game_play` with `{"action":"start","graphics":true}`. Add `"native":true` to run a NativeAOT build. The player starts paused. Include the returned `session` in all further calls.
+2. Send `{"action":"step","steps":[{"buttons":"Up","ticks":30}],"capture":true}`. Inspect the observed values, world coordinates and PNG. Use `inspect` without steps to read the same state again.
+3. Use `resume` with `buttons:"Right,Primary"` for real time. Send `input` with no buttons to release them. After `pause`, request `inspect` with `capture:true`. The player reports memory, update time and available frame measurements. A missing timing sample does not mean zero. Use `stop` before editing. Each MCP connection owns at most one player.
+4. Call `game_replay` with `{"captureSteps":[1,3]}` for the first and third checkpoints of the saved test. After an edit, pass the new revision, the returned `baseline` and the same input sequence and capture points. The result compares observations and rendered pixels. Use up to eight increasing, one-based checkpoint numbers. For repeatable results, compare on the same machine, window size and graphics backend. A live network world can change between two runs.
+
+Create Emberwatch with `--new Games/Emberwatch --starter survival`. Run [the saved test](../samples/Studio/survival/playtest.json) to cover building, saving, the night and rescue. A live online game can also use [the shared QUIC host](server.md).
 
 ## Write the rules
 

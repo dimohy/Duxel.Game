@@ -8,7 +8,7 @@ internal static class ProjectCommand
     public const string Help = """
         Duxel Studio
           duxel-studio                                 Open the editor (Ctrl+N to create, Ctrl+O to open)
-          duxel-studio --new <folder> [--starter blank|relay|voxel]
+          duxel-studio --new <folder> [--starter blank|relay|voxel|survival]
           duxel-studio --project <folder> [--play|--build|--publish]
           duxel-studio --project <folder> --test [--native] [--capture]
           duxel-studio --mcp-config --workspace <parent-folder> [--allow-code]
