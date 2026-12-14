@@ -41,11 +41,11 @@ Press **Ctrl+N** in Duxel Studio and choose a C# project, or create one from you
 
 ### Host an online game
 
-In this 0.4.787 checkout, register C# modules with the [shared game server](docs/server.md) and serve multiple games over a single QUIC port. Studio players can exchange movement and world data over the same connection.
+Run the [Duxel.Game server](docs/server.md) as a separate process for each game. It handles QUIC and backups, stores state in RocksDB and writes map pages to region files.
 
 ### Emberwatch · survival
 
-From this checkout, try [Emberwatch](samples/Studio/survival) with Studio 0.4.787. The 0.4.786 package above has the original starters.
+From this checkout, try [Emberwatch](samples/Studio/survival) with Studio 0.4.788. The 0.4.786 package above has the original starters.
 
 ```sh
 dotnet run -c Release --project tools/Duxel.GameStudio -- --new Games/Emberwatch --starter survival

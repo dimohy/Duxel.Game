@@ -1,23 +1,44 @@
-# 하나의 QUIC 포트에서 여러 게임 실행하기
+# 게임마다 독립된 QUIC 서버 설치하기
 
 [English](server.md) · [Studio 게임 제작](agent-games.ko.md) · [저장소](../README.ko.md)
 
-저장소의 0.4.787에는 .NET 11 기반 [Duxel.GameHost](../tools/Duxel.GameHost/Program.cs)와 모듈 개발용 [Duxel.Game.Server](../src/Duxel.Game.Server/GameHost.cs)가 들어 있습니다. 게임 모듈이 게임 규칙과 데이터 저장, 필요한 HTTP 서비스를 담당합니다. 공용 호스트는 QUIC 연결과 플레이어 식별, 게임별 데이터 폴더를 관리합니다. 이 버전은 소스에서 실행하거나 로컬에서 패키지로 만들어 사용하세요.
+.NET 11용 [Duxel.GameHost](../tools/Duxel.GameHost/Program.cs)는 프로세스마다 게임 모듈 하나를 실행합니다. 서버가 QUIC 연결, 플레이어 식별, 저장과 백업을 맡습니다. [게임 모듈](../src/Duxel.Game.Server/GameHost.cs)은 게임 규칙과 데이터 형식, 필요한 HTTP 서비스를 정의합니다. 이 예제는 0.4.788 소스에서 실행합니다.
 
-## 독립된 두 경기 열기
+## 첫 경기 시작하기
 
-QUIC를 지원하는 환경에서 클라이언트가 접속할 호스트 이름에 맞는 PEM 인증서와 개인 키를 준비합니다. 아래는 POSIX 셸에서 실행하는 예입니다. 두 파일의 경로를 바꾸세요. 테스트는 자체 임시 인증서를 만듭니다. 마지막 명령은 [Stones 클래스](../tests/Duxel.Game.Server.Tests/Stones.cs) 하나로 경기를 두 개 엽니다.
+QUIC를 지원하는 환경에서 POSIX 셸을 열고 서버 이름과 일치하는 PEM 인증서와 키 경로를 지정하세요. 테스트는 임시 인증서를 직접 만듭니다. 아래 명령은 [돌 가져가기](../tests/Duxel.Game.Server.Tests/Stones.cs)를 실행합니다. 처음 설치할 때만 `init`으로 빈 폴더에 저장소를 만드세요. 다시 시작할 때는 마지막 명령만 실행합니다. 다른 경기는 별도 프로세스에 새 ID, 데이터 폴더, 포트를 지정합니다.
 
 ```sh
 dotnet build Duxel.Game.slnx -c Release
 dotnet run --no-build --project tests/Duxel.Game.Server.Tests -c Release -- ./artifacts/stone-tests
-dotnet run --no-build --project tools/Duxel.GameHost -c Release -- \
-  --games one=tests/Duxel.Game.Server.Tests/bin/Release/net11.0/Duxel.Game.Server.Tests.dll,two=tests/Duxel.Game.Server.Tests/bin/Release/net11.0/Duxel.Game.Server.Tests.dll \
-  --data ./artifacts/stone-worlds --bind 127.0.0.1 --port 32781 --services 32782 \
+stone_host() {
+  dotnet run --no-build --project tools/Duxel.GameHost -c Release -- \
+    --game tests/Duxel.Game.Server.Tests/bin/Release/net11.0/Duxel.Game.Server.Tests.dll \
+    --instance one "$@"
+}
+stone_host --operation init --data ./artifacts/one
+stone_host --data ./artifacts/one --bind 127.0.0.1 --port 32781 --services 32782 \
   --cert /path/to/server.pem --key /path/to/private.key
 ```
 
-로컬에서 만든 .NET 도구를 설치했다면 `duxel-gamehost`에 같은 옵션을 전달하면 됩니다. 모듈마다 매개변수 없는 공개 생성자를 갖춘 `IServerGame` 구현 클래스 하나를 공개합니다. 같은 모듈로 여러 경기를 열면 경기마다 별도 객체가 만들어집니다. ID에는 영문 소문자, 숫자, 하이픈을 1~40자까지 씁니다. 모듈과 의존 파일, .deps.json을 함께 배치하고 운영체제와 CPU에 맞는 네이티브 라이브러리를 사용하세요. 모듈은 서버 프로세스의 권한으로 실행되므로 신뢰하는 코드만 등록합니다.
+로컬 도구로 설치한 경우 `duxel-gamehost`에 같은 옵션을 전달하세요. 모듈은 매개변수 없는 공개 생성자를 갖춘 `IServerGame` 구현 클래스 하나를 공개합니다. ID는 영문 소문자, 숫자, 하이픈으로 1~40자까지 쓸 수 있습니다. 모듈과 의존 파일, .deps.json을 함께 배치하고 운영체제와 CPU에 맞는 네이티브 라이브러리를 사용하세요. 모듈은 서버 프로세스의 권한으로 실행되므로 신뢰하는 코드만 등록합니다.
+
+## 상태와 지도 저장하기
+
+[GameInstance.Database](../src/Duxel.Game.Server/GameDatabase.cs)의 `Read`는 한 시점의 상태를 읽습니다. `Update`의 첫 인수에는 함께 수정하는 데이터끼리 같은 번호를 지정합니다. 예를 들어 소유권 등록은 0번, 각 땅의 편집은 땅 번호를 사용합니다. 콜백 안에서 권한과 버전을 확인한 뒤 변경분을 씁니다. 예외가 나면 변경분을 버립니다. 콜백은 동기식이며 반환된 뒤에는 데이터 뷰를 사용할 수 없습니다.
+
+- 상태와 메타데이터는 RocksDB에 저장합니다. 키의 첫 바이트 0은 호스트가 사용합니다.
+- [지도](../src/Duxel.Game.Server/GameMap.cs)는 구역 번호별 `.dgm` 파일에 저장합니다. 게임이 압축한 바이트를 `PutPage(slot, revision, data)`에 넘기세요. 호스트가 파일에 먼저 기록한 뒤 상태와 위치 정보를 한꺼번에 확정합니다. 페이지 하나는 16 MiB까지 쓸 수 있습니다. 빈 데이터는 삭제를 뜻하며 변경 내역에 남습니다.
+- 구역 한 곳은 `GetPage`, 범위는 `ScanPages`로 읽습니다. 변경 버전과 필요한 칸을 지정하면 읽을 양을 줄일 수 있습니다.
+
+### 백업과 복구
+
+서버를 종료한 뒤 같은 셸에서 아래 명령을 실행하세요. 복구는 새 경로에만 할 수 있습니다. 호스트가 인스턴스와 게임 종류, 체크섬이 일치하는지 확인합니다. Linux에서 운영 중에 백업하려면 시작할 때 `--backup-directory`를 지정한 뒤 해당 프로세스에 SIGHUP을 보내세요. 압축 파일에는 플레이어 정보가 들어 있으므로 접근 권한을 제한하세요.
+
+```sh
+stone_host --operation backup --data ./artifacts/one --archive ./artifacts/one.zip
+stone_host --operation restore --data ./artifacts/recovered --archive ./artifacts/one.zip
+```
 
 ## Studio 플레이어 연결하기
 
@@ -31,7 +52,7 @@ await using var client = await GameConnection.ConnectAsync(host, 32781, "one", p
 var move = await client.RequestAsync(1, new byte[] { 2 }, ct);
 ```
 
-처음 연결할 때 게임을 선택합니다. 이후 한 연결에서 최대 16개의 양방향 스트림으로 여러 명령을 주고받습니다. 서버가 확인한 플레이어 ID와 연결마다 다른 ID가 모듈에 전달됩니다. 요청은 512 KiB, 응답은 4 MiB까지 보낼 수 있습니다. 규칙에 어긋난 요청은 짧은 `GameError` 코드로 거부하세요. 동시 요청은 순서가 달라질 수 있으니 쓰기 작업을 순서대로 처리하거나 리비전을 대조합니다. 영구 데이터는 `GameInstance.DataDirectory`에 보관하고 접속 중에만 필요한 상태는 `Disconnected`에서 정리합니다.
+연결할 때 인스턴스 ID를 확인합니다. 이후 한 연결에서 최대 16개의 양방향 스트림으로 여러 명령을 주고받습니다. 서버가 확인한 플레이어 ID와 연결마다 다른 ID가 모듈에 전달됩니다. 요청은 512 KiB, 응답은 4 MiB까지 보낼 수 있습니다. 규칙에 어긋난 요청은 짧은 `GameError` 코드로 거부하세요. 동시 요청은 순서가 달라질 수 있으니 쓰기 작업을 순서대로 처리하거나 리비전을 대조합니다. 영구 데이터는 `GameInstance.Database`에 기록하고 접속 중에만 필요한 상태는 `Disconnected`에서 정리합니다.
 
 ## 배포하기
 

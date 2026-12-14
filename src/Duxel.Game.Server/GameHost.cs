@@ -21,8 +21,13 @@ public interface IServerGame
     void Disconnected(GamePlayer player) { }
 }
 
-public sealed record GameInstance(string Id, string DataDirectory)
+public sealed class GameInstance
 {
+    public string Id { get; }
+    public GameDatabase Database { get; }
+
+    internal GameInstance(string id, GameDatabase database) => (Id, Database) = (id, database);
+
     public string PlayerId(ReadOnlySpan<byte> agentKey)
     {
         if (agentKey.Length != 32) throw new GameError(401, "invalid_player");
@@ -35,27 +40,23 @@ public sealed class GameError(int status, string code) : Exception(code)
     public int Status { get; } = status;
 }
 
-/// <summary>Register trusted modules before starting the server. No game rules live in the host.</summary>
-public sealed class GameHost
+/// <summary>One installed game, transport and database. Use a separate host process for each installation.</summary>
+public sealed class GameHost : IDisposable
 {
-    private readonly Dictionary<string, IServerGame> _games = new(StringComparer.Ordinal);
-    public void Register(string id, IServerGame game, string dataRoot, IServiceCollection services)
+    private readonly IServerGame _game;
+    public GameInstance Instance { get; }
+
+    public GameHost(string id, IServerGame game, string dataDirectory, IServiceCollection services, bool create = false)
     {
-        if (id.Length is 0 or > 40 || !id.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-') ||
-            game.ProtocolVersion == 0 || _games.ContainsKey(id) || _games.Values.Contains(game))
-            throw new ArgumentException("Each game needs a distinct instance and a unique lowercase ID.");
-        string path = Directory.CreateDirectory(Path.Combine(dataRoot, "instance-" + id)).FullName;
-        string marker = Path.Combine(path, "kind");
-        if (!File.Exists(marker)) File.WriteAllText(marker, game.Kind);
-        if (File.ReadAllText(marker) != game.Kind) throw new InvalidOperationException("Game storage belongs to another module.");
-        game.Configure(new(id, path), services);
-        _games.Add(id, game);
+        if (game.ProtocolVersion == 0) throw new ArgumentException("Protocol version zero is reserved.");
+        _game = game;
+        Instance = new(id, GameDatabase.Open(dataDirectory, id, game.Kind, create));
+        try { game.Configure(Instance, services); }
+        catch { Dispose(); throw; }
     }
 
-    public void MapServices(WebApplication app)
-    {
-        foreach (var game in _games.Values) game.MapServices(app);
-    }
+    public void Dispose() => Instance.Database.Dispose();
+    public void MapServices(WebApplication app) => _game.MapServices(app);
 
     [SupportedOSPlatformGuard("linux"), SupportedOSPlatformGuard("windows"), SupportedOSPlatformGuard("macos")]
     public static bool Supported => (OperatingSystem.IsWindows() || OperatingSystem.IsLinux() || OperatingSystem.IsMacOS()) && QuicListener.IsSupported;
@@ -100,7 +101,6 @@ public sealed class GameHost
         if (!Supported) throw new PlatformNotSupportedException();
         await using var owned = connection;
         GamePlayer? player = null;
-        IServerGame? game = null;
         var active = new HashSet<Task>();
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(ct);
         try
@@ -114,16 +114,17 @@ public sealed class GameHost
                 int start = versioned ? 35 : 32;
                 int version = versioned ? request[33] | request[34] << 8 : 1;
                 string id = request.Length > start ? Encoding.ASCII.GetString(request, start, request.Length - start) : "";
-                if (code != 0 || !_games.TryGetValue(id, out game) || game.ProtocolVersion != version)
+                bool matches = code == 0 && id == Instance.Id;
+                if (!matches || _game.ProtocolVersion != version)
                 {
                     CryptographicOperations.ZeroMemory(request);
-                    var reason = game == null ? "unknown_game" : "protocol_mismatch";
+                    var reason = !matches ? "unknown_game" : "protocol_mismatch";
                     await GameWire.WriteAsync(first, 1, Encoding.UTF8.GetBytes(reason), hello.Token);
                     first.CompleteWrites();
                     await first.WritesClosed.WaitAsync(hello.Token);
                     return;
                 }
-                string playerId = new GameInstance(id, "").PlayerId(SHA256.HashData(request.AsSpan(0, 32)));
+                string playerId = Instance.PlayerId(SHA256.HashData(request.AsSpan(0, 32)));
                 CryptographicOperations.ZeroMemory(request);
                 player = new(playerId, Guid.NewGuid());
                 await GameWire.WriteAsync(first, 0, ReadOnlyMemory<byte>.Empty, hello.Token);
@@ -133,7 +134,7 @@ public sealed class GameHost
             {
                 var stream = await connection.AcceptInboundStreamAsync(lifetime.Token);
                 active.RemoveWhere(t => t.IsCompleted);
-                active.Add(ProcessAsync(stream, game, player, lifetime.Token));
+                active.Add(ProcessAsync(stream, _game, player, lifetime.Token));
             }
         }
         catch (Exception error) when (error is IOException or OperationCanceledException or InvalidDataException) { }
@@ -141,7 +142,7 @@ public sealed class GameHost
         {
             lifetime.Cancel();
             await Task.WhenAll(active);
-            if (player != null) game!.Disconnected(player);
+            if (player != null) _game.Disconnected(player);
         }
     }
 
