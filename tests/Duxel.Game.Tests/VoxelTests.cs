@@ -7,6 +7,35 @@ internal static partial class Program
     private static void VoxelTests()
     {
         VoxelMaterial[] palette = [new(new(32, 160, 55), new(104, 89, 37), new(80, 68, 20)), new(new(60, 80, 90))];
+        // Compare the row masks to individual neighboring cells at all six borders, including negative chunks.
+        var reference = new VoxelWorld(palette);
+        var rng = new Random(1601);
+        VoxelCoord[] offsets = [new(-1,0,0), new(1,0,0), new(0,-1,0), new(0,1,0), new(0,0,-1), new(0,0,1)];
+        foreach (int density in new[] { 0, 1, 40, 80, 99, 100 })
+        {
+            byte[] data = new byte[4096];
+            foreach (var key in offsets.Append(default))
+            {
+                for (int i = 0; i < data.Length; i++) data[i] = rng.Next(100) < density ? (byte)rng.Next(1,3) : (byte)0;
+                reference.ReplaceChunk(key, data);
+            }
+            int expected = 0;
+            for (int i = 0; i < data.Length; i++)
+            {
+                var p = new VoxelCoord(i % 16, i / 16 % 16, i / 256);
+                if (reference[p] == 0) continue;
+                foreach (var delta in offsets) if (reference[p + delta] == 0) expected++;
+            }
+            var result = reference.GetMesh(default);
+            float area = 0;
+            if (result.Geometry is { } geo)
+            {
+                var v = geo.Vertices;
+                for (int i = 0; i < v.Length; i += 4)
+                    area += Vector3.Cross(v[i+1].Position - v[i].Position, v[i+3].Position - v[i].Position).Length();
+            }
+            Check(expected == result.Faces && area == expected, $"All six faces at density {density} percent");
+        }
         var streamed = new VoxelWorld(palette);
         var cells = new byte[4096];
         cells[15 + 2 * 16 + 4 * 256] = 2;

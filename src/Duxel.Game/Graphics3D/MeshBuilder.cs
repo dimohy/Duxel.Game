@@ -11,6 +11,13 @@ public sealed class MeshBuilder
     private readonly List<UiMeshVertex> _vertices = [];
     private readonly List<uint> _indices = [];
 
+    // UiMeshGeometry owns a snapshot. Reuse staging arrays when rebuilding many chunks.
+    internal void Clear()
+    {
+        _vertices.Clear();
+        _indices.Clear();
+    }
+
     public void Triangle(Vector3 a, Vector3 b, Vector3 c, UiColor? tint = null)
     {
         var color = tint ?? White;
