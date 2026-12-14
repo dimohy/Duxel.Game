@@ -35,6 +35,8 @@ var move = await client.RequestAsync(1, new byte[] { 2 }, ct);
 
 ## 배포하기
 
+Windows용 Studio NativeAOT 플레이어는 대상 아키텍처에 맞는 .NET 런타임 팩에서 `msquic.dll`과 고지 파일을 가져옵니다. `out` 폴더 전체를 배포하고 배포본으로 서버에 접속해 보세요. Linux에서는 플레이어와 호스트가 실행되는 환경에 `libmsquic`이 필요합니다.
+
 게임 포트에는 UDP를 사용합니다. 부가 서비스의 TCP 포트는 서버 내부에서만 열립니다. 원격 MCP가 필요하면 모듈에서 인증을 처리하고 `/games/one/mcp`처럼 게임마다 고유한 경로를 할당하세요. HTTPS 역방향 프록시에서는 해당 경로만 공개합니다. Studio의 표준 입출력 MCP는 로컬 프로젝트를 편집하는 별도 도구입니다. 배포본에는 개인 키와 플레이어 프로필을 넣지 마세요.
 
 복셀 월드의 청크를 스트리밍할 때는 `VoxelWorld.ReplaceChunk(chunk, cells)`를 씁니다. 16³ 청크 하나에 담긴 재료 번호 4,096개를 X, Y, Z 순으로 채우되 X가 가장 빨리 바뀌도록 합니다. 빈 범위를 전달하면 청크를 내리고, 이웃한 여섯 방향의 접합면도 갱신합니다.

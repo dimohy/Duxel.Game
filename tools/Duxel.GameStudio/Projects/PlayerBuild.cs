@@ -87,6 +87,8 @@ internal static partial class PlayerCompiler
             string output = Path.Combine(dir, "out");
             foreach (var file in new[] { exe, "Duxel.Game.NOTICE.txt", "Duxel.Game.LICENSE.txt" })
                 if (!File.Exists(Path.Combine(output, file))) throw new IOException($"Missing build output: {file}.");
+            if (native && OperatingSystem.IsWindows() && !File.Exists(Path.Combine(output, "msquic.dll")))
+                throw new IOException("Missing Windows NativeAOT transport: msquic.dll.");
             File.WriteAllText(Path.Combine(dir, ".built"), Stamp(output));
             // Recheck after compilation: the editor or a human may have saved outside this process.
             workspace.Read(files.Name, baseRevision ?? files.Revision);
