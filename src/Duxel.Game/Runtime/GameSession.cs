@@ -64,7 +64,8 @@ public sealed class GameSession : IDisposable
     private bool Update(GameTick tick)
     {
         var input = _playback?.Read(tick) ?? _pending;
-        _pending = _pending with { Pressed = 0, Released = 0, Wheel = 0 };
+        _pending = _pending with { Pressed = 0, Released = 0, Wheel = 0,
+            PointerDelta = default, Relative = false, DragCancelled = false };
         Recording?.Record(tick, input);
         Finished = !Simulation.Update(tick, input) || (_playback != null && tick.Index + 1 >= _playback.Count);
         return !Finished;

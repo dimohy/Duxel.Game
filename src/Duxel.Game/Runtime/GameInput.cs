@@ -16,6 +16,11 @@ public readonly record struct GameInput(
     Vector2 Move = default, Vector2 Pointer = default, GameButtons Held = default,
     GameButtons Pressed = default, GameButtons Released = default, float Wheel = 0, bool Inside = false)
 {
+    /// <summary>Unaccelerated device motion while the right button owns a relative drag.</summary>
+    public Vector2 PointerDelta { get; init; }
+    public bool Relative { get; init; }
+    public bool DragCancelled { get; init; }
+
     public bool IsDown(GameButtons button) => (Held & button) != 0;
     public bool WasPressed(GameButtons button) => (Pressed & button) != 0;
     public bool WasReleased(GameButtons button) => (Released & button) != 0;
@@ -27,6 +32,8 @@ public readonly record struct GameInput(
         return next with
         {
             Pressed = Pressed | next.Pressed, Released = Released | next.Released, Wheel = Wheel + next.Wheel,
+            PointerDelta = PointerDelta + next.PointerDelta,
+            Relative = Relative || next.Relative, DragCancelled = DragCancelled || next.DragCancelled,
             Pointer = pointer ? Pointer : next.Pointer, Inside = pointer ? Inside : next.Inside,
             Move = next.Move == default && WasPressed(GameButtons.Left | GameButtons.Right | GameButtons.Up | GameButtons.Down)
                 ? Move : next.Move
@@ -41,6 +48,8 @@ public sealed class GameInputMap
 {
     private GameButtons _last;
     private GameInput _batch;
+    /// <summary>Set Enabled for right-button camera drag. Studio binds this to the game window.</summary>
+    public UiRelativePointer RightDrag { get; } = new();
     public Dictionary<UiKey, GameButtons> Keys { get; } = new()
     {
         [UiKey.LeftArrow] = GameButtons.Left, [UiKey.A] = GameButtons.Left,
@@ -73,6 +82,12 @@ public sealed class GameInputMap
             if (ui.IsMouseClicked(1)) tapped |= GameButtons.AlternatePointer;
         }
         var input = Sample(held, pad, tapped) with { Pointer = local, Inside = inside, Wheel = inside ? ui.GetMouseWheel() : 0 };
+        if (ui.IsPresentationPass)
+        {
+            var delta = RightDrag.Read(out bool cancelled);
+            input = input with { PointerDelta = new(delta.X, delta.Y), DragCancelled = cancelled,
+                Relative = RightDrag.Captured || delta.X != 0 || delta.Y != 0 };
+        }
         var combined = _batch.Then(input);
         _batch = ui.IsPresentationPass ? default : combined;
         return combined;

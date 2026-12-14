@@ -12,6 +12,19 @@
 
 아래 조작법은 Studio에 들어 있는 기본 장면 다섯 가지를 편집할 때 사용합니다. **Ctrl+N**으로 원하는 장면을 고르세요.
 
+### 게임 아이콘과 버전
+
+프로젝트의 `Assets/game.ico`에 여러 크기를 담은 아이콘을 넣으면 Windows에서 게임 창과 실행 파일에 함께 적용됩니다. `Assets/release.json`에 `{"version":"1.0.0"}`을 지정하면 Studio가 이를 빌드에 포함합니다. 게임에서 `ReleaseInfo?.Version`을 읽거나 `WindowTitle`을 재정의해 표시할 수 있습니다. 파일이 없으면 기존 프로젝트의 제목과 실행 방식을 유지합니다.
+
+### Windows 게임 자동 업데이트
+
+1. 게임을 배포할 Windows 계정에서 `duxel-studio --init-update-key Garden`을 실행합니다. `Garden`은 프로젝트 폴더 이름입니다. 처음 실행하면 Windows 키 저장소에 서명 키가 생깁니다. 다시 실행하면 같은 공개 키를 보여 줍니다. 이 계정과 키에 계속 접근할 수 있어야 이후 업데이트도 서명할 수 있습니다.
+2. `release.json`에 `version`, `feed`, `publicKey`를 넣습니다. `feed`는 `https://example.org/garden/win-x64/`처럼 슬래시로 끝나는 HTTPS 주소입니다. `publicKey`에는 앞에서 얻은 공개 키를 넣습니다. 이 두 항목을 생략하면 업데이트를 확인하지 않습니다.
+3. 버전을 올리고 `duxel-studio --project Garden --publish`로 Windows x64 NativeAOT 게임을 만듭니다. ZIP의 첫 폴더에 `Garden/Garden.exe`와 `Garden/Assets/release.json` 등 실행에 필요한 파일과 고지를 모두 포함합니다.
+4. `duxel-studio --update-feed Garden Garden.zip feed`로 새 폴더에 변경분을 만듭니다. `feed` 주소에서 `blocks/`를 먼저 제공한 다음 서명된 `current.dgu`를 공개합니다. 버전 하나에는 한 가지 빌드를 사용합니다.
+
+사용자가 내려받은 실행 파일을 열면 설치된 파일을 1 MiB씩 비교해 바뀐 부분만 받습니다. 새 폴더에 조립한 파일을 검사하고 첫 화면이 그려지면 새 버전으로 전환합니다. 원래 실행 파일과 저장 데이터는 그대로 둡니다. 업데이트 서버에 연결할 수 없으면 검증을 마친 로컬 버전을 엽니다. 게임 서버 연결은 별도입니다. 개발 중에는 Studio 실행과 재생 테스트에서 자동 업데이트를 건너뜁니다.
+
 ## 도구 모음과 탭 사용하기
 
 버튼에 포인터를 올리면 아래 상태 표시줄에서 기능과 단축키를 확인할 수 있습니다. 버튼을 누른 채 밖으로 옮겨 놓으면 명령을 취소할 수 있습니다.

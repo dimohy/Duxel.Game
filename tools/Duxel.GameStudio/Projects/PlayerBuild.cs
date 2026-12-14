@@ -122,7 +122,9 @@ internal static partial class PlayerCompiler
         foreach (string license in new[] { "FreeType-FTL", "FreeTypeSharp-LICENSE", "Markdig-LICENSE",
             "Clipper2-LICENSE", "System.IO.Hashing-LICENSE", "System.IO.Hashing-NOTICES" })
             File.Copy(Path.Combine(AppContext.BaseDirectory, "ThirdParty", license + ".txt"), Path.Combine(thirdParty, license + ".txt"));
+        var release = files.Files.TryGetValue(GameRelease.Asset, out var config) ? GameRelease.Parse(config) : null;
         string project = Starters.Resource("player/Game.csproj.txt")
+            .Replace("__VERSION__", release?.Version ?? "1.0.0")
             .Replace("__RUNTIME__", RuntimeVersion).Replace("__PROJECT__", files.Name);
         File.WriteAllText(Path.Combine(dir, "Game.csproj"), project);
         File.WriteAllText(Path.Combine(dir, "Entry.cs"), Starters.Resource("player/Entry.cs"));
@@ -134,6 +136,9 @@ internal static partial class PlayerCompiler
             internal static partial class Entry
             {
             """).AppendLine();
+        string metadata = config == null ? "" : Convert.ToBase64String(config);
+        source.AppendLine($"    private const string ReleaseData = \"{metadata}\";");
+        source.AppendLine($"    private const bool HasGameIcon = {(files.Files.ContainsKey("Assets/game.ico") ? "true" : "false")};");
         source.AppendLine($"    private const string Project = \"{files.Name}\";");
         source.AppendLine($"    private const string Revision = \"{files.Revision}\";");
         source.AppendLine("    private static Dictionary<string, Func<SceneNode, GameBehavior>> Bindings() => new()");

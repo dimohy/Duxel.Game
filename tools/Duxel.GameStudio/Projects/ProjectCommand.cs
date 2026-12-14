@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Text.Json;
+using Duxel.Game;
 
 namespace Duxel.GameStudio.Projects;
 
@@ -15,6 +17,8 @@ internal static class ProjectCommand
           duxel-studio --mcp --workspace <parent-folder> [--allow-code]
           duxel-studio --scene <template-or-yaml> [--play]
           duxel-studio --verify <output-folder>
+          duxel-studio --init-update-key <game>         Show or create the Windows signing key's public part
+          duxel-studio --update-feed <game> <game.zip> <output-folder>
         --publish builds a NativeAOT desktop player. Keep the entire output folder.
         Only run projects or enable --allow-code in a trusted workspace. Scripts run as your user.
         """;
@@ -34,6 +38,29 @@ internal static class ProjectCommand
     {
         using var stop = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
+        if (args is ["--init-update-key", _] or ["--update-feed", _, _, _])
+        {
+            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Use the Windows key store.");
+            string app = ProjectPath.Project(args[1]);
+            string name = "Duxel.Game.Update." + app;
+            var provider = CngProvider.MicrosoftSoftwareKeyStorageProvider;
+            bool create = args[0] == "--init-update-key";
+            using var handle = create && !CngKey.Exists(name, provider)
+                ? CngKey.Create(CngAlgorithm.ECDsaP256, name, new CngKeyCreationParameters
+                {
+                    Provider = provider, KeyUsage = CngKeyUsages.Signing, ExportPolicy = CngExportPolicies.None
+                })
+                : CngKey.Open(name, provider);
+            using var signer = new ECDsaCng(handle);
+            if (create)
+            {
+                Console.WriteLine(Convert.ToBase64String(signer.ExportSubjectPublicKeyInfo()));
+                return 0;
+            }
+            var channel = GameUpdateBundle.Publish(app, args[2], args[3], signer);
+            Console.WriteLine($"Published {app} v{channel.Version} to {args[3]}");
+            return 0;
+        }
         if (args is ["--mcp-config", "--workspace", _] or ["--mcp-config", "--workspace", _, "--allow-code"])
         {
             Console.WriteLine(McpConfig(args[2], args.Length == 4));

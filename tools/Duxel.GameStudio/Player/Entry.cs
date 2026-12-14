@@ -11,6 +11,7 @@ internal sealed record TestReport(string Revision, bool DynamicCode, GamePlayRes
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(GameStep[]))]
 [JsonSerializable(typeof(TestReport))]
+[JsonSerializable(typeof(GameUpdateResult))]
 [JsonSerializable(typeof(PlayRequest))]
 [JsonSerializable(typeof(PlayResponse))]
 internal partial class Protocol : JsonSerializerContext;
@@ -21,14 +22,15 @@ internal static partial class Entry
     {
         bool testing = args is ["--test", _, _] or ["--test", _, _, "--capture", _];
         testing |= args is ["--control", _] or ["--control", _, "--graphics"];
-        if (args.Length != 0 && !testing)
+        bool startup = args is ["--test-update", _] or ["--updated", _] or ["--updated", _, "--test-update", _];
+        if (args.Length != 0 && !testing && !startup)
             throw new ArgumentException("Run without arguments to play, or use --test steps.json result.json [--capture frame.png].");
-        if (!testing) { Run(args, false); return; }
+        if (!testing && !startup) { Run(args, false); return; }
 
         // Report script errors over the same UTF-8 pipe as the compiler. Unhandled exceptions in
         // a desktop process can otherwise open a platform crash dialog during an unattended test.
-        Console.OutputEncoding = new System.Text.UTF8Encoding(false);
-        try { Run(args, true); }
+        if (testing) Console.OutputEncoding = new System.Text.UTF8Encoding(false);
+        try { Run(args, testing); }
         catch (Exception error)
         {
             Console.Error.WriteLine(error);
@@ -44,14 +46,32 @@ internal static partial class Entry
         // A test must never read or overwrite the player's progress.
         bool control = testing && args[0] == "--control";
         if (control) Console.SetOut(TextWriter.Null); // Reserve the protocol pipe before running user code.
-        string saves = control ? Path.Combine(args[1], "test-saves")
+        Guid? handoff = args is ["--updated", var id, ..] ? Guid.ParseExact(id, "N") : null;
+        string? probe = !testing && args.Length >= 2 && args[^2] == "--test-update"
+            ? Directory.CreateDirectory(Path.GetFullPath(args[^1])).FullName : null;
+        string saves = probe != null ? Path.Combine(probe, "test-saves")
+            : control ? Path.Combine(args[1], "test-saves")
             : testing ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(args[2]))!, "test-saves")
             : Path.Combine(GameWindow.LocalDataRoot, "Duxel", "Games", Project);
-        var game = new global::Game();
+        var game = new global::Game
+        {
+            ReleaseInfo = ReleaseData.Length == 0 ? null : GameRelease.Parse(Convert.FromBase64String(ReleaseData)),
+            HasGameIcon = HasGameIcon
+        };
+        using var signal = handoff.HasValue && OperatingSystem.IsWindows()
+            ? EventWaitHandle.OpenExisting(SignalName(handoff.Value)) : null;
+        if (signal != null) game.Ready = () => signal.Set();
+        if (!testing && handoff == null && game.ReleaseInfo is { Feed: not null } channel &&
+            !RuntimeFeature.IsDynamicCodeSupported && OperatingSystem.IsWindows() &&
+            System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.X64 &&
+            CheckUpdate(game, channel, saves, probe)) return;
         using var session = game.Open(document, Bindings(), saves);
         if (!testing)
         {
-            game.Show(session);
+            // An update probe reuses its save directory across versions. Preserve earlier frames.
+            string? frame = probe == null ? null : Path.Combine(probe, "launch.png");
+            if (frame != null && File.Exists(frame)) frame = Path.Combine(probe!, $"launch-{Guid.NewGuid():N}.png");
+            game.Show(session, frame);
             return;
         }
 
