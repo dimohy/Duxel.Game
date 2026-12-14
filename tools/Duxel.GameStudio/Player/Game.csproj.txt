@@ -20,4 +20,16 @@
     <PackageReference Include="Duxel.Linux.App" Condition="$([MSBuild]::IsOSPlatform('Linux'))" Version="[__RUNTIME__]" />
     <Content Include="Assets/**/*;Duxel.Game.*.txt;ThirdParty/*.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- NativeAOT filters runtime-pack DLLs. System.Net.Quic loads this native file at run time. -->
+  <Target Name="IncludePlayerQuic" AfterTargets="ComputeFilesToPublish"
+          Condition="'$(PublishAot)' == 'true' and $(RuntimeIdentifier.StartsWith('win-'))">
+    <ItemGroup>
+      <_PlayerQuic Include="@(RuntimePackAsset)" Condition="'%(RuntimePackAsset.DestinationSubPath)' == 'msquic.dll'" />
+      <_PlayerRuntime Include="@(ResolvedFrameworkReference)" Condition="'%(ResolvedFrameworkReference.Identity)' == 'Microsoft.NETCore.App'" />
+      <ResolvedFileToPublish Include="@(_PlayerQuic)" Exclude="@(ResolvedFileToPublish)" RelativePath="msquic.dll" CopyToPublishDirectory="PreserveNewest" />
+      <ResolvedFileToPublish Include="%(_PlayerRuntime.RuntimePackPath)/LICENSE.TXT" RelativePath="ThirdParty/DotNet-LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
+      <ResolvedFileToPublish Include="%(_PlayerRuntime.RuntimePackPath)/THIRD-PARTY-NOTICES.TXT" RelativePath="ThirdParty/DotNet-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+    <Error Condition="'@(_PlayerQuic->Count())' != '1'" Text="The Windows runtime pack must supply one native msquic.dll for the player." />
+  </Target>
 </Project>

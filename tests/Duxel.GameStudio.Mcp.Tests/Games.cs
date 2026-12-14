@@ -85,6 +85,11 @@ internal static partial class Program
         Check(File.Exists(exe) && !File.Exists(Path.Combine(folder, project + ".dll")) &&
             !File.Exists(Path.Combine(folder, "Duxel.Game.dll")) && File.Exists(Path.Combine(folder, "Duxel.Game.NOTICE.txt")),
             $"Publish {project} without managed game assemblies");
+        if (OperatingSystem.IsWindows())
+            Check(File.Exists(Path.Combine(folder, "msquic.dll")) &&
+                File.Exists(Path.Combine(folder, "ThirdParty", "DotNet-LICENSE.txt")) &&
+                File.Exists(Path.Combine(folder, "ThirdParty", "DotNet-NOTICES.txt")),
+                $"Include the Windows QUIC transport and runtime notices in {project}");
         var test = await Call(client, "game_test", new { project, revision, capture = _graphics, native = true }, image: _graphics);
         var native = test.GetProperty("report");
         Check(native.Revision() == revision && !native.GetProperty("dynamicCode").GetBoolean() &&

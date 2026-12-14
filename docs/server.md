@@ -35,6 +35,8 @@ Connection setup selects the game. Subsequent commands multiplex across up to 16
 
 ## Deploy
 
+Studio ships Windows NativeAOT players with `msquic.dll` and notices from the target architecture’s .NET runtime pack. Distribute the entire `out` directory and test a connection from that copy. On Linux, install `libmsquic` on both the player and host systems.
+
 The game port is UDP. The optional service endpoint listens on loopback TCP. For a remote MCP interface, map the module's own authenticated service under a unique path such as `/games/one/mcp`. Publish only the intended path through an HTTPS reverse proxy. The Studio stdio MCP edits trusted local project files and is a separate tool. Keep private keys and player profiles out of packages.
 
 For a streamed voxel world, use `VoxelWorld.ReplaceChunk(chunk, cells)` for a complete 16³ chunk. Pass 4,096 palette IDs ordered by X, then Y, then Z or an empty span to unload it. The method updates mesh visibility at the six shared faces.
