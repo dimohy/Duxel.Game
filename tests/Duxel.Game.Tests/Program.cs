@@ -17,6 +17,19 @@ internal static partial class Program
         GraphicsTests();
         MeshTests();
         VoxelTests();
+        var frames = new Duxel.Game.GameFrameHistory(100);
+        frames.Record(double.NaN);
+        frames.Record(0);
+        Check(frames.Read().Count == 0, "Ignore missing presentation times");
+        for (int i = 1; i <= 100; i++) frames.Record(i / 1000d);
+        var perf = frames.Read();
+        Check(perf is { Count: 100, P99Fps: 500, P95Milliseconds: 95, P99Milliseconds: 99 }
+            && Math.Abs(perf.P95Fps - 1000d / 6) < .00001 && Math.Abs(perf.Fps - 100 / 5.05) < .00001, "FPS and interval percentiles use reciprocal rank order");
+        frames.Record(.101);
+        Check(frames.Read() is { Count: 100, P95Milliseconds: 96 } next && Math.Abs(next.P99Fps - 1000d / 3) < .00001, "Presentation history discards the oldest");
+        frames.Reset();
+        frames.Record(.02);
+        Check(frames.Read() is { Count: 1, Fps: 50, P95Milliseconds: 20 }, "Reset frame history after pacing changes");
         GltfTests();
         PhysicsTests();
         ContentTests();

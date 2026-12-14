@@ -12,6 +12,8 @@
 
 [Studio와 MCP로 C# 게임 만들기](agent-games.ko.md)에서 프로젝트를 만들고 검사하는 과정을 살펴보세요. 일반 .NET 프로젝트에서는 `Duxel.Game.Content` 패키지를 참조하면 `Duxel.Game` 네임스페이스에서 [GameScript](../src/Duxel.Game.Content/Runtime/GameScript.cs)와 [게임 동작 검사 API](../src/Duxel.Game.Content/Runtime/GamePlayTest.cs)를 쓸 수 있습니다. Studio는 이 코드 중 게임 실행에 필요한 부분을 게임과 함께 컴파일합니다. 실행할 때 YAML, glTF, MCP, 에디터 어셈블리가 필요하지 않습니다. 별도 패키지나 자원 변환 과정이 필요한 게임은 직접 구성한 .NET 프로젝트에서 빌드하세요.
 
+이 저장소의 0.4.787에서 `GameScript.ContinuousRendering`은 기본적으로 참입니다. 화면이 가만히 있을 때 거짓을 반환하면 입력이나 다음 갱신 시점까지 기다릴 수 있습니다. `Draw`에서 `ui.RequestFrameAt(ui.GetTime() + 0.1)`을 호출하면 0.1초 뒤 갱신을 예약합니다. `ui.SetVSync`로 수직 동기화를 바꿀 수 있습니다. `GameFrameHistory`는 실제 표시 요청 사이의 시간(초)을 받아 평균 FPS와 FPS·프레임 시간의 95·99백분위수를 각각 계산합니다. 실행 설정을 바꿀 때는 `Reset()`으로 이전 표본을 비우세요.
+
 ## 시간과 입력 처리
 
 - `IGameSimulation.Update`에 게임 규칙을 구현합니다. 이동 속도에 `tick.DeltaSeconds`를 곱해 한 번에 움직일 거리를 구합니다. `false`를 반환하면 그 시점에 게임이 끝납니다.

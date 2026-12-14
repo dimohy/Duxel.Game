@@ -12,6 +12,8 @@ For a project, reference `Duxel.Game` and the relevant desktop host (`Duxel.Wind
 
 [Build a C# game with Studio and MCP](agent-games.md) for the full workflow. The [GameScript](../src/Duxel.Game.Content/Runtime/GameScript.cs) and [play-test](../src/Duxel.Game.Content/Runtime/GamePlayTest.cs) APIs ship in `Duxel.Game.Content` under the `Duxel.Game` namespace. A generated Studio player compiles these runtime sources directly. The game does not need the YAML, glTF, MCP or editor assemblies at startup. Use a custom .NET project if your own imports or packages need additional build steps.
 
+In this 0.4.787 checkout, `GameScript.ContinuousRendering` defaults to true. Return false while idle to wait for input or a scheduled update. In `Draw`, use `ui.RequestFrameAt(ui.GetTime() + 0.1)` for a deadline 100 ms away. Switch VSync with `ui.SetVSync`. Pass the intervals between successful presentations in seconds to `GameFrameHistory`. It reports mean FPS and separate 95th and 99th percentiles for FPS and frame times. Call `Reset()` when changing modes.
+
 ## Time and input
 
 - Keep the simulation in `IGameSimulation.Update`. Move by speed multiplied by `tick.DeltaSeconds`. Return `false` to end on that tick.
