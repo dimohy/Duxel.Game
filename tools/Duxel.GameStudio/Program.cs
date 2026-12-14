@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
 using Duxel.App;
 using Duxel.Game;
 using Duxel.Game.Content;
@@ -13,6 +15,8 @@ if (args is ["--help" or "-h"])
 bool projectEditor = args is ["--project", _] or ["--project", _, "--verify", _];
 if (!projectEditor && args is ["--new" or "--project" or "--mcp" or "--mcp-config", ..])
 {
+    if (args is ["--project", _, "--play"])
+        ReleaseToolConsole();
     try { Environment.ExitCode = await ProjectCommand.RunAsync(args); }
     catch (OperationCanceledException) { Environment.ExitCode = 130; }
     catch (Exception error) { Console.Error.WriteLine(error.Message); Environment.ExitCode = 1; }
@@ -38,6 +42,8 @@ for (int i = projectEditor ? 2 : 0; i < args.Length; i++)
 
 if (output != null && (frames != null || play || scene != null && !projectEditor) || play && frames != null)
     throw new ArgumentException("Run --verify, --play and --benchmark separately. Verification runs all templates.");
+if (output == null && frames == null)
+    ReleaseToolConsole();
 if (frames != null) scene ??= "City";
 var editor = scene == null || StudioScenes.Templates.Contains(scene)
     ? new SceneEditor(StudioScenes.New(scene ?? "Grove")) : SceneEditor.Open(scene);
@@ -68,6 +74,22 @@ DuxelApp.Run(options with
 });
 if (check != null && !check.Complete) throw new InvalidOperationException("Studio verification did not finish.");
 if (benchmark != null && !benchmark.Complete) throw new InvalidOperationException("Benchmark interrupted.");
+
+static void ReleaseToolConsole()
+{
+    if (!OperatingSystem.IsWindows()) return;
+
+    // Explorer can start the console-based dotnet tool shim directly. Detach only
+    // from a console created for this process. Never touch a shared terminal.
+    if (GetConsoleProcessList(out uint owner, 1) == 1 && owner == Environment.ProcessId && !FreeConsole())
+        throw new Win32Exception(Marshal.GetLastWin32Error());
+
+    [DllImport("kernel32.dll")]
+    static extern uint GetConsoleProcessList(out uint processId, uint capacity);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool FreeConsole();
+}
 
 static byte[] LoadStudioIcon()
 {

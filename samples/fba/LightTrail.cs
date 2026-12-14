@@ -1,4 +1,5 @@
 #:property TargetFramework=net11.0
+#:property OutputType=WinExe
 #:property PublishAot=false
 #:property SelfContained=false
 #:package Duxel.Game@0.4.786
