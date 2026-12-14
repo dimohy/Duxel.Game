@@ -41,11 +41,11 @@ Duxel Studio에서 **Ctrl+N**을 눌러 C# 프로젝트를 고르거나 아래 �
 
 ### 온라인 게임 서버
 
-저장소의 0.4.787에서는 [공용 게임 서버](docs/server.ko.md)에 C# 모듈을 등록하고, 한 QUIC 포트에서 여러 게임을 서비스할 수 있습니다. Studio 게임은 같은 연결에서 플레이어의 위치와 월드 데이터를 주고받습니다.
+[Duxel.Game 서버](docs/server.ko.md)는 게임마다 독립된 프로세스로 실행합니다. 서버가 QUIC 통신과 백업을 맡고, 상태는 RocksDB에, 지도는 구역별 파일에 저장합니다.
 
 ### Emberwatch · 복셀 생존 게임
 
-이 저장소의 Studio 0.4.787로 [Emberwatch](samples/Studio/survival)를 실행해 보세요. 위에서 설치한 0.4.786 패키지에는 기존 예제만 들어 있습니다.
+이 저장소의 Studio 0.4.788로 [Emberwatch](samples/Studio/survival)를 실행해 보세요. 위에서 설치한 0.4.786 패키지에는 기존 예제만 들어 있습니다.
 
 ```sh
 dotnet run -c Release --project tools/Duxel.GameStudio -- --new Games/Emberwatch --starter survival

@@ -4,9 +4,10 @@
     <IsPackable>true</IsPackable>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>duxel-gamehost</ToolCommandName>
-    <Description>Run trusted Duxel.Game server modules over QUIC and host their local HTTP services.</Description>
+    <Description>Run an independent game server with QUIC, local HTTP services and a managed RocksDB store.</Description>
   </PropertyGroup>
   <ItemGroup>
+    <None Update="ThirdParty/**/*.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <ProjectReference Include="../../src/Duxel.Game.Server/Duxel.Game.Server.csproj" />
   </ItemGroup>
 </Project>

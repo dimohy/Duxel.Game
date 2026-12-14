@@ -5,6 +5,12 @@ using Duxel.Game;
 using Duxel.Game.Server;
 using Microsoft.Extensions.DependencyInjection;
 
+if (args is ["--persist", var path])
+{
+    StorageTests.CommitBeforeExit(path);
+    return;
+}
+StorageTests.Verify(Path.Combine(args[0], "storage"));
 using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(25));
 using var key = RSA.Create(2048);
 var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
@@ -14,19 +20,23 @@ request.CertificateExtensions.Add(names.Build());
 using var local = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddDays(1));
 using var cert = X509CertificateLoader.LoadPkcs12(local.Export(X509ContentType.Pkcs12), null);
 string pin = cert.GetCertHashString(HashAlgorithmName.SHA256);
-var host = new GameHost();
-var services = new ServiceCollection();
-host.Register("one", new Stones(), args[0], services);
-host.Register("two", new Stones(), args[0], services);
 var traffic = new TrafficGame();
-host.Register("traffic", traffic, args[0], services);
-var ready = new TaskCompletionSource<IPEndPoint>(TaskCreationOptions.RunContinuationsAsynchronously);
-var running = host.RunAsync(new(IPAddress.Loopback, 0), cert, ep => ready.SetResult(ep), stop.Token);
-if (await Task.WhenAny(ready.Task, running) == running) await running;
-var endpoint = await ready.Task;
+var hosts = new Dictionary<string, GameHost>();
+var ports = new Dictionary<string, int>();
+var servers = new List<Task>();
+foreach (var (id, module) in new (string, IServerGame)[] { ("one", new Stones()), ("two", new Stones()), ("traffic", traffic) })
+{
+    var host = new GameHost(id, module, Path.Combine(args[0], id), new ServiceCollection(), create: true);
+    hosts.Add(id, host);
+    var ready = new TaskCompletionSource<IPEndPoint>(TaskCreationOptions.RunContinuationsAsynchronously);
+    var running = host.RunAsync(new(IPAddress.Loopback, 0), cert, ep => ready.SetResult(ep), stop.Token);
+    if (await Task.WhenAny(ready.Task, running) == running) await running;
+    ports[id] = (await ready.Task).Port;
+    servers.Add(running);
+}
 Task<GameConnection> Join(string id, GameProfile p) =>
-    GameConnection.ConnectAsync("127.0.0.1", endpoint.Port, id, p, pin, stop.Token);
-
+    GameConnection.ConnectAsync("127.0.0.1", ports[id], id, p, pin, stop.Token);
+var endpoint = new IPEndPoint(IPAddress.Loopback, ports["one"]);
 var profile = GameProfile.Create();
 await using (var a = await Join("one", profile))
 await using (var b = await Join("one", GameProfile.Create()))
@@ -45,6 +55,12 @@ await using (var c = await Join("two", profile))
         throw new Exception("Unsupported game protocol was accepted");
     }
     catch (GameRequestException ex) when (ex.Message == "protocol_mismatch") { }
+    try
+    {
+        await using var otherGame = await GameConnection.ConnectAsync("127.0.0.1", ports["one"], "two", profile, pin, stop.Token);
+        throw new Exception("A second game was reachable on the first server");
+    }
+    catch (GameRequestException ex) when (ex.Message == "unknown_game") { }
     await using var channel = await a.OpenChannelAsync(2, stop.Token);
     for (int i = 0; i < 100; i++)
         if ((await channel.ExchangeAsync(default, stop.Token))[0] != 10) throw new Exception("Channel state");
@@ -94,7 +110,10 @@ await using (var lane = await g.OpenChannelAsync(2, stop.Token))
     await Measure(true);
 }
 stop.Cancel();
-await running;
+await Task.WhenAll(servers);
+foreach (var host in hosts.Values) host.Dispose();
+using (var restart = new GameHost("one", new Stones(), Path.Combine(args[0], "one"), new ServiceCollection()))
+    if (restart.Instance.Database.Read(db => db.Get([1])) is not [10, 0]) throw new Exception("Game did not persist");
 
 internal sealed class TrafficGame : IServerGame
 {

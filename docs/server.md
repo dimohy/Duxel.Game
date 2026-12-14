@@ -1,23 +1,44 @@
-# Run more than one game over QUIC
+# Install a QUIC server for each game
 
 [한국어](server.ko.md) · [Studio games](agent-games.md) · [Repository](../README.md)
 
-The 0.4.787 checkout contains [Duxel.GameHost](../tools/Duxel.GameHost/Program.cs), a .NET 11 host, and [Duxel.Game.Server](../src/Duxel.Game.Server/GameHost.cs), the module contract. A game supplies its own rules, storage and optional HTTP services. The host supplies QUIC connections, player identities and instance directories. Use the checkout or locally packed tools for this version.
+The .NET 11 [Duxel.GameHost](../tools/Duxel.GameHost/Program.cs) runs one game per process. It owns QUIC connections, player identities, storage and backup. A [game module](../src/Duxel.Game.Server/GameHost.cs) defines game rules, data formats and optional HTTP services. Run these examples from the 0.4.788 checkout.
 
-## Two independent matches
+## Start a match
 
-Use a system with QUIC support. Provide a PEM certificate and a private key for the server name your client uses. Run the following in a POSIX shell, replacing both paths. The test creates its own temporary certificate. The last command starts two matches using the same [Stones class](../tests/Duxel.Game.Server.Tests/Stones.cs).
+Use a POSIX shell on a system with QUIC support. Replace both PEM paths with a certificate and key for the server name. The tests create a temporary certificate of their own. These commands run [Stones](../tests/Duxel.Game.Server.Tests/Stones.cs). Run `init` once in an empty directory. On restart, run only the last command. To host a second match, start another process with its own instance ID, directory and ports.
 
 ```sh
 dotnet build Duxel.Game.slnx -c Release
 dotnet run --no-build --project tests/Duxel.Game.Server.Tests -c Release -- ./artifacts/stone-tests
-dotnet run --no-build --project tools/Duxel.GameHost -c Release -- \
-  --games one=tests/Duxel.Game.Server.Tests/bin/Release/net11.0/Duxel.Game.Server.Tests.dll,two=tests/Duxel.Game.Server.Tests/bin/Release/net11.0/Duxel.Game.Server.Tests.dll \
-  --data ./artifacts/stone-worlds --bind 127.0.0.1 --port 32781 --services 32782 \
+stone_host() {
+  dotnet run --no-build --project tools/Duxel.GameHost -c Release -- \
+    --game tests/Duxel.Game.Server.Tests/bin/Release/net11.0/Duxel.Game.Server.Tests.dll \
+    --instance one "$@"
+}
+stone_host --operation init --data ./artifacts/one
+stone_host --data ./artifacts/one --bind 127.0.0.1 --port 32781 --services 32782 \
   --cert /path/to/server.pem --key /path/to/private.key
 ```
 
-Use `duxel-gamehost` with the same options after installing the locally packed .NET tool. Each trusted module must export one concrete `IServerGame` with a public parameterless constructor. Use a separate instance of that class per ID. IDs contain 1–40 lowercase ASCII letters, digits or hyphens. Keep the module's dependencies and its .deps.json together. Native dependencies must match the server OS and architecture. Third-party modules have the server process's permissions.
+Use `duxel-gamehost` with the same options after installing the locally packed .NET tool. Each trusted module must export one concrete `IServerGame` with a public parameterless constructor. IDs contain 1–40 lowercase ASCII letters, digits or hyphens. Keep the module's dependencies and its .deps.json together. Native dependencies must match the server OS and architecture. Third-party modules have the server process's permissions.
+
+## Save state and maps
+
+Call `Read` on [GameInstance.Database](../src/Duxel.Game.Server/GameDatabase.cs) for a snapshot. Pass the same partition number to `Update` for all mutations that can affect the same keys. For example, use zero for claims and the plot ID for edits to that plot. Check ownership and revisions inside the callback. An exception discards staged changes. The callback is synchronous and the view expires on return.
+
+- RocksDB stores state and metadata. Keys starting with byte zero belong to the host.
+- [Map pages](../src/Duxel.Game.Server/GameMap.cs) live in one `.dgm` file per region. Send compressed bytes to `PutPage(slot, revision, data)`. The host flushes the file before committing location and state together. Each page can contain up to 16 MiB. Empty bytes mark a deletion for subsequent delta reads.
+- Use `GetPage` for one slot or `ScanPages` to filter by range, revision and slot before reading payloads.
+
+### Back up and restore
+
+With the server stopped, run these commands in the same shell. Restore into a new directory. The host checks the instance, game kind and checksums. For online backups on Linux, start the server with `--backup-directory` and send that process SIGHUP. Restrict access to archives as they contain player data.
+
+```sh
+stone_host --operation backup --data ./artifacts/one --archive ./artifacts/one.zip
+stone_host --operation restore --data ./artifacts/recovered --archive ./artifacts/one.zip
+```
 
 ## Connect a Studio player
 
@@ -31,7 +52,7 @@ await using var client = await GameConnection.ConnectAsync(host, 32781, "one", p
 var move = await client.RequestAsync(1, new byte[] { 2 }, ct);
 ```
 
-Connection setup selects the game. Subsequent commands multiplex across up to 16 bidirectional streams on one connection. The server passes an authenticated player ID and a distinct connection ID to the module. Limit requests to 512 KiB and responses to 4 MiB. Return a short `GameError` code for a rule violation. Concurrent calls may arrive in any order. Serialize mutations or check revisions in the module. Save durable data under `GameInstance.DataDirectory` and clear temporary state in `Disconnected`.
+Connection setup checks the instance ID. Subsequent commands multiplex across up to 16 bidirectional streams on one connection. The server passes an authenticated player ID and a distinct connection ID to the module. Limit requests to 512 KiB and responses to 4 MiB. Return a short `GameError` code for a rule violation. Concurrent calls may arrive in any order. Serialize mutations or check revisions in the module. Save durable data in `GameInstance.Database` and clear temporary state in `Disconnected`.
 
 ## Deploy
 
