@@ -39,7 +39,8 @@ public sealed class GameProfile
         return new(key);
     }
 
-    internal byte[] Hello(string instance) => [.. _key, .. Encoding.ASCII.GetBytes(instance)];
+    internal byte[] Hello(string instance, ushort version) =>
+        [.. _key, 0xff, (byte)version, (byte)(version >> 8), .. Encoding.ASCII.GetBytes(instance)];
 }
 
 /// <summary>Multiplex independent game requests on a single authenticated QUIC connection.</summary>
@@ -52,9 +53,14 @@ public sealed class GameConnection : IAsyncDisposable
     [System.Runtime.Versioning.SupportedOSPlatformGuard("macos")]
     public static bool Supported => (OperatingSystem.IsWindows() || OperatingSystem.IsLinux() || OperatingSystem.IsMacOS()) && QuicConnection.IsSupported;
 
+    public static Task<GameConnection> ConnectAsync(string host, int port, string instance, GameProfile profile,
+        string certificateSha256, CancellationToken ct = default) =>
+        ConnectAsync(host, port, instance, profile, certificateSha256, 1, ct);
+
     public static async Task<GameConnection> ConnectAsync(string host, int port, string instance, GameProfile profile,
-        string certificateSha256, CancellationToken ct = default)
+        string certificateSha256, ushort protocolVersion, CancellationToken ct = default)
     {
+        if (protocolVersion == 0) throw new ArgumentOutOfRangeException(nameof(protocolVersion));
         if (!Supported) throw new PlatformNotSupportedException("QUIC requires MsQuic.");
         if (instance.Length is 0 or > 40 || !instance.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-'))
             throw new ArgumentException("Use a game instance name.");
@@ -75,8 +81,27 @@ public sealed class GameConnection : IAsyncDisposable
             DefaultCloseErrorCode = 0, DefaultStreamErrorCode = 1, IdleTimeout = TimeSpan.FromMinutes(2)
         }, ct);
         var game = new GameConnection(transport);
-        try { await game.RequestAsync(0, profile.Hello(instance), ct); return game; }
+        var hello = profile.Hello(instance, protocolVersion);
+        try { await game.RequestAsync(0, hello, ct); return game; }
         catch { await game.DisposeAsync(); throw; }
+        finally { CryptographicOperations.ZeroMemory(hello); }
+    }
+
+    /// <summary>Open a reusable, sequential exchange stream for one high-frequency command.
+    /// Other streams continue independently while this channel is waiting for a reply.</summary>
+    public async Task<GameChannel> OpenChannelAsync(byte command, CancellationToken ct = default)
+    {
+        if (!Supported) throw new PlatformNotSupportedException();
+        if (command == 0) throw new ArgumentOutOfRangeException(nameof(command));
+        var stream = await _transport.OpenOutboundStreamAsync(QuicStreamType.Bidirectional, ct);
+        try
+        {
+            await GameWire.WriteAsync(stream, 0, new byte[] { command }, ct);
+            var (status, reply) = await GameWire.ReadAsync(stream, 512, ct);
+            if (status != 0) throw new GameRequestException(Encoding.UTF8.GetString(reply));
+            return new GameChannel(stream, command);
+        }
+        catch { await stream.DisposeAsync(); throw; }
     }
 
     public async ValueTask<byte[]> RequestAsync(byte command, ReadOnlyMemory<byte> body, CancellationToken ct = default)

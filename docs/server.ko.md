@@ -38,3 +38,11 @@ var move = await client.RequestAsync(1, new byte[] { 2 }, ct);
 게임 포트에는 UDP를 사용합니다. 부가 서비스의 TCP 포트는 서버 내부에서만 열립니다. 원격 MCP가 필요하면 모듈에서 인증을 처리하고 `/games/one/mcp`처럼 게임마다 고유한 경로를 할당하세요. HTTPS 역방향 프록시에서는 해당 경로만 공개합니다. Studio의 표준 입출력 MCP는 로컬 프로젝트를 편집하는 별도 도구입니다. 배포본에는 개인 키와 플레이어 프로필을 넣지 마세요.
 
 복셀 월드의 청크를 스트리밍할 때는 `VoxelWorld.ReplaceChunk(chunk, cells)`를 씁니다. 16³ 청크 하나에 담긴 재료 번호 4,096개를 X, Y, Z 순으로 채우되 X가 가장 빨리 바뀌도록 합니다. 빈 범위를 전달하면 청크를 내리고, 이웃한 여섯 방향의 접합면도 갱신합니다.
+
+## 이동과 월드 갱신 분리하기
+
+`IServerGame.ProtocolVersion`은 게임별 메시지 형식의 버전입니다. 기본값은 1입니다. 다른 버전으로 바꾸면 클라이언트도 `ConnectAsync`에 인증서 지문 다음 인수로 같은 값을 전달합니다. 다르면 첫 연결에서 `protocol_mismatch`로 거부합니다.
+
+명령 0은 연결과 스트림 관리용입니다. 이동처럼 반복하는 명령은 `await using var poses = await client.OpenChannelAsync(2, ct);`로 양방향 스트림 하나를 열고 `await poses.ExchangeAsync(payload, ct)`로 같은 명령을 계속 보냅니다. 한 채널에서는 앞선 응답을 받은 뒤 다음 요청을 보냅니다. 나머지 스트림에서는 `RequestAsync`로 청크를 읽거나 채팅할 수 있습니다. 전송 도중에 취소하면 채널을 닫고 다시 여세요.
+
+[RemoteMotion](../src/Duxel.Game/Network/RemoteMotion.cs)은 서버 시각으로 속도를 구해 기본 120ms까지 원격 플레이어의 위치를 예측합니다. `Advance`에 충돌 제한 함수를 전달하세요. [HeightField](../src/Duxel.Game/Voxels/HeightField.cs)는 가장자리를 고정한 채 지면을 올리거나 낮추고 평탄화하거나 부드럽게 만듭니다. `Height`와 `Mesh`는 같은 삼각형을 사용합니다.

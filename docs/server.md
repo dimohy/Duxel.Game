@@ -38,3 +38,11 @@ Connection setup selects the game. Subsequent commands multiplex across up to 16
 The game port is UDP. The optional service endpoint listens on loopback TCP. For a remote MCP interface, map the module's own authenticated service under a unique path such as `/games/one/mcp`. Publish only the intended path through an HTTPS reverse proxy. The Studio stdio MCP edits trusted local project files and is a separate tool. Keep private keys and player profiles out of packages.
 
 For a streamed voxel world, use `VoxelWorld.ReplaceChunk(chunk, cells)` for a complete 16³ chunk. Pass 4,096 palette IDs ordered by X, then Y, then Z or an empty span to unload it. The method updates mesh visibility at the six shared faces.
+
+## Keep movement independent of world updates
+
+`IServerGame.ProtocolVersion` defaults to 1. When changing game messages, pass the matching number to the client overload of `ConnectAsync` immediately after the certificate fingerprint. A mismatch returns `protocol_mismatch` during connection setup.
+
+Command zero is reserved for connection and stream setup. For a recurring command, use `await using var poses = await client.OpenChannelAsync(2, ct);` followed by `await poses.ExchangeAsync(payload, ct)`. Await one reply before reusing the channel. Other streams can use `RequestAsync` for chunk reads or chat. Close and reopen a channel interrupted by cancellation.
+
+[RemoteMotion](../src/Duxel.Game/Network/RemoteMotion.cs) estimates velocity from server sample times and predicts at most 120 ms by default. Pass a collision constraint to `Advance`. [HeightField](../src/Duxel.Game/Voxels/HeightField.cs) raises, lowers, levels or smooths terrain with a fixed perimeter. Its `Height` and `Mesh` methods use the same triangles.
