@@ -11,7 +11,7 @@ internal static class ProjectCommand
         Duxel Studio
           duxel-studio                                 Open the editor (Ctrl+N to create, Ctrl+O to open)
           duxel-studio --new <folder> [--starter blank|relay|voxel|survival]
-          duxel-studio --project <folder> [--play|--build|--publish]
+          duxel-studio --project <folder> [--play|--build|--publish|--publish-web|--play-web]
           duxel-studio --project <folder> --test [--native] [--capture]
           duxel-studio --mcp-config --workspace <parent-folder> [--allow-code]
           duxel-studio --mcp --workspace <parent-folder> [--allow-code]
@@ -20,6 +20,8 @@ internal static class ProjectCommand
           duxel-studio --init-update-key <game>         Show or create the Windows signing key's public part
           duxel-studio --update-feed <game> <game.zip> <output-folder>
         --publish builds a NativeAOT desktop player. Keep the entire output folder.
+        --publish-web creates a WebAssembly player. Open previewHtml directly or serve directoryPath over HTTP.
+        --play-web also serves the web player on loopback until you press Enter or Ctrl+C.
         Only run projects or enable --allow-code in a trusted workspace. Scripts run as your user.
         """;
 
@@ -93,10 +95,31 @@ internal static class ProjectCommand
                 Console.WriteLine(JsonSerializer.Serialize(run, JsonSerializerOptions.Web));
                 return run.Report.Result.Passed ? 0 : 2;
             }
-            if (args is ["--project", _, "--play" or "--build" or "--publish"])
+            if (args is ["--project", _, "--play" or "--build" or "--publish" or "--publish-web" or "--play-web"])
             {
                 var files = workspace.Read(project);
-                var build = await PlayerCompiler.BuildAsync(workspace, files, args[2] == "--publish", stop.Token);
+                var target = args[2] switch
+                {
+                    "--publish" => PlayerTarget.Native,
+                    "--publish-web" or "--play-web" => PlayerTarget.Web,
+                    _ => PlayerTarget.Managed
+                };
+                var build = await PlayerCompiler.BuildAsync(workspace, files, target, stop.Token);
+                if (args[2] == "--play-web")
+                {
+                    lease.Dispose();
+                    using var preview = new WebPreview(build, folder);
+                    Console.WriteLine(JsonSerializer.Serialize(new { build, preview.Url }, JsonSerializerOptions.Web));
+                    try
+                    {
+                        if (Console.IsInputRedirected)
+                            await Console.In.ReadLineAsync(stop.Token);
+                        else
+                            await Task.Run(Console.ReadLine).WaitAsync(stop.Token);
+                    }
+                    catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+                    return 0;
+                }
                 Console.WriteLine(JsonSerializer.Serialize(build, JsonSerializerOptions.Web));
                 if (args[2] != "--play") return 0;
                 lease.Dispose();

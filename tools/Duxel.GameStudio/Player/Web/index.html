@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <meta name="theme-color" content="#10171d">
+    <title>__TITLE__</title>
+    <link rel="icon" href="__ICON__">
+    <link rel="stylesheet" href="./duxel/duxel.css">
+    <style>
+        body { margin: 0; background: #10171d; color: #ecf7fc; font: 16px system-ui, sans-serif; }
+        #storage { position: fixed; bottom: 1rem; left: 1rem; max-width: 36rem; padding: .8rem 1rem;
+            background: #382e21; color: #ffecbd; border: 1px solid #8a7444; border-radius: .6rem; }
+        #status button { border: 0; border-radius: .55rem; background: #65e4be; color: #112e28; padding: .65rem 1rem; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <canvas id="duxel" tabindex="0" aria-label="__TITLE__"></canvas>
+    <div id="status" role="status">
+        <strong>__TITLE__</strong>
+        <span>Duxel.Game · WebAssembly</span>
+        <progress></progress>
+    </div>
+    <div id="storage" role="alert" hidden></div>
+    <script type="module">
+        const status = document.querySelector("#status");
+        const korean = navigator.language.startsWith("ko");
+        document.documentElement.lang = korean ? "ko" : "en";
+        if (location.protocol === "file:" && !globalThis.duxelPreview) {
+            location.replace("./preview.html" + location.search + location.hash);
+        } else {
+            await openPage();
+        }
+
+        async function openPage() {
+            try {
+                const asset = await globalThis.duxelPreview ?? (path => path);
+                const { play } = await import(asset("./game.js"));
+                await play("__PROJECT__", document.querySelector("#duxel"), status, korean);
+            } catch (error) {
+                status.textContent = error.message;
+                status.hidden = false;
+                console.error(error);
+            }
+        }
+    </script>
+</body>
+</html>

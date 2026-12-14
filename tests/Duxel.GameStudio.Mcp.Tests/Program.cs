@@ -7,7 +7,7 @@ internal static partial class Program
 {
     private static readonly List<string> Checks = [];
     private static string _studio = null!, _workspace = null!;
-    private static bool _native, _graphics;
+    private static bool _native, _graphics, _web;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     private static async Task Main(string[] args)
@@ -18,6 +18,7 @@ internal static partial class Program
         if (Directory.Exists(_workspace)) throw new IOException("Use a new output directory.");
         _native = args.Contains("--native");
         _graphics = args.Contains("--graphics");
+        _web = args.Contains("--web");
         await using (var author = await Connect(false))
         {
             var editing = await author.ListToolsAsync();
@@ -43,7 +44,7 @@ internal static partial class Program
         await CandidateTests(client);
         await GameTests(client);
         File.WriteAllText(Path.Combine(output, "results.json"), JsonSerializer.Serialize(new
-            { checks = Checks, native = _native, graphics = _graphics, version = client.ServerInfo?.Version ?? throw new InvalidDataException("Server version missing") }, Json));
+            { checks = Checks, native = _native, graphics = _graphics, web = _web, version = client.ServerInfo?.Version ?? throw new InvalidDataException("Server version missing") }, Json));
         Console.WriteLine($"PASS {Checks.Count} Studio MCP checks.");
     }
 

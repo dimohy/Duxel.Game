@@ -78,6 +78,24 @@ internal static partial class Program
         Check(baseline.Revision() == revision && baseline.GetProperty("dynamicCode").GetBoolean() &&
             observations.GetArrayLength() == count && observations[count - 1].GetProperty("state").GetProperty(key).GetInt64() == value,
             $"Run {project} as a managed game and inspect all checkpoints");
+        if (_web)
+        {
+            await InvalidInput(client, "game_publish", new { project, revision, target = "unknown" });
+            var web = await Call(client, "game_publish", new { project, revision, target = "web" });
+            var root = web.GetProperty("directoryPath").GetString()!;
+            var index = web.GetProperty("indexHtml").GetString();
+            var preview = web.GetProperty("previewHtml").GetString();
+            Check(preview == Path.Combine(root, "preview.html") && File.Exists(preview) &&
+                web.Revision() == revision && web.GetProperty("rid").GetString() == "browser-wasm" &&
+                web.GetProperty("target").GetString() == "web" && index == Path.Combine(root, "index.html") &&
+                File.Exists(index) && File.Exists(Path.Combine(root, "duxel", "duxel.js")) &&
+                File.Exists(Path.Combine(root, "ThirdParty", "DotNet-NOTICES.txt")) &&
+                Directory.EnumerateFiles(Path.Combine(root, "_framework"), "*.wasm").Any(),
+                $"Publish {project} with the WebAssembly runtime, HTML, modules and notices");
+            var again = await Call(client, "game_publish", new { project, revision, target = "web" });
+            Check(again.GetProperty("cached").GetBoolean() && again.GetProperty("indexHtml").GetString() == index,
+                $"Reuse only {project}'s matching web output");
+        }
         if (!_native) return;
         var publish = await Call(client, "game_publish", new { project, revision });
         string folder = publish.GetProperty("directoryPath").GetString()!;

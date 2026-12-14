@@ -3,6 +3,7 @@
 param(
     [Parameter(Mandatory)][string] $Output,
     [switch] $NativeAot,
+    [switch] $WebAssembly,
     [switch] $Graphics,
     [switch] $NoBuild
 )
@@ -81,6 +82,7 @@ try {
     $options = @()
     if ($NativeAot) { $options += '--native' }
     if ($Graphics) { $options += '--graphics' }
+    if ($WebAssembly) { $options += '--web' }
     dotnet $client $studio $out @options
     $project = Join-Path $out 'Studio workspace/Tidekeep'
     $managed = (& $studio --project $project --test) | ConvertFrom-Json
@@ -108,8 +110,8 @@ try {
     }
     $result = Get-Content -LiteralPath (Join-Path $out results.json) -Raw | ConvertFrom-Json
     if ($result.version -ne $version -or !$result.checks.Count -or $result.native -ne $NativeAot.IsPresent -or
-        $result.graphics -ne $Graphics.IsPresent) { throw 'Studio version or test scope mismatch.' }
-    "PASS Studio $version, $($result.checks.Count) protocol checks, NativeAOT=$NativeAot, graphics=$Graphics"
+        $result.graphics -ne $Graphics.IsPresent -or $result.web -ne $WebAssembly.IsPresent) { throw 'Studio version or test scope mismatch.' }
+    "PASS Studio $version, $($result.checks.Count) protocol checks, NativeAOT=$NativeAot, graphics=$Graphics, web=$WebAssembly"
 }
 finally {
     $env:NUGET_PACKAGES = $cache

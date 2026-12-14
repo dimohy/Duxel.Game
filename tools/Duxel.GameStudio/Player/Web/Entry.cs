@@ -1,0 +1,138 @@
+using System.Numerics;
+using System.Reflection;
+using System.Runtime.InteropServices.JavaScript;
+using System.Text;
+using System.Text.Json;
+using Duxel.Browser;
+using Duxel.Core;
+using Duxel.Game;
+using Duxel.Game.Content;
+
+[assembly: System.Runtime.Versioning.SupportedOSPlatform("browser")]
+
+namespace StudioPlayer;
+
+internal static partial class Entry
+{
+    private static GameSession? _session;
+    private static readonly string Saves = Path.Combine(AppContext.BaseDirectory, "Saves");
+    private static readonly Dictionary<string, (long Size, DateTime Time)> Saved = [];
+
+    public static async Task Main()
+    {
+        var assembly = Assembly.GetExecutingAssembly();
+        await BrowserApp.MountAssetsAsync(assembly);
+        using var data = assembly.GetManifestResourceStream("game.scene")
+            ?? throw new InvalidDataException("The compiled game scene is missing.");
+        var scene = CompiledScene.Decode(data);
+        Restore();
+        var game = new global::Game
+        {
+            ReleaseInfo = ReleaseVersion.Length > 0 ? new GameRelease(ReleaseVersion) : null,
+            HasGameIcon = HasGameIcon,
+            FlushSaves = Flush
+        };
+        var session = game.Open(scene, Bindings(), Saves);
+        _session = session;
+        var screen = game.CreateScreen(session, BrowserApp.RequestFrame, Finished, Controller);
+        BrowserApp.Run(new GamePage(screen), relativePointer: game.Input.RightDrag);
+    }
+
+    private sealed class GamePage(UiScreen player) : UiScreen, IDisposable
+    {
+        private double _nextSave;
+        public override void Render(UiImmediateContext ui)
+        {
+            player.Render(ui);
+            if (ui.IsPresentationPass && (ui.GetTime() >= _nextSave || _session?.Finished == true))
+            {
+                Flush();
+                _nextSave = ui.GetTime() + .5;
+            }
+        }
+
+        public void Dispose()
+        {
+            try { _session?.Dispose(); }
+            finally { Flush(); _session = null; }
+        }
+    }
+
+    // A save is always relative to this project's virtual directory. Storage keys are not paths on the host.
+    private static void Restore()
+    {
+        Directory.CreateDirectory(Saves);
+        foreach (var key in SaveNames().Split('\0', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (key.Contains('\\') || key.Split('/').Any(part => part is "" or "." or ".."))
+                throw new InvalidDataException("Invalid browser save path.");
+            var file = Path.Combine(Saves, key);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllBytes(file, ReadSave(key));
+            var info = new FileInfo(file);
+            Saved[key] = (info.Length, info.LastWriteTimeUtc);
+        }
+    }
+
+    [JSExport]
+    internal static void Flush()
+    {
+        if (_session == null) return;
+        var removed = new HashSet<string>(Saved.Keys, StringComparer.Ordinal);
+        if (Directory.Exists(Saves))
+        {
+            foreach (var file in new DirectoryInfo(Saves).EnumerateFiles("*", SearchOption.AllDirectories))
+            {
+                var key = Path.GetRelativePath(Saves, file.FullName);
+                removed.Remove(key);
+                var current = (file.Length, file.LastWriteTimeUtc);
+                if (Saved.TryGetValue(key, out var last) && last == current) continue;
+                WriteSave(key, File.ReadAllBytes(file.FullName));
+                Saved[key] = current;
+            }
+        }
+        foreach (var key in removed) { DeleteSave(key); Saved.Remove(key); }
+    }
+
+    private static GamepadState Controller()
+    {
+        int pad = ReadPad();
+        if (pad == -1) return default;
+        var stick = new Vector2((sbyte)(pad >> 16), (sbyte)(pad >> 24)) / 127f;
+        return new(GamepadDevice.FilterStick(stick), (GameButtons)(pad & 0xffff));
+    }
+
+    // Like Studio play tests, only expose the numeric observations volunteered by the game.
+    [JSExport]
+    internal static string Observe()
+    {
+        if (_session?.Simulation is not GameScript game) return "{}";
+        var state = new Dictionary<string, double>();
+        game.Observe(state);
+        using var output = new MemoryStream();
+        using (var json = new Utf8JsonWriter(output))
+        {
+            json.WriteStartObject();
+            json.WriteNumber("tick", _session.Clock.Ticks);
+            json.WriteString("revision", Revision);
+            json.WriteStartObject("state");
+            foreach (var pair in state) json.WriteNumber(pair.Key, pair.Value);
+            json.WriteEndObject();
+            json.WriteEndObject();
+        }
+        return Encoding.UTF8.GetString(output.GetBuffer(), 0, (int)output.Length);
+    }
+
+    [JSImport("globalThis.duxelPlayer.finished")]
+    private static partial void Finished();
+    [JSImport("globalThis.duxelPlayer.pad")]
+    private static partial int ReadPad();
+    [JSImport("globalThis.duxelPlayer.names")]
+    private static partial string SaveNames();
+    [JSImport("globalThis.duxelPlayer.read")]
+    private static partial byte[] ReadSave(string key);
+    [JSImport("globalThis.duxelPlayer.write")]
+    private static partial void WriteSave(string key, byte[] value);
+    [JSImport("globalThis.duxelPlayer.remove")]
+    private static partial void DeleteSave(string key);
+}

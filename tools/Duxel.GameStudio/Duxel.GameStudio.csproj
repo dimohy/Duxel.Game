@@ -10,11 +10,13 @@
     <ToolCommandName>duxel-studio</ToolCommandName>
     <ApplicationIcon>Assets/Studio.ico</ApplicationIcon>
     <PackageIcon>Studio.png</PackageIcon>
-    <Description>Duxel Studio with a C# game editor, MCP server, voxel and puzzle projects, play tests and NativeAOT export.</Description>
+    <Description>Duxel Studio with a C# game editor, MCP server, voxel and puzzle projects, play tests, WebAssembly and NativeAOT export.</Description>
   </PropertyGroup>
   <ItemGroup>
     <AssemblyMetadata Include="DuxelRuntime" Value="$(DuxelRuntimeVersion)" />
-    <Compile Remove="Player/Entry.cs;Player/Control.cs;Player/Update.cs" />
+    <Compile Remove="Player/Entry.cs;Player/Control.cs;Player/Update.cs;Player/Web/Entry.cs" />
+    <EmbeddedResource Include="Player/Web/Entry.cs;Player/Web/Game.csproj.txt;Player/Web/index.html;Player/Web/game.js"
+                      LogicalName="player/web/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Player/Control.cs;Player/PlayProtocol.cs;Player/Update.cs" LogicalName="player/runtime/%(Filename)%(Extension)" />
     <!-- One source for the content library and the compiled player. Keep importers and editor dependencies out of games. -->
     <EmbeddedResource Include="../../src/Duxel.Game.Content/SceneDocument.cs;../../src/Duxel.Game.Content/Runtime/*.cs"

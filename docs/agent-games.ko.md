@@ -57,7 +57,7 @@ Studio는 프로젝트를 만들 때 [Island.cs](../samples/Studio/voxel/Island.
 | `game_build` | 일반 .NET 게임을 빌드합니다. `executable`, `directoryPath`, `projectFile`, SHA-256, 빌드 재사용 여부와 소요 시간을 받습니다. |
 | `game_test` | 새 게임을 시작해 상태를 비교합니다. `capture`를 켜면 마지막 화면도 PNG로 받습니다. |
 | `game_play`, `game_replay` | 0.4.787에서 게임을 직접 조작하거나 단계별 관측값과 화면을 비교합니다. |
-| `game_publish` | 지정한 버전을 현재 운영체제에 맞는 NativeAOT 게임으로 빌드합니다. |
+| `game_publish` | 기본값은 현재 운영체제에 맞는 NativeAOT 빌드입니다. Studio 0.4.789에서 [`target: "web"`](web.ko.md#명령줄과-mcp)을 보내면 `previewHtml`, `indexHtml`, `directoryPath`를 돌려줍니다. |
 
 ### 수정안을 검사하고 저장하기
 

@@ -110,7 +110,9 @@ internal static partial class Program
             "Scene layout accepts project-specific behavior names");
         Key(UiKey.F5);
         Check(project.Action == StudioProjectAction.Play && !screen.Playing, "F5 uses the compiled C# project");
-        Click(757, 27);
+        Click(805, 27);
+        Check(project.Action == StudioProjectAction.Web, "Web button publishes a browser player");
+        Click(715, 27);
         Check(project.Action == StudioProjectAction.Publish, "Publish button chooses NativeAOT");
         Click(842, 76);
         Key(UiKey.Enter);
@@ -129,9 +131,13 @@ internal static partial class Program
         Frame(idle with { CharEvents = [new('w'), new('r')] });
         Frame();
         Check(screen.ScriptModified && !editor.Modified, "Typing in a script never moves a scene node");
+        Click(805, 27);
+        Check(project.Action == StudioProjectAction.Preview && screen.ScriptModified,
+            "Web export waits for the same saved project revision as desktop");
         Key(UiKey.S, KeyModifiers.Ctrl);
         Check(!screen.ScriptModified && project.Source.Contains("wr") && screen.CanClose(), "Ctrl+S saves only the C# buffer");
         string saved = project.Source;
+        Click(445, 122); // restore the editor focus after activating a toolbar button
         Frame(idle with { CharEvents = [new('x')] });
         Frame();
         project.Revision = "other-editor";

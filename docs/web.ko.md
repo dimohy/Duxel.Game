@@ -1,0 +1,68 @@
+# Studio에서 웹 게임 내보내기
+
+[English](web.md) · [Studio 사용법](studio.ko.md) · [MCP 연결](agent-games.ko.md)
+
+**Web** 버튼은 C# 게임과 장면, 에셋을 .NET 11 WebAssembly로 빌드하고 브라우저에서 실행합니다. 화면은 [Duxel의 WebGL 2 렌더러](https://github.com/dimohy/Duxel/blob/0dd921efd11fe893e8e71cc9a8c2a57aafa31586/docs/browser.ko.md)가 그립니다. 이 기능은 Studio 0.4.789 소스에 들어 있습니다. NuGet의 0.4.786에는 Web 버튼이 없습니다.
+
+## 바로 실행하기
+
+1. [아래 방법](#소스에서-studio-빌드하기)으로 준비한 Studio에서 **Ctrl+N**을 누르고 **Tidekeep**을 고릅니다. 기존 C# 게임 폴더를 열 때는 **Ctrl+O**를 누릅니다.
+2. 수정한 내용을 **Ctrl+S**로 저장한 뒤 도구 모음에서 **Web**을 누릅니다. 창이 좁으면 지구본 아이콘으로 표시됩니다. 컴퓨터에서만 접속할 수 있는 미리보기 주소가 기본 브라우저에서 열립니다. 프로젝트를 닫으면 미리보기 서버도 종료됩니다.
+3. 섬에서 블록을 왼쪽 클릭해 치우고 오른쪽 클릭해 놓아 보세요. **X**를 누르면 **WASD**로 걸을 수 있고 **Space**로 점프합니다. **F5**로 지도를 저장한 다음 새로고침하고 **F9**로 복원해 보세요.
+
+| 원하는 작업 | 사용할 파일 |
+| --- | --- |
+| 파일 하나로 실행 | `preview.html`을 더블클릭합니다. 런타임, 게임, 에셋, 라이선스 고지를 모두 담아 파일 하나만 복사해도 인터넷 없이 열립니다. |
+| 웹사이트에 배포 | `directoryPath`가 가리키는 `wwwroot` 폴더만 정적 웹 서버에 올립니다. `index.html`로 시작하며, 이때는 `preview.html`을 생략해도 됩니다. 하위 경로에 올려도 됩니다. |
+| 데스크톱용 파일 만들기 | **NativeAOT**를 선택하거나 `--publish`를 사용합니다. 실행 파일을 포함한 출력 폴더 전체를 배포하세요. |
+
+탐색기에서 `index.html`을 열면 옆의 `preview.html`로 이동합니다. 웹 서버는 `.wasm`을 `application/wasm`으로, `.js`를 `text/javascript`로 보내야 합니다. 압축본을 사용할 때는 압축 방식과 일치하는 `Content-Encoding`도 보내야 합니다.
+
+## 소스에서 Studio 빌드하기
+
+[global.json](../global.json)에 맞는 .NET 11 SDK와 [Duxel 0.4.789 소스](https://github.com/dimohy/Duxel/tree/0dd921efd11fe893e8e71cc9a8c2a57aafa31586)를 준비합니다. 아래 예제는 Duxel 소스가 `../Duxel`에 있다고 가정합니다. Duxel.Game 저장소 루트에서 PowerShell 7로 실행하세요. 편집기에 필요한 운영체제별 준비 사항은 [설치 안내](../README.ko.md#에디터-실행)를 참고하세요.
+
+```powershell
+$ErrorActionPreference = "Stop"
+$feed = (New-Item -ItemType Directory -Force artifacts/duxel-0.4.789).FullName
+$studio = "artifacts/studio-browser/Studio"
+foreach ($id in "Duxel.App", "Duxel.Windows.App", "Duxel.Linux.App", "Duxel.Browser.App") {
+    dotnet pack "../Duxel/src/$id" -c Release -o $feed
+    if ($LASTEXITCODE) { throw $id }
+}
+dotnet publish tools/Duxel.GameStudio -c Release -o $studio "-p:RestoreAdditionalProjectSources=$feed"
+if ($LASTEXITCODE) { throw "Studio" }
+New-Item -ItemType Directory -Force "$studio/PlayerPackages" | Out-Null
+Copy-Item "$feed/Duxel.*.0.4.789.nupkg" "$studio/PlayerPackages/"
+dotnet "$studio/Duxel.GameStudio.dll"
+```
+
+`PlayerPackages`는 이 Studio가 게임을 빌드할 때만 추가로 참조하는 로컬 NuGet 폴더입니다. PC의 NuGet 설정을 바꾸지 않습니다. 기본 SDK와 종속 패키지를 처음 내려받을 때는 네트워크가 필요할 수 있습니다. 게임 스크립트는 빌드와 테스트 중에 내 계정 권한으로 실행될 수 있습니다. 신뢰하는 프로젝트와 패키지만 사용하세요.
+
+## 명령줄과 MCP
+
+다음 예제는 새 폴더에 게임을 만들고 HTML 경로를 출력합니다. 마지막 명령이 출력한 `url`을 브라우저에서 여세요. Enter 또는 Ctrl+C를 누르면 미리보기가 끝납니다.
+
+```powershell
+$cli = "artifacts/studio-browser/Studio/Duxel.GameStudio.dll"
+dotnet $cli --new Games/Harbor --starter voxel
+$game = dotnet $cli --project Games/Harbor --publish-web | ConvertFrom-Json
+$game.previewHtml
+$game.directoryPath
+dotnet $cli --project Games/Harbor --play-web
+```
+
+`--starter`에 `blank`, `relay`, `voxel`, `survival`을 지정할 수 있습니다. `--publish-web`은 파일만 만듭니다. `--play-web`은 같은 출력물을 로컬에서 제공합니다. Studio는 프로젝트와 빌드 도구 버전이 일치하고 출력 파일이 바뀌지 않았을 때만 이전 결과를 재사용합니다.
+
+MCP에서는 신뢰하는 작업 폴더에 한해 `--allow-code`를 사용하세요. `game_read`로 리비전을 확인한 뒤 `game_publish`에 아래와 같은 인수를 보냅니다. 결과에 `previewHtml`, `indexHtml`, `directoryPath`가 들어 있습니다. 서버를 열거나 파일을 업로드하지 않습니다. `target`을 생략하면 NativeAOT로 빌드합니다.
+
+```json
+{ "project": "Harbor", "revision": "<game_read에서 받은 revision>", "target": "web" }
+```
+
+## 브라우저에서 확인할 사항
+
+- WebGL 2와 WebAssembly를 지원하는 최신 브라우저를 사용하세요. 단일 파일에는 `DecompressionStream`과 Blob 주소로 불러오는 모듈이 필요합니다. 브라우저 설정에 따라 포인터 잠금과 게임패드 사용이 제한될 수 있습니다.
+- 게임이 `SaveDirectory`에 쓴 파일을 브라우저의 IndexedDB에 보관합니다. 같은 브라우저 프로필, 접속 주소와 프로젝트 이름에서 다시 열어야 합니다. 저장소를 이용할 수 없으면 경고가 나타납니다. 진행 상황을 유지하려면 같은 웹 주소를 사용하세요.
+- 배포 폴더의 파일과 어셈블리에 포함된 에셋은 누구나 읽을 수 있습니다. 키와 비공개 데이터는 넣지 마세요. Windows 자동 업데이트와 데스크톱 전용 라이브러리는 웹에서 동작하지 않습니다. 네이티브 QUIC 클라이언트를 사용하는 게임에는 별도의 브라우저 통신 경로가 필요합니다.
+- [실행 검사](../tests/Test-StudioBrowser.cjs)에는 Node.js, `playwright-core`, Chrome이 필요합니다. `node tests/Test-StudioBrowser.cjs artifacts/studio-browser/Studio/Duxel.GameStudio.dll artifacts/browser-check`를 실행하세요. 결과 폴더는 매번 새로 지정합니다. 검사 도구는 `?inspect=1`로 열고 게임의 `Observe`가 제공하는 숫자와 렌더러 통계를 확인합니다. 같은 게임 파일을 여러 브라우저에서 확인하려면 `DUXEL_BROWSER=chrome,msedge,firefox,webkit`을 지정하세요. 먼저 Chrome과 Edge, Playwright 버전에 맞는 Firefox와 WebKit을 설치합니다. Chromium 계열에서 `DUXEL_WEBGL=software`를 지정하면 SwiftShader로 검사할 수 있습니다.
