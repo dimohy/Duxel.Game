@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>__PROJECT__</AssemblyName>
+    <StartupObject>StudioPlayer.Entry</StartupObject>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <IsAotCompatible>true</IsAotCompatible>
+    <IlcGenerateStackTraceData>true</IlcGenerateStackTraceData>
+    <IlcTreatWarningsAsErrors>true</IlcTreatWarningsAsErrors>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Entry.cs;Bindings.g.cs;Scripts/**/*.cs;Runtime/*.cs" />
+    <EmbeddedResource Include="game.scene" LogicalName="game.scene" />
+    <Reference Include="Duxel.Game" HintPath="lib/Duxel.Game.dll" />
+    <PackageReference Include="Duxel.Windows.App" Condition="$([MSBuild]::IsOSPlatform('Windows'))" Version="[__RUNTIME__]" />
+    <PackageReference Include="Duxel.Linux.App" Condition="$([MSBuild]::IsOSPlatform('Linux'))" Version="[__RUNTIME__]" />
+    <Content Include="Assets/**/*;Duxel.Game.*.txt;ThirdParty/*.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

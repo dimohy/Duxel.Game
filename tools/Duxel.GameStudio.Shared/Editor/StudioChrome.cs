@@ -122,21 +122,33 @@ public sealed partial class StudioScreen
         bool compact = width < 182;
         float run = compact ? 33 : 80;
         if (compact) start = MathF.Round((width - 107) * .5f);
-        if (Button(new(start, 11, run, 33), compact ? "" : Playing ? "Retry" : "Play", Icon.Play,
-            action: "Run scene", hint: Playing ? "Restart scene  ·  R" : "Play scene  ·  F5", primary: true))
-            TryPlay();
-        float cell = compact ? 33 : 38;
-        if (Button(new(start + run + 4, 11, cell, 33), "", Icon.Pause, Paused, Playing, Gold,
-            action: "Pause", hint: Paused ? "Resume  ·  P" : "Pause  ·  P")) Pause();
-        if (Button(new(start + run + cell + 8, 11, cell, 33), "", Icon.Stop, false, Playing, Coral,
-            action: "Stop", hint: "Stop  ·  Esc")) Stop();
+        if (ActiveProject is { } project)
+        {
+            if (Button(new(start, 11, run, 33), compact ? "" : "Run", Icon.Play,
+                enabled: !project.Busy, action: "Run C# project", hint: "Run trusted C# in a separate window  ·  F5", primary: true))
+                TryPlay();
+            if (Button(new(start + run + 4, 11, compact ? 68 : 86, 33), "NativeAOT",
+                enabled: !project.Busy, action: "Publish NativeAOT", hint: "Compile this trusted C# project to a native player"))
+                ProjectAction(StudioProjectAction.Publish);
+        }
+        else
+        {
+            if (Button(new(start, 11, run, 33), compact ? "" : Playing ? "Retry" : "Play", Icon.Play,
+                action: "Run scene", hint: Playing ? "Restart scene  ·  R" : "Play scene  ·  F5", primary: true))
+                TryPlay();
+            float cell = compact ? 33 : 38;
+            if (Button(new(start + run + 4, 11, cell, 33), "", Icon.Pause, Paused, Playing, Gold,
+                action: "Pause", hint: Paused ? "Resume  ·  P" : "Pause  ·  P")) Pause();
+            if (Button(new(start + run + cell + 8, 11, cell, 33), "", Icon.Stop, false, Playing, Coral,
+                action: "Stop", hint: "Stop  ·  Esc")) Stop();
+        }
 
         if (!narrow)
         {
             Line(185, 15, 185, 40, Edge);
-            if (Editor.Modified) Dot(201, 27, 3, Gold);
+            if (Editor.Modified || ScriptModified) Dot(201, 27, 3, Gold);
             var title = new UiRect(205, 10, start - 220, 35);
-            var edit = Interact(title, "Edit scene name", !Playing, cursor: UiMouseCursor.TextInput);
+            var edit = Interact(title, "Edit scene name", !Playing && !EditingCode, cursor: UiMouseCursor.TextInput);
             FrameControl(title, edit, quiet: true);
             Label(new(title.X + 6, title.Y, title.Width - 12, title.Height), Editor.Document.Name, Muted, 15);
             if (edit.Activated) EditTitle();
@@ -155,13 +167,13 @@ public sealed partial class StudioScreen
         if (width >= 580)
         {
             if (Button(new(x + 90, 11, 36, 33), "", Icon.New, enabled: !Playing,
-                action: "New", hint: "New scene  ·  Ctrl+N")) NewScene();
+                action: "New", hint: "New scene or C# project  ·  Ctrl+N")) NewScene();
             if (Button(new(x + 130, 11, 36, 33), "", Icon.Open, enabled: !Playing,
-                action: "Open", hint: "Open scene  ·  Ctrl+O")) AskOpen();
+                action: "Open", hint: "Open scene or project  ·  Ctrl+O")) AskOpen();
         }
         if (width < 420) return;
         if (Button(new(x + 170, 11, 72, 33), "Save", Icon.Save, true, !Playing, hint: "Save  ·  Ctrl+S")) Save();
-        if (Button(new(x + 245, 11, 29, 33), "", Icon.Arrow, true, !Playing,
+        if (Button(new(x + 245, 11, 29, 33), "", Icon.Arrow, true, !Playing && !EditingCode,
             action: "Save as", hint: "Save as  ·  Ctrl+Shift+S")) Save(true);
     }
 }

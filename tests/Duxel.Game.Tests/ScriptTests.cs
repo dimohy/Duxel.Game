@@ -1,0 +1,70 @@
+using Duxel.Game;
+using Duxel.Game.Content;
+using Duxel.GameStudio;
+using Duxel.Core;
+
+internal static partial class Program
+{
+    private sealed class Walker : GameBehavior
+    {
+        public override void Update(GameObject entity, GameTick tick, GameInput input) =>
+            entity.Transform = new(entity.Transform.Position + input.Move);
+    }
+
+    private sealed class ProbeGame : GameScript
+    {
+        private int _presses;
+        private float _wheel;
+        public int Stops;
+        public override void Draw(UiImmediateContext ui, UiRect viewport) => throw new InvalidOperationException();
+        public override bool Update(GameTick tick, GameInput input)
+        {
+            if (input.WasPressed(GameButtons.Primary)) _presses++;
+            _wheel += input.Wheel;
+            return true;
+        }
+        public override void Stop() => Stops++;
+        public override void Observe(IDictionary<string, double> state)
+        {
+            state["x"] = Scene.Find("Hero")!.Transform.Position.X;
+            state["presses"] = _presses;
+            state["wheel"] = _wheel;
+        }
+    }
+
+    private static void ScriptTests()
+    {
+        foreach (string name in StudioScenes.Templates)
+        {
+            var doc = StudioScenes.New(name) with
+            {
+                Effects = new() { SunAngle = -30, Post = new(.2f, -.1f, .2f, .1f), Particles = false }
+            };
+            var copy = CompiledScene.Decode(new MemoryStream(CompiledScene.Encode(doc)));
+            Check(SceneYaml.Write(doc) == SceneYaml.Write(copy), $"Compiled scene retains {name} data and effects");
+        }
+        var scene = new SceneDocument("Demo", [
+            new("Hero", "Agent", new(new(10, 9, 8))) { Behavior = "Walker", Keys = [new(0, new(new(3, 2, 1)))] },
+            new("Lamp", "Light", new(new(4, 5, 6))) { Parent = "Hero", Tint = new(0xabcdefffu) }]);
+        var loaded = CompiledScene.Decode(new MemoryStream(CompiledScene.Encode(scene)));
+        Check(SceneYaml.Write(scene) == SceneYaml.Write(loaded), "Named script, parent, key and color survive baking");
+        var bindings = new Dictionary<string, Func<SceneNode, GameBehavior>> { ["Walker"] = _ => new Walker() };
+        using var game = new ProbeGame();
+        using var session = game.Open(loaded, bindings, ".");
+        GameStep[] scenario = [new(3, "Right, Primary", Wheel: 2, Expect: new() { ["x"] = 13 }),
+            new(1), new(2, "Left, Primary", Expect: new() { ["presses"] = 2, ["x"] = 11, ["wheel"] = 2 })];
+        var result = GamePlayTest.Run(session, scenario);
+        Check(result.Passed && result.Observations[^1].Tick == 6, "Fixed input, entity script and root state run without drawing");
+        Throws<ArgumentException>(() => GamePlayTest.Run(session, scenario), "Avoid reusing state between tests");
+        session.Dispose();
+        game.Dispose();
+        Check(game.Stops == 1, "Stop each script once");
+        using var again = new ProbeGame().Open(loaded, bindings, ".");
+        var wrong = GamePlayTest.Run(again, [new(1, Expect: new() { ["missing"] = 0, ["x"] = 11 })]);
+        Check(!wrong.Passed && wrong.Mismatches[0].Actual == null && wrong.Mismatches[1].Actual == 10,
+            "Distinguish missing observations from zero and report actual values");
+        Throws<ArgumentException>(() => GamePlayTest.Validate([new(1, "invalid")]), "Reject misspelled controls");
+        Throws<ArgumentException>(() => GamePlayTest.Validate([new(1, X: 42)]), "Reject incomplete pointer");
+        Throws<ArgumentException>(() => GamePlayTest.Validate([new(GamePlayTest.MaxTicks), new()]), "Bound test duration");
+    }
+}

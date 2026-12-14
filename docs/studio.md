@@ -6,6 +6,12 @@ Run `./.tools/duxel-studio` from the folder where you installed the tool. Game S
 
 ![Lantern Grove with Pip selected in the editor](images/grove-editor.png)
 
+## C# projects
+
+Press **Ctrl+N** and choose **Blank project**, **Signal Garden** or **Tidekeep** to create a C# project. Open an existing folder with **Ctrl+O**. In a project, **F5** launches a separate player, **Test** replays `playtest.json`, **MCP** copies client settings and **NativeAOT** builds a native game. Only run code you trust. [Edit scripts, connect an agent and test the game](agent-games.md).
+
+The controls below describe the built-in scene editor. You can still open any of its five scenes with **Ctrl+N**.
+
 ## Use the toolbar and tabs
 
 Hover over a button to see its function and any shortcut in the status bar. To cancel a click, move the pointer outside the button before releasing it.

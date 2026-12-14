@@ -1,0 +1,6 @@
+scene: Tidekeep
+template: Canvas
+entities:
+  - name: Landing
+    kind: Spawn
+    transform: { position: [0.5, 8.0, 9.5] }

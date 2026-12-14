@@ -1,0 +1,92 @@
+using System.Text.Json;
+using ModelContextProtocol.Client;
+
+internal static partial class Program
+{
+    private static async Task GameTests(McpClient client)
+    {
+        const string voxel = "Tidekeep";
+        var created = await Call(client, "game_create", new { project = voxel, starter = "voxel" });
+        var before = await Region(client);
+        long initialCount = before.GetProperty("blockCount").GetInt64();
+        var change = await Call(client, "game_edit", new
+        {
+            project = voxel, revision = created.Revision(), blocks = new[]
+            {
+                new { x = -1, y = 48, z = 0, material = 3, width = 3, height = 2 }
+            }
+        });
+        await InvalidInput(client, "game_edit", new
+        {
+            project = voxel, revision = change.Revision(), blocks = new[] { new { x = 0, y = 48, z = 0 } }
+        });
+        await InvalidInput(client, "game_edit", new
+        {
+            project = voxel, revision = change.Revision(), blocks = new[] { new { x = 0, y = 48, z = 0, material = 0, wtidh = 2 } }
+        });
+        await InvalidInput(client, "game_test", new
+        {
+            project = voxel, revision = change.Revision(), steps = new[] { new { tick = 20 } }
+        });
+        await Call(client, "game_edit", new
+        {
+            project = voxel, revision = change.Revision(), palette = new[] { new { top = "#GG0000" } }
+        }, true);
+        var region = await Region(client);
+        Check(region.GetProperty("cells").EnumerateArray().All(n => n.GetInt32() == 3) &&
+            region.GetProperty("blockCount").GetInt64() == initialCount + 6 && change.Revision() == region.Revision(),
+            "Edit and query a voxel box spanning a negative chunk boundary");
+        await Call(client, "game_edit", new
+        {
+            project = voxel, revision = change.Revision(), blocks = new[] { new { x = 0, y = 0, z = 0, material = 254 } }
+        }, true);
+        var cleared = await Call(client, "game_edit", new
+        {
+            project = voxel, revision = change.Revision(), blocks = new[]
+            {
+                new { x = -1, y = 48, z = 0, material = 0, width = 3, height = 2 }
+            }
+        });
+        Check(created.Revision() == cleared.Revision(), "Clearing the box recovers the original world bytes");
+
+        await Exercise(client, voxel, cleared.Revision(), 11, "blocks", initialCount);
+
+        const string puzzle = "SignalGarden";
+        var board = await Call(client, "game_create", new { project = puzzle, starter = "relay" });
+        await Exercise(client, puzzle, board.Revision(), 11, "won", 1);
+
+        static Task<JsonElement> Region(McpClient client) => Call(client, "game_voxels",
+            new { project = voxel, x = -1, y = 48, z = 0, width = 3, height = 2 });
+    }
+
+    private static async Task InvalidInput(McpClient client, string name, object args)
+    {
+        var input = JsonSerializer.Deserialize<Dictionary<string, object?>>(JsonSerializer.Serialize(args, Json))!;
+        var reply = await client.CallToolAsync(name, input);
+        Check(reply.IsError == true, $"Reject incomplete or misspelled {name} data before execution");
+    }
+
+    private static async Task Exercise(McpClient client, string project, string revision, int count, string key, long value)
+    {
+        var managed = await Call(client, "game_test", new { project, revision, capture = _graphics }, image: _graphics);
+        var baseline = managed.GetProperty("report");
+        var observations = baseline.GetProperty("result").GetProperty("observations");
+        Check(baseline.Revision() == revision && baseline.GetProperty("dynamicCode").GetBoolean() &&
+            observations.GetArrayLength() == count && observations[count - 1].GetProperty("state").GetProperty(key).GetInt64() == value,
+            $"Run {project} as a managed game and inspect all checkpoints");
+        if (!_native) return;
+        var publish = await Call(client, "game_publish", new { project, revision });
+        string folder = publish.GetProperty("directoryPath").GetString()!;
+        string exe = publish.GetProperty("executable").GetString()!;
+        Check(File.Exists(exe) && !File.Exists(Path.Combine(folder, project + ".dll")) &&
+            !File.Exists(Path.Combine(folder, "Duxel.Game.dll")) && File.Exists(Path.Combine(folder, "Duxel.Game.NOTICE.txt")),
+            $"Publish {project} without managed game assemblies");
+        var test = await Call(client, "game_test", new { project, revision, capture = _graphics, native = true }, image: _graphics);
+        var native = test.GetProperty("report");
+        Check(native.Revision() == revision && !native.GetProperty("dynamicCode").GetBoolean() &&
+            test.GetProperty("build").GetProperty("cached").GetBoolean() &&
+            publish.GetProperty("sha256").GetString() == test.GetProperty("build").GetProperty("sha256").GetString() &&
+            JsonElement.DeepEquals(baseline.GetProperty("result"), native.GetProperty("result")),
+            $"{project} NativeAOT matches every managed checkpoint");
+    }
+}

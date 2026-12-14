@@ -35,7 +35,7 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
     private double _elapsed;
     private SceneEditor? _playEffects;
     private SceneEditor EffectsEditor => _playEffects ?? Editor;
-    private SceneEditor? CurrentHistory => !Playing ? Editor : ShowEffects ? _playEffects : null;
+    private SceneEditor? CurrentHistory => EditingCode ? null : !Playing ? Editor : ShowEffects ? _playEffects : null;
     public bool ShowEffects { get; set; }
     private readonly List<string> _log = new();
     public SceneEditor Editor { get; private set; }
@@ -60,7 +60,7 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
     public StudioScreen(SceneEditor? editor = null, string? workspace = null, bool playerOnly = false, bool audioEnabled = false)
     {
         Editor = editor ?? new(StudioScenes.New("Grove"));
-        _unsaved = Editor.Modified;
+        _unsaved = Editor.Modified || ScriptModified;
         _workspace = Path.GetFullPath(workspace ?? Environment.CurrentDirectory);
         _playerOnly = playerOnly;
         AudioEnabled = audioEnabled;
@@ -114,6 +114,7 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
     public void Open(SceneEditor editor)
     {
         Stop();
+        CloseScript();
         Editor = editor;
         _unsaved = editor.Modified;
         _collapsed.Clear();
@@ -163,7 +164,7 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
             _preview = null;
             try
             {
-                _preview = StudioGame.Create(doc);
+                _preview = ActiveProject == null ? StudioGame.Create(doc) : new LayoutGame(doc);
                 if (_ui.IsPresentationPass)
                 {
                     if (_reloadAssets) _canvas!.UnloadFiles();
@@ -222,6 +223,7 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
         var size = ui.GetMainViewport().Size;
         var screen = new UiRect(0, 0, size.X, size.Y);
         Box(screen, Base);
+        PollProject();
         Refresh();
         if (!_modal) Keys();
         bool narrow = size.X < 920 || size.Y < 595;
@@ -231,26 +233,35 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
         float right = focus ? 0 : Math.Clamp(MathF.Round(size.X * .215f), 245, 330);
         float foot = _playerOnly ? 0 : 29;
         float bottom = size.Y - foot;
-        float timeline = focus ? 0 : Math.Clamp(MathF.Round(size.Y * .17f), 112, 160);
+        float timeline = focus || EditingCode ? 0 : Math.Clamp(MathF.Round(size.Y * .17f), 112, 160);
         float width = Math.Max(0, size.X - left - right);
         if (!_playerOnly) Header(size.X, narrow);
         if (!focus)
         {
             Hierarchy(new(0, head, left, bottom - head));
+            bool modal = _modal;
+            _modal |= EditingCode;
             Inspector(new(size.X - right, head, right, bottom - head));
-            Timeline(new(left, bottom - timeline, width, timeline));
+            if (timeline > 0) Timeline(new(left, bottom - timeline, width, timeline));
+            _modal = modal;
         }
         var area = new UiRect(left, head, width, Math.Max(0, bottom - head - timeline));
         if (!_playerOnly && area.Height >= 40)
         {
-            Toolbar(new(area.X, area.Y, area.Width, 40));
+            if (ActiveProject is { } project) ProjectBar(new(area.X, area.Y, area.Width, 40), project);
+            else Toolbar(new(area.X, area.Y, area.Width, 40));
             area = area with { Y = area.Y + 40, Height = area.Height - 40 };
         }
         Viewport = area;
         if (area.Width >= 2 && area.Height >= 2)
         {
             _draw.PushClipRect(area);
-            try { Scene(area); }
+            try
+            {
+                if (EditingCode) ScriptArea(area);
+                else if (!_showLayout && ActiveProject is { } active) ProjectFrame(area, active);
+                else Scene(area);
+            }
             finally { _draw.PopClipRect(); }
         }
         if (!_playerOnly)
@@ -261,13 +272,13 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
             float statusWidth = size.X < 500 ? size.X - 40 : size.X * .59f - 29;
             Label(new(29, bottom, statusWidth, foot), _error ?? hint ?? _message,
                 _error != null ? Coral : hint != null ? Text : Muted, 12);
-            var info = narrow ? "Enlarge window for panels" :
+            var info = EditingCode ? $"Ln {_code!.Line}    Col {_code.Column}      Ctrl+S   Save script" : ActiveProject != null ? "F5   Run C#      Ctrl+S   Save      F11   Focus" : narrow ? "Enlarge window for panels" :
                 Playing ? "P   Pause       R   Restart       Esc   Stop" : Game is WindpostGame ?
                 "Right drag   Orbit      Shift + right drag   Pan      F   Focus" : "Wheel   Zoom       Right drag   Pan       F5   Play       F11   Focus";
             if (size.X >= 500) Label(new(size.X * .6f, bottom, size.X * .4f - 16, foot), info, Muted, 12, UiItemHorizontalAlign.Right);
         }
         if (_dialog != null) Dialog(screen);
-        _unsaved = Editor.Modified;
+        _unsaved = Editor.Modified || ScriptModified;
         if (!ui.IsPresentationPass) return;
         if (!_playerOnly)
             _profiler.Submit(ui.GetDrawDataFrameId(), Stopwatch.GetElapsedTime(start).TotalMilliseconds,
@@ -287,6 +298,14 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
         bool ctrl = (mods & KeyModifiers.Ctrl) != 0;
         bool shift = (mods & KeyModifiers.Shift) != 0;
         if (Key(UiKey.F11)) _maximize = !_maximize;
+        if (EditingCode)
+        {
+            if (ctrl && Key(UiKey.S)) SaveScript();
+            else if (ctrl && Key(UiKey.O)) AskOpen();
+            else if (ctrl && Key(UiKey.N)) NewScene();
+            else if (Key(UiKey.F5)) TryPlay();
+            return;
+        }
         if (Key(UiKey.M)) ToggleSound();
         if (Key(UiKey.Escape))
         {
@@ -342,6 +361,7 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
 
     private void TryPlay()
     {
+        if (ActiveProject != null) { ProjectAction(StudioProjectAction.Play); return; }
         try { Play(); }
         catch (Exception e) when (Recoverable(e)) { Report(e.Message, true); }
     }
@@ -357,6 +377,8 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
 
     public void Dispose()
     {
+        CloseScript();
+        _project?.Dispose();
         _session?.Dispose();
         _preview?.Dispose();
         _sound?.Dispose();

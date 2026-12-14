@@ -116,10 +116,10 @@ public sealed partial class StudioScreen
         Label(new(x + 15, y, w - 124, 42), "Hierarchy", Text, 15);
         if (Button(new(x + w - 106, y + 7, 31, 28), "", Icon.Search, _filter != "", quiet: true,
             action: "Find object", hint: "Find object  ·  Ctrl+F")) Filter();
-        if (Button(new(x + w - 73, y + 7, 31, 28), "", Icon.Copy, enabled: !Playing && Editor.Selected != null,
+        if (Button(new(x + w - 73, y + 7, 31, 28), "", Icon.Copy, enabled: !Playing && !EditingCode && Editor.Selected != null,
             quiet: true, action: "Duplicate", hint: "Duplicate object  ·  Ctrl+D"))
             Duplicate();
-        if (Button(new(x + w - 40, y + 7, 31, 28), "", Icon.Minus, enabled: !Playing && Editor.Selected != null,
+        if (Button(new(x + w - 40, y + 7, 31, 28), "", Icon.Minus, enabled: !Playing && !EditingCode && Editor.Selected != null,
             quiet: true, action: "Delete", hint: "Delete object  ·  Del"))
             Editor.Delete();
 
@@ -159,7 +159,9 @@ public sealed partial class StudioScreen
                 Line(stem, y + 14, stem + (branch ? 6 : 14), y + 14, Edge);
             }
             if (branch) Glyph(_collapsed.Contains(item.Name) ? Icon.Next : Icon.Arrow, x + 18 + offset, y + 14, Muted);
-            Thumbnail(item.Kind, new(x + 23 + offset, y, 26, 26), item.Visible);
+            if (ActiveProject != null)
+                Glyph(item.Behavior != null ? Icon.Play : Icon.Focus, x + 36 + offset, y + 14, item.Behavior != null ? Mint : Blue);
+            else Thumbnail(item.Kind, new(x + 23 + offset, y, 26, 26), item.Visible);
             Label(new(x + 55 + offset, y, w - 100 - offset, 27), item.Name, !item.Visible ? Dim : active ? Text : Muted, 13);
             if (hot || active || !item.Visible)
                 Glyph(item.Visible ? Icon.Eye : Icon.Hidden, x + w - 30, y + 14, item.Visible ? Muted : Dim);
@@ -173,7 +175,7 @@ public sealed partial class StudioScreen
             else
             {
                 Editor.Select(i);
-                if (_mouse.X > x + w - 45 && !Playing) Editor.Replace(item with { Visible = !item.Visible });
+                if (_mouse.X > x + w - 45 && !Playing && !EditingCode) Editor.Replace(item with { Visible = !item.Visible });
                 else if (_ui.IsMouseDoubleClicked(0)) FrameSelection();
             }
         }
@@ -188,6 +190,11 @@ public sealed partial class StudioScreen
 
         y = limit;
         Line(x, y, x + w, y, Edge);
+        if (ActiveProject is { } project)
+        {
+            ProjectFilesPanel(new(x, y, w, tray), project);
+            return;
+        }
         Label(new(x + 15, y, w - 103, 41), "Assets", Text, 15);
         bool spatial = Editor.Document.Template == "Windpost";
         if (Button(new(x + w - 97, y + 6, 84, 29), spatial ? "Model" : "Image", Icon.Plus, enabled: !Playing, action: "Import asset"))

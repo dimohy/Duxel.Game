@@ -1,0 +1,13 @@
+[
+  {"buttons": "Up,Primary"},
+  {},
+  {"buttons": "Primary"},
+  {},
+  {"buttons": "Primary"},
+  {"buttons": "Right"},
+  {},
+  {"buttons": "Right"},
+  {"buttons": "Down,Primary"},
+  {"buttons": "Right"},
+  {"buttons": "Primary", "expect": {"won": 1, "turns": 5, "powered": 7}}
+]

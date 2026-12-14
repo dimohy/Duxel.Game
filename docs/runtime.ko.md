@@ -6,7 +6,11 @@
 
 .NET 11을 설치한 뒤 저장소 루트에서 `dotnet run --file samples/fba/LightTrail.cs`를 실행합니다. 방향키나 WASD로 불빛 다섯 개를 모으세요. **R**로 다시 시작할 수 있습니다. [LightTrail.cs](../samples/fba/LightTrail.cs) 파일 하나에서 게임 규칙과 카메라, 데스크톱 앱을 시작하는 코드를 함께 살펴볼 수 있습니다.
 
-프로젝트에서 사용하려면 `Duxel.Game`과 운영체제에 맞는 호스트를 참조하세요. `Duxel.Windows.App`과 `Duxel.Linux.App`을 함께 참조할 수도 있습니다. 모두 0.4.783 버전을 사용하세요. 장면 파일과 glTF 모델을 불러올 때는 `Duxel.Game.Content`가 필요합니다. [Moonlake와 윈드포스트](../src/Duxel.Scenes)를 넣으려면 `Duxel.Scenes`를 추가하세요. Duxel 갤러리는 게임 런타임과 장면 라이브러리를 직접 참조합니다. 게임을 쓰지 않는 Duxel 앱은 게임 패키지를 설치할 필요가 없습니다.
+프로젝트에서 사용하려면 `Duxel.Game`과 운영체제에 맞는 호스트를 참조하세요. `Duxel.Windows.App`과 `Duxel.Linux.App`을 함께 참조할 수도 있습니다. 모두 0.4.786 버전을 사용하세요. 장면 파일과 glTF 모델을 불러올 때는 `Duxel.Game.Content`가 필요합니다. [Moonlake와 윈드포스트](../src/Duxel.Scenes)를 넣으려면 `Duxel.Scenes`를 추가하세요. Duxel 갤러리는 게임 런타임과 장면 라이브러리를 직접 참조합니다. 게임을 쓰지 않는 Duxel 앱은 게임 패키지를 설치할 필요가 없습니다.
+
+## Studio 프로젝트
+
+[Studio와 MCP로 C# 게임 만들기](agent-games.ko.md)에서 프로젝트를 만들고 검사하는 과정을 살펴보세요. 일반 .NET 프로젝트에서는 `Duxel.Game.Content` 패키지를 참조하면 `Duxel.Game` 네임스페이스에서 [GameScript](../src/Duxel.Game.Content/Runtime/GameScript.cs)와 [게임 동작 검사 API](../src/Duxel.Game.Content/Runtime/GamePlayTest.cs)를 쓸 수 있습니다. Studio는 이 코드 중 게임 실행에 필요한 부분을 게임과 함께 컴파일합니다. 실행할 때 YAML, glTF, MCP, 에디터 어셈블리가 필요하지 않습니다. 별도 패키지나 자원 변환 과정이 필요한 게임은 직접 구성한 .NET 프로젝트에서 빌드하세요.
 
 ## 시간과 입력 처리
 
@@ -22,7 +26,7 @@
 ```csharp
 #:property TargetFramework=net11.0
 #:property PublishAot=false
-#:package Duxel.Game.Content@0.4.783
+#:package Duxel.Game.Content@0.4.786
 
 using System.Numerics;
 using Duxel.Game;
@@ -65,6 +69,32 @@ sealed class Walk : GameBehavior
 `SceneYaml.Parse`가 장면 문서를 읽고 검증합니다. 물체마다 다른 이름을 붙이고 부모를 자식보다 먼저 선언하세요. 파일에서 키프레임 시간은 초, 회전 각도는 도 단위로 적습니다. `Transform2D`는 라디안을 사용합니다. `SceneDocument.Instantiate`는 2D 객체의 부모와 자식을 연결하고 앱에서 등록한 함수로 동작을 만듭니다. `GameBehavior`의 `Enter`, `Update`, `Exit`에서 각 시점의 동작을 구현하세요. 그림을 그리고 시간에 맞춰 애니메이션을 적용하는 방법과 게임 규칙은 [스튜디오 게임 예제](../tools/Duxel.GameStudio.Shared/Games)에서 볼 수 있습니다.
 
 `SceneEditor`로 편집을 취소하거나 다시 실행하고 장면을 저장할 수 있습니다. 이미지와 모델, 소리 파일은 장면 폴더 안에 두고 `..`가 없는 상대 경로로 지정하세요. 기존 파일은 `SceneEditor.Open`으로 열어야 저장하기 전에 외부에서 변경한 내용을 감지할 수 있습니다.
+
+## 복셀 지형
+
+`Duxel.Game`의 [VoxelWorld](../src/Duxel.Game/Voxels/VoxelWorld.cs)는 불투명한 블록으로 지형을 만듭니다. 좌표는 정수이고 Y축이 위를 가리킵니다. 블록이 있는 곳에만 16 × 16 × 16칸짜리 청크를 할당합니다. 음수 좌표도 쓸 수 있습니다. 재료는 1~255가지이며 0은 빈칸입니다.
+
+```csharp
+using Duxel.Core;
+using Duxel.Game;
+
+var world = new VoxelWorld([new VoxelMaterial(new UiColor(67, 166, 106))]);
+for (int z = 0; z < 16; z++)
+    for (int y = 0; y < 16; y++)
+        for (int x = 0; x < 16; x++)
+            world[x, y, z] = 1;
+
+var mesh = world.GetMesh(new VoxelCoord(0, 0, 0));
+Console.WriteLine($"{world.BlockCount} blocks, {mesh.Faces} faces, {mesh.Quads} quads");
+```
+
+빈틈없이 채운 청크 하나의 출력은 `4096 blocks, 1536 faces, 6 quads`입니다. [메시 생성 코드](../src/Duxel.Game/Voxels/VoxelMesher.cs)가 안쪽 면을 없앤 뒤 재료와 방향이 같은 면을 직사각형으로 합칩니다. 구멍이 있거나 여러 재료가 섞이면 사각형 수가 늘어납니다. 블록의 윗면, 옆면, 아랫면에 각각 다른 색을 지정할 수 있습니다.
+
+- `MeshBatch.Begin`과 `End` 사이에서 `world.Draw(batch)`를 호출하세요. 카메라 화면과 그림자에 필요한 청크를 먼저 고릅니다. 블록을 바꾸면 그 청크와 인접한 면이 달라진 이웃 청크만 다시 계산합니다. 반환값의 `RebuiltChunks`, `Faces`, `Quads`에서 다시 계산한 청크 수와 면을 합치기 전후의 개수를 확인할 수 있습니다.
+- [Raycast](../src/Duxel.Game/Voxels/VoxelPicking.cs)는 광선이 처음 만난 블록을 찾습니다. `hit.Cell`을 지우거나, 법선이 0이 아닐 때 `hit.Adjacent`에 블록을 놓으세요. [MoveBox](../src/Duxel.Game/Voxels/VoxelCollision.cs)는 상자가 지형에 부딪히면 벽을 따라 움직입니다. 지형과 겹치지 않는 시작 중심점, 각 축 길이의 절반, 이동량을 복셀 좌표계에 맞춰 넘기세요.
+- [Save와 Load](../src/Duxel.Game/Voxels/VoxelStorage.cs)는 같은 값이 연속한 구간을 압축해 DXV1 형식으로 읽고 씁니다. 전달한 스트림은 호출한 쪽에서 닫습니다. 기본 읽기 한도는 16,384청크입니다. 지형을 필요할 때마다 불러오는 기능, 반투명 유체, 멀티플레이 동기화는 게임에서 별도로 구현해야 합니다.
+
+[Tidekeep의 게임 규칙](../samples/Studio/voxel/Scripts/Game.cs)과 [MCP로 지형을 편집하는 방법](agent-games.ko.md#복셀-지형-만들기)을 참고하세요.
 
 ## 그래픽과 소리
 

@@ -1,0 +1,10 @@
+scene: Signal Garden
+template: Canvas
+entities:
+  - name: Selector
+    kind: Cursor
+    behavior: Selector
+    transform: { position: [1, 1] }
+    sprite:
+      size: [1, 1]
+      tint: '#ffd27aff'

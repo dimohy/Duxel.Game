@@ -12,9 +12,11 @@ internal static partial class Program
             return 0;
         }
         RuntimeTests();
+        ScriptTests();
         GamepadTests();
         GraphicsTests();
         MeshTests();
+        VoxelTests();
         GltfTests();
         PhysicsTests();
         ContentTests();
@@ -27,6 +29,7 @@ internal static partial class Program
         {
             AudioTests(dir.FullName, args.Contains("--audio"));
             StudioTests(dir.FullName);
+            ProjectEditorTests(dir.FullName);
         }
         finally { if (!dir.EnumerateFileSystemInfos().Any()) dir.Delete(); }
         if (args.Contains("--graphics"))

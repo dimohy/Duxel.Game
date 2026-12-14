@@ -7,14 +7,26 @@
     <ToolCommandName>duxel-studio</ToolCommandName>
     <ApplicationIcon>Assets/Studio.ico</ApplicationIcon>
     <PackageIcon>Studio.png</PackageIcon>
-    <Description>Visual scene editor, animation timeline and game player for Duxel.Game.</Description>
+    <Description>Duxel Studio with a C# game editor, MCP server, voxel and puzzle projects, play tests and NativeAOT export.</Description>
   </PropertyGroup>
   <ItemGroup>
+    <AssemblyMetadata Include="DuxelRuntime" Value="$(DuxelRuntimeVersion)" />
+    <Compile Remove="Player/Entry.cs" />
+    <!-- One source for the content library and the compiled player. Keep importers and editor dependencies out of games. -->
+    <EmbeddedResource Include="../../src/Duxel.Game.Content/SceneDocument.cs;../../src/Duxel.Game.Content/Runtime/*.cs"
+                      LogicalName="player/runtime/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Player/Entry.cs;Player/Game.csproj.txt" LogicalName="player/%(Filename)%(Extension)" />
+    <Compile Include="../../samples/Studio/voxel/Island.cs" Link="Projects/Island.cs" />
+    <EmbeddedResource Include="../../samples/Studio/**/scene.yaml;../../samples/Studio/**/playtest.json;../../samples/Studio/**/*.cs"
+                      Exclude="../../samples/Studio/voxel/Island.cs">
+      <LogicalName>starter/$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
     <EmbeddedResource Include="Assets/Studio.ico" LogicalName="Duxel.GameStudio.ico" />
     <None Update="Assets/Studio.png" Pack="true" PackagePath="$(PackageIcon)" />
     <ProjectReference Include="../Duxel.GameStudio.Shared/Duxel.GameStudio.Shared.csproj" />
     <PackageReference Include="Duxel.Windows.App" Version="$(DuxelRuntimeVersion)" />
     <PackageReference Include="Duxel.Linux.App" Version="$(DuxelRuntimeVersion)" />
+    <PackageReference Include="ModelContextProtocol.Core" Version="$(StudioMcpVersion)" />
     <PackageReference Include="System.IO.Hashing" Version="10.0.13" GeneratePathProperty="true" />
     <None Update="ThirdParty/*.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(PkgSystem_IO_Hashing)/THIRD-PARTY-NOTICES.TXT" Link="ThirdParty/System.IO.Hashing-NOTICES.txt"

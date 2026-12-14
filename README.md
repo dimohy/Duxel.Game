@@ -1,21 +1,21 @@
 # Duxel.Game
 
-[한국어](https://github.com/dimohy/Duxel.Game/blob/main/README.ko.md) · [Game Studio guide](https://github.com/dimohy/Duxel.Game/blob/main/docs/studio.md) · [C# guide](https://github.com/dimohy/Duxel.Game/blob/main/docs/runtime.md) · [Duxel](https://github.com/dimohy/Duxel)
+[한국어](https://github.com/dimohy/Duxel.Game/blob/main/README.ko.md) · [Studio MCP](https://github.com/dimohy/Duxel.Game/blob/main/docs/agent-games.md) · [Game Studio guide](https://github.com/dimohy/Duxel.Game/blob/main/docs/studio.md) · [C# guide](https://github.com/dimohy/Duxel.Game/blob/main/docs/runtime.md) · [Duxel](https://github.com/dimohy/Duxel)
 
-Duxel.Game is a C# engine for 2D and 3D games on Windows and Linux. **Game Studio** comes with four games you can play and edit. Start with an empty scene or try the standalone examples to explore the game loop, cameras and animation.
+Duxel.Game is a C# engine for 2D and 3D games on Windows and Linux. Use **Duxel Studio** to edit a scene, write C# gameplay and run the game. An AI agent can use the same projects through MCP. Try a voxel island or a circuit puzzle, then export a NativeAOT player.
 
 ![Duxel.Game cover illustration of a Windpost glider carrying mail through a golden ring toward a floating island](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/duxel-game.png)
 
-[Four games and a blank scene](#four-games-and-a-blank-scene) · [Repository examples](#run-from-this-repository) · [Gallery examples](#explore-the-duxel-gallery) · [Packages](#pick-a-package)
+[C# projects and MCP](#make-a-c-game) · [Four games and a blank scene](#four-games-and-a-blank-scene) · [Repository examples](#run-from-this-repository) · [Gallery examples](#explore-the-duxel-gallery) · [Packages](#pick-a-package)
 
 ## Try the editor
 
 <img src="https://raw.githubusercontent.com/dimohy/Duxel.Game/main/tools/Duxel.GameStudio/Assets/Studio.png" width="56" height="56" alt="Duxel Studio icon">
 
-Install the .NET 11 SDK and a Vulkan driver. On Linux, use X11 or Xwayland, DejaVu fonts and, for sound, the PulseAudio client library (`libpulse0` on Ubuntu) and a compatible audio server. Install Game Studio once in a writable folder. All four games come with the tool, so you can play without cloning the repository.
+Install the .NET 11 SDK and a Vulkan driver. On Linux, use X11 or Xwayland, DejaVu fonts and, for sound, the PulseAudio client library (`libpulse0` on Ubuntu) and a compatible audio server. Install Game Studio once in a writable folder. The tool includes the editable scenes and C# starter projects.
 
 ```sh
-dotnet tool install Duxel.GameStudio --version 0.4.785 --tool-path ./.tools
+dotnet tool install Duxel.GameStudio --version 0.4.786 --tool-path ./.tools
 ./.tools/duxel-studio
 ```
 
@@ -24,6 +24,32 @@ dotnet tool install Duxel.GameStudio --version 0.4.785 --tool-path ./.tools
 3. Save your scene as YAML with **Ctrl+S**. Game Studio plays a copy. Collecting stars or building houses in play mode leaves the saved scene unchanged. Press **Ctrl+N** in the editor to pick another game.
 
 Adjust lighting and color in **Effects**. While playing, click **Apply** to keep a preview in the editable scene. Expand **Profiler** to inspect frame times, memory and draw counts. [Edit effects and compare frame costs](https://github.com/dimohy/Duxel.Game/blob/main/docs/studio.md#edit-effects).
+
+## Make a C# game
+
+Press **Ctrl+N** in Duxel Studio and choose a C# project, or create one from your terminal. Each command needs an unused project folder. Use **Ctrl+O** to reopen a project. Studio keeps the scene, C# code, assets and test inputs together.
+
+```sh
+./.tools/duxel-studio --new Games/Tidekeep --starter voxel
+./.tools/duxel-studio --project Games/Tidekeep
+```
+
+| [Tidekeep](https://github.com/dimohy/Duxel.Game/tree/main/samples/Studio/voxel) · `voxel` | [Signal Garden](https://github.com/dimohy/Duxel.Game/tree/main/samples/Studio/relay) · `relay` |
+| --- | --- |
+| ![Voxel island with a lighthouse, a landing stage and a row of block materials](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/tidekeep.png) | ![The sun, a grid of rotating wires and an unlit lamp](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/signal-garden.png) |
+| Drag with the right button to look around. Click to remove a block and right-click to place one. **X** switches to walking. **Space** jumps. **F5** saves the island and **F9** restores it. | Connect the sun to the lamp. Click a tile to turn it, or select one with the arrows and press **Space**. **R** resets the circuit. |
+
+Use `--starter blank` for a [minimal game](https://github.com/dimohy/Duxel.Game/tree/main/samples/Studio/blank). Write the rules in `Scripts/Game.cs`. Choose **Run** for the live player, **Test** to replay `playtest.json` or **NativeAOT** to compile for the current platform. Copy the whole output folder to distribute the game.
+
+### Connect an AI agent
+
+In the **Game** tab, choose **MCP** to copy the client settings. The default lets the agent inspect and edit projects. In a trusted workspace, enable local C# execution to build, run tests, inspect a frame and publish. The command below starts a stdio server for the client.
+
+```sh
+./.tools/duxel-studio --mcp --workspace ./Games --allow-code
+```
+
+[Create a project, check edits before saving and build a NativeAOT player](https://github.com/dimohy/Duxel.Game/blob/main/docs/agent-games.md) · [See the C# editor](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/studio-script.png)
 
 ## Four games and a blank scene
 
@@ -103,10 +129,10 @@ See the [Gallery guide](https://github.com/dimohy/Duxel/blob/main/docs/game.md#p
 
 | NuGet | Use it for |
 | --- | --- |
-| [Duxel.Game](https://www.nuget.org/packages/Duxel.Game/0.4.783) | Fixed-step simulation, recording and replay, gamepads, 2D physics, sound, sprites, cameras and 3D meshes |
-| [Duxel.Game.Content](https://www.nuget.org/packages/Duxel.Game.Content/0.4.783) | YAML scenes, undo and redo, glTF 2.0 meshes and skeletal animation |
-| [Duxel.Scenes](https://www.nuget.org/packages/Duxel.Scenes/0.4.783) | Reusable scenes including the Moonlake race and the Windpost islands |
-| [Duxel.GameStudio](https://www.nuget.org/packages/Duxel.GameStudio/0.4.785) | .NET 11 editor and player installed as a local tool |
+| [Duxel.Game](https://www.nuget.org/packages/Duxel.Game/0.4.786) | Fixed-step simulation, recording and replay, gamepads, 2D physics, sound, sprites, cameras, 3D meshes and voxel worlds |
+| [Duxel.Game.Content](https://www.nuget.org/packages/Duxel.Game.Content/0.4.786) | C# scripts, play tests, editable YAML scenes, glTF 2.0 meshes and skeletal animation |
+| [Duxel.Scenes](https://www.nuget.org/packages/Duxel.Scenes/0.4.786) | Reusable scenes including the Moonlake race and the Windpost islands |
+| [Duxel.GameStudio](https://www.nuget.org/packages/Duxel.GameStudio/0.4.786) | .NET 11 editor, MCP server, player and NativeAOT export |
 
 The libraries target .NET 8 through 11. Reference `Duxel.Windows.App`, `Duxel.Linux.App` or both in a desktop game. The solution builds the game libraries under `src` and restores the Duxel hosts from NuGet. Light Trail uses the package versions pinned at the top of its file.
 

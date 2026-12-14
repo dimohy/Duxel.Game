@@ -6,7 +6,11 @@
 
 Run `dotnet run --file samples/fba/LightTrail.cs` from the repository root with .NET 11. Use the arrow keys or WASD to collect five lights and **R** to start again. [LightTrail.cs](../samples/fba/LightTrail.cs) contains the simulation, an interactive camera view and the desktop entry point.
 
-For a project, reference `Duxel.Game` and the relevant desktop host (`Duxel.Windows.App`, `Duxel.Linux.App` or both). Use version 0.4.783 throughout. Add `Duxel.Game.Content` for scene files and glTF, or `Duxel.Scenes` to embed [Moonlake or Windpost](../src/Duxel.Scenes). The Duxel Gallery references the runtime and scenes directly. The game libraries depend on the UI host, so a normal Duxel app can omit all game packages.
+For a project, reference `Duxel.Game` and the relevant desktop host (`Duxel.Windows.App`, `Duxel.Linux.App` or both). Use version 0.4.786 throughout. Add `Duxel.Game.Content` for scene files and glTF, or `Duxel.Scenes` to embed [Moonlake or Windpost](../src/Duxel.Scenes). The Duxel Gallery references the runtime and scenes directly. The game libraries depend on the UI host, so a normal Duxel app can omit all game packages.
+
+## Studio projects
+
+[Build a C# game with Studio and MCP](agent-games.md) for the full workflow. The [GameScript](../src/Duxel.Game.Content/Runtime/GameScript.cs) and [play-test](../src/Duxel.Game.Content/Runtime/GamePlayTest.cs) APIs ship in `Duxel.Game.Content` under the `Duxel.Game` namespace. A generated Studio player compiles these runtime sources directly. The game does not need the YAML, glTF, MCP or editor assemblies at startup. Use a custom .NET project if your own imports or packages need additional build steps.
 
 ## Time and input
 
@@ -22,7 +26,7 @@ Save this as `Replay.cs` in the repository root and run `dotnet run --file Repla
 ```csharp
 #:property TargetFramework=net11.0
 #:property PublishAot=false
-#:package Duxel.Game.Content@0.4.783
+#:package Duxel.Game.Content@0.4.786
 
 using System.Numerics;
 using Duxel.Game;
@@ -65,6 +69,32 @@ Start recording before the first tick. Replay needs the same starting state, sim
 Use `SceneYaml.Parse` to validate a document. Give objects unique names and declare a parent before its children. Transform keys use seconds, and rotation in the file uses degrees. `Transform2D` uses radians. `SceneDocument.Instantiate` creates a 2D hierarchy and resolves behavior names through the caller's factories. `GameBehavior` receives `Enter`, `Update` and `Exit`. The application supplies drawing, animation sampling and gameplay rules. See [the Studio games](../tools/Duxel.GameStudio.Shared/Games) for examples.
 
 `SceneEditor` supports undo, redo, save and reopen. Paths for textures, models and sounds are relative to the scene folder. Keep them below that folder, without `..`. Use `SceneEditor.Open` to reopen a file for editing so changes made on disk can be detected before saving.
+
+## Voxel worlds
+
+Use [VoxelWorld](../src/Duxel.Game/Voxels/VoxelWorld.cs) from `Duxel.Game` for solid blocks. Coordinates are integers. Y points up. The world allocates 16 × 16 × 16 chunks on demand, including at negative coordinates. The palette has 1 to 255 materials. Zero denotes air.
+
+```csharp
+using Duxel.Core;
+using Duxel.Game;
+
+var world = new VoxelWorld([new VoxelMaterial(new UiColor(67, 166, 106))]);
+for (int z = 0; z < 16; z++)
+    for (int y = 0; y < 16; y++)
+        for (int x = 0; x < 16; x++)
+            world[x, y, z] = 1;
+
+var mesh = world.GetMesh(new VoxelCoord(0, 0, 0));
+Console.WriteLine($"{world.BlockCount} blocks, {mesh.Faces} faces, {mesh.Quads} quads");
+```
+
+This solid chunk prints `4096 blocks, 1536 faces, 6 quads`. The [mesher](../src/Duxel.Game/Voxels/VoxelMesher.cs) skips internal faces and combines adjacent faces of the same material and orientation into rectangles. Patterns with holes or different materials need more quads. The renderer uses opaque vertex colors. You can specify separate top, side and bottom colors.
+
+- Call `world.Draw(batch)` inside `MeshBatch.Begin` and `End`. The camera and shadow passes determine visibility before mesh generation. Changes invalidate the edited chunk and any neighboring chunk with an affected face. Inspect `RebuiltChunks`, `Faces` and `Quads` in the returned statistics.
+- [Raycast](../src/Duxel.Game/Voxels/VoxelPicking.cs) reports the first solid cell. Clear `hit.Cell` or place a block at `hit.Adjacent` when the normal is nonzero. [MoveBox](../src/Duxel.Game/Voxels/VoxelCollision.cs) slides a box along the terrain. Supply a non-overlapping center, half extents and displacement, all in the grid's local coordinates.
+- [Save and Load](../src/Duxel.Game/Voxels/VoxelStorage.cs) use a run-length encoded DXV1 stream and leave it open. The default load budget is 16,384 chunks. Streaming, transparent fluids and multiplayer synchronization are up to the game.
+
+See [Tidekeep's rules](../samples/Studio/voxel/Scripts/Game.cs) and [how to edit a world through MCP](agent-games.md#create-voxel-terrain).
 
 ## Graphics and audio
 

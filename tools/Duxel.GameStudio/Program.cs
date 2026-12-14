@@ -2,11 +2,29 @@ using Duxel.App;
 using Duxel.Game;
 using Duxel.Game.Content;
 using Duxel.GameStudio;
+using Duxel.GameStudio.Projects;
 
-string? scene = null, output = null;
+if (args is ["--help" or "-h"])
+{
+    Console.WriteLine(ProjectCommand.Help);
+    return;
+}
+
+bool projectEditor = args is ["--project", _] or ["--project", _, "--verify", _];
+if (!projectEditor && args is ["--new" or "--project" or "--mcp" or "--mcp-config", ..])
+{
+    try { Environment.ExitCode = await ProjectCommand.RunAsync(args); }
+    catch (OperationCanceledException) { Environment.ExitCode = 130; }
+    catch (Exception error) { Console.Error.WriteLine(error.Message); Environment.ExitCode = 1; }
+    return;
+}
+
+var projects = new ProjectBrowser();
+var project = projectEditor ? projects.Open(args[1], null) ?? throw new ArgumentException("Supply a project folder.") : null;
+string? scene = project?.ScenePath, output = null;
 bool play = false;
 int? frames = null;
-for (int i = 0; i < args.Length; i++)
+for (int i = projectEditor ? 2 : 0; i < args.Length; i++)
 {
     switch (args[i])
     {
@@ -18,7 +36,7 @@ for (int i = 0; i < args.Length; i++)
     }
 }
 
-if (output != null && (frames != null || play || scene != null) || play && frames != null)
+if (output != null && (frames != null || play || scene != null && !projectEditor) || play && frames != null)
     throw new ArgumentException("Run --verify, --play and --benchmark separately. Verification runs all templates.");
 if (frames != null) scene ??= "City";
 var editor = scene == null || StudioScenes.Templates.Contains(scene)
@@ -28,6 +46,8 @@ using var benchmark = frames is { } n ? new StudioBenchmark(editor, n) : null;
 using var gamepad = new GamepadDevice();
 using var screen = new StudioScreen(editor, output, play, check == null)
 {
+    Project = project,
+    Projects = projects,
     ScriptedCapture = check != null,
     ReadGamepad = check == null ? gamepad.Poll : null,
     ClosePlayer = DuxelApp.Exit,

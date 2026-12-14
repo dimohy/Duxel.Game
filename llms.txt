@@ -1,0 +1,26 @@
+# Duxel.Game
+
+> C# game libraries and Duxel Studio for Windows and Linux. The 0.4.786 Studio tool uses .NET 11. The libraries target .NET 8 through 11.
+
+## Studio MCP
+
+Use game_workspace and game_reference to check the installation. Read a project's revision before editing. In a trusted workspace, use game_apply with expected state to test an edit before saving. Use game_test with native=true to run the NativeAOT executable. A capture shows the final rendered frame. See the guides for code execution permissions and complete examples.
+
+- [Build and test](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/agent-games.md)
+- [한국어 제작 안내](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/agent-games.ko.md)
+- [Editor and controls](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/studio.md)
+- [C# API examples](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/runtime.md)
+- [MCP tools and permissions](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/tools/Duxel.GameStudio/Mcp/StudioMcp.cs)
+- [Project files, text edits and voxel boxes](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/tools/Duxel.GameStudio/Projects/ProjectFiles.cs)
+- [Script lifecycle](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/src/Duxel.Game.Content/Runtime/GameScript.cs)
+- [GameStep and state assertions](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/src/Duxel.Game.Content/Runtime/GamePlayTest.cs)
+- [Minimal game](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/samples/Studio/blank/Scripts/Game.cs)
+- [Turn-based Orchard created by an MCP client](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/tests/Duxel.GameStudio.Mcp.Tests/Candidate.cs)
+- [Circuit puzzle](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/samples/Studio/relay/Scripts/Game.cs)
+- [Scene behavior](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/samples/Studio/relay/Scripts/Selector.cs)
+- [Circuit puzzle scene](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/samples/Studio/relay/scene.yaml)
+- [Voxel editing, saves and walking](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/samples/Studio/voxel/Scripts/Game.cs)
+- [3D terrain and effects](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/samples/Studio/voxel/Scripts/Views/Landscape.cs)
+- [Saved voxel play test](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/samples/Studio/voxel/playtest.json)
+- [VoxelWorld](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/src/Duxel.Game/Voxels/VoxelWorld.cs)
+- [Package and MCP checks](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/tests/Test-StudioMcp.ps1)

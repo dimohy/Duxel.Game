@@ -1,0 +1,176 @@
+using Duxel.Core;
+using System.Numerics;
+
+namespace Duxel.Game;
+
+/// <summary>Integer location of a block or chunk. Y points up. A block spans [x,x+1) on each axis.</summary>
+public readonly record struct VoxelCoord(int X, int Y, int Z)
+{
+    public Vector3 Origin => new(X, Y, Z);
+    public VoxelCoord Chunk => new(X >> VoxelWorld.Shift, Y >> VoxelWorld.Shift, Z >> VoxelWorld.Shift);
+    public static VoxelCoord operator +(VoxelCoord a, VoxelCoord b) => new(a.X + b.X, a.Y + b.Y, a.Z + b.Z);
+}
+
+public readonly record struct VoxelMaterial(UiColor Top, UiColor Side, UiColor Bottom)
+{
+    public VoxelMaterial(UiColor color) : this(color, color, color) { }
+}
+
+/// <summary>Immutable local geometry of one chunk. Faces counts exposed unit squares before merging.</summary>
+public readonly record struct VoxelMesh(UiMeshGeometry? Geometry, int Faces)
+{
+    public int Quads => (Geometry?.Indices.Length ?? 0) / 6;
+}
+
+public readonly record struct VoxelDrawStats(int DrawnChunks, int RebuiltChunks, int Faces, int Quads);
+
+/// <summary>Sparse opaque blocks. Zero is air, positive IDs index the palette starting at one.
+/// The simulation owns the world. Draw it from one or more cameras after editing.</summary>
+public sealed partial class VoxelWorld
+{
+    internal const int Shift = 4;
+    public const int ChunkSize = 1 << Shift;
+    private const int Mask = ChunkSize - 1, Area = ChunkSize * ChunkSize, Volume = ChunkSize * Area;
+    // Keep all integer corners of a unit block exactly representable in a float.
+    public const int Limit = 1 << 23;
+
+    private sealed class Chunk
+    {
+        public readonly byte[] Blocks = new byte[Volume];
+        public int Count;
+        public bool Dirty = true;
+        public VoxelMesh Mesh;
+    }
+
+    private readonly Dictionary<VoxelCoord, Chunk> _chunks = [];
+    private VoxelMaterial[] _palette;
+    public int ChunkCount => _chunks.Count;
+    public long BlockCount { get; private set; }
+    public long MeshBuilds { get; private set; }
+    public ReadOnlySpan<VoxelMaterial> Palette => _palette;
+
+    public VoxelWorld(ReadOnlySpan<VoxelMaterial> palette) => _palette = CopyPalette(palette);
+
+    private static VoxelMaterial[] CopyPalette(ReadOnlySpan<VoxelMaterial> palette)
+    {
+        if (palette.Length is < 1 or > 255)
+            throw new ArgumentOutOfRangeException(nameof(palette), "Supply 1 to 255 solid materials.");
+        return palette.ToArray();
+    }
+
+    /// <summary>Preserve block IDs. Rebuild only chunks using a changed material on their next draw.</summary>
+    public void SetPalette(ReadOnlySpan<VoxelMaterial> palette)
+    {
+        if (Palette.SequenceEqual(palette)) return;
+        var next = CopyPalette(palette);
+        if (next.Length < _palette.Length)
+        {
+            foreach (var chunk in _chunks.Values)
+                if (chunk.Blocks.AsSpan().ContainsAnyExceptInRange((byte)0, (byte)next.Length))
+                    throw new ArgumentException("Clear blocks using removed materials before shrinking the palette.", nameof(palette));
+        }
+
+        Span<bool> changed = stackalloc bool[256];
+        changed.Clear();
+        int common = Math.Min(next.Length, _palette.Length);
+        for (int i = 0; i < common; i++) changed[i + 1] = next[i] != _palette[i];
+        _palette = next;
+        if (!changed.Contains(true)) return;
+        foreach (var chunk in _chunks.Values)
+        {
+            if (chunk.Dirty) continue;
+            foreach (byte id in chunk.Blocks)
+            {
+                if (!changed[id]) continue;
+                chunk.Dirty = true;
+                break;
+            }
+        }
+    }
+
+    public byte this[int x, int y, int z]
+    {
+        get => this[new VoxelCoord(x, y, z)];
+        set => Set(new(x, y, z), value);
+    }
+
+    public byte this[VoxelCoord cell]
+    {
+        get => _chunks.TryGetValue(cell.Chunk, out var chunk) ? chunk.Blocks[Index(cell)] : (byte)0;
+        set => Set(cell, value);
+    }
+
+    private static int Index(VoxelCoord cell) => (cell.X & Mask) + ((cell.Y & Mask) << Shift) + (cell.Z & Mask) * Area;
+    private static bool InRange(int v) => v is >= -Limit and < Limit;
+
+    /// <summary>Returns false on a no-op. Only a change in occupancy can expose a neighbor's faces.</summary>
+    public bool Set(VoxelCoord cell, byte material)
+    {
+        if (material > _palette.Length) throw new ArgumentOutOfRangeException(nameof(material));
+        if (!InRange(cell.X) || !InRange(cell.Y) || !InRange(cell.Z)) throw new ArgumentOutOfRangeException(nameof(cell));
+        var key = cell.Chunk;
+        if (!_chunks.TryGetValue(key, out var chunk))
+        {
+            if (material == 0) return false;
+            _chunks.Add(key, chunk = new());
+        }
+
+        int i = Index(cell);
+        byte old = chunk.Blocks[i];
+        if (old == material) return false;
+        chunk.Blocks[i] = material;
+        chunk.Dirty = true;
+        if (material != 0 && old != 0) return true;
+        int delta = material == 0 ? -1 : 1;
+        BlockCount += delta;
+        chunk.Count += delta;
+        if (chunk.Count == 0) _chunks.Remove(key);
+
+        if ((cell.X & Mask) == 0) Touch(new(key.X - 1, key.Y, key.Z), i + Mask);
+        if ((cell.X & Mask) == Mask) Touch(new(key.X + 1, key.Y, key.Z), i - Mask);
+        if ((cell.Y & Mask) == 0) Touch(new(key.X, key.Y - 1, key.Z), i + Mask * ChunkSize);
+        if ((cell.Y & Mask) == Mask) Touch(new(key.X, key.Y + 1, key.Z), i - Mask * ChunkSize);
+        if ((cell.Z & Mask) == 0) Touch(new(key.X, key.Y, key.Z - 1), i + Mask * Area);
+        if ((cell.Z & Mask) == Mask) Touch(new(key.X, key.Y, key.Z + 1), i - Mask * Area);
+        return true;
+
+        void Touch(VoxelCoord neighbor, int index)
+        {
+            if (_chunks.TryGetValue(neighbor, out var other) && other.Blocks[index] != 0) other.Dirty = true;
+        }
+    }
+
+    public VoxelMesh GetMesh(VoxelCoord chunk) =>
+        _chunks.TryGetValue(chunk, out var data) ? MeshFor(chunk, data) : default;
+
+    private VoxelMesh MeshFor(VoxelCoord key, Chunk chunk)
+    {
+        if (!chunk.Dirty) return chunk.Mesh;
+        chunk.Mesh = BuildMesh(key, chunk);
+        chunk.Dirty = false;
+        MeshBuilds++;
+        return chunk.Mesh;
+    }
+
+    /// <summary>Submit only visible chunks, including casters in the active shadow map.
+    /// Call inside a MeshBatch.Begin/End pair.</summary>
+    public VoxelDrawStats Draw(MeshBatch batch) => Draw(batch, Matrix4x4.Identity);
+
+    public VoxelDrawStats Draw(MeshBatch batch, in Matrix4x4 transform)
+    {
+        int drawn = 0, built = 0, faces = 0, quads = 0;
+        var white = new Material3D(Vector4.One);
+        foreach (var (key, chunk) in _chunks)
+        {
+            var world = Matrix4x4.CreateTranslation(key.Origin * ChunkSize) * transform;
+            if (!batch.Visible(Vector3.Zero, new(ChunkSize), world)) continue;
+            if (chunk.Dirty) built++;
+            var mesh = MeshFor(key, chunk);
+            if (mesh.Geometry == null || !batch.Draw(mesh.Geometry, world, white)) continue;
+            drawn++;
+            faces += mesh.Faces;
+            quads += mesh.Quads;
+        }
+        return new(drawn, built, faces, quads);
+    }
+}
