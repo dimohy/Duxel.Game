@@ -18,6 +18,10 @@ public abstract class GameScript : IGameSimulation, IDisposable
     public UiRect Viewport { get; internal set; } = new(0, 0, 1280, 720);
     public virtual int TickRate => 60;
 
+    /// <summary>Return false when a live scene can wait for input, an explicit wake or a deadline.
+    /// In Draw, call ui.RequestFrameAt(ui.GetTime() + delay) for the next timed update.</summary>
+    public virtual bool ContinuousRendering => true;
+
     /// <summary>Set up bindings and initial state before the first simulation tick.</summary>
     public virtual void Start() { }
 
@@ -126,7 +130,7 @@ public abstract class GameScript : IGameSimulation, IDisposable
                 if (Saved && !Capture.Pending) { DuxelApp.Exit(); return; }
             }
             if (session.Finished && Capture == null) { DuxelApp.Exit(); return; }
-            DuxelApp.RequestFrame();
+            if (Capture != null || game.ContinuousRendering) DuxelApp.RequestFrame();
         }
 
         public void Dispose() => _pad?.Dispose();
