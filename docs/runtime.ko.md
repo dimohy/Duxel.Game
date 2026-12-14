@@ -14,6 +14,29 @@
 
 이 저장소의 0.4.787에서 `GameScript.ContinuousRendering`은 기본적으로 참입니다. 화면이 가만히 있을 때 거짓을 반환하면 입력이나 다음 갱신 시점까지 기다릴 수 있습니다. `Draw`에서 `ui.RequestFrameAt(ui.GetTime() + 0.1)`을 호출하면 0.1초 뒤 갱신을 예약합니다. `ui.SetVSync`로 수직 동기화를 바꿀 수 있습니다. `GameFrameHistory`는 실제 표시 요청 사이의 시간(초)을 받아 평균 FPS와 FPS·프레임 시간의 95·99백분위수를 각각 계산합니다. 실행 설정을 바꿀 때는 `Reset()`으로 이전 표본을 비우세요.
 
+## 화면 모드와 수직 동기화
+
+저장소의 0.4.787에서 각 `GameScript`는 [GameDisplay](../src/Duxel.Game/Runtime/GameDisplay.cs)를 하나씩 갖습니다. `Display.Mode`에 `GameWindowMode.Windowed`(창), `FullWindow`(작업 표시줄이 보이는 전체 창), `Fullscreen`(현재 모니터를 채우는 전체 화면)을 지정합니다. 원하는 키를 눌렀을 때 `Display.CycleMode()`를 호출하면 세 가지 모드를 차례로 바꿉니다. `Display.VSync = !Display.VSync`로 수직 동기화를 켜거나 끕니다. 기본은 창 모드이며 수직 동기화가 켜져 있습니다. 모니터 해상도를 바꾸거나 그래픽 장치를 독점하지 않습니다. Windows에서는 원래 창 위치와 크기를 복원합니다. Linux에서는 X11 창 관리자가 최대화와 전체 화면 요청을 처리합니다. 직접 만든 화면에서는 실행 전에 `display.Bind(options)`를 사용하고 화면을 표시할 때 `display.Apply(ui)`를 호출합니다. 프레임 정보를 수집하려면 `Start`에서 `Display.CollectFrameMetrics`를 켜세요.
+
+## 부품을 묶어 물체 만들기
+
+[ObjectHierarchy](../src/Duxel.Game/Runtime/ObjectHierarchy.cs)는 노드의 선언 순서와 관계없이 상위 물체의 변환을 각 부품에 적용합니다. 메시나 블록마다 소속을 나타내는 고유 이름을 저장하세요. 아래 예에서 날개만 회전합니다. 집을 옮기면 풍차의 몸체와 날개가 모두 따라오고, 옆 가로등은 제자리에 남습니다.
+
+```csharp
+var angle = MathF.PI / 4;
+var pivot = new Vector3(0, 4, 0);
+var tree = new ObjectHierarchy([
+    new("house"), new("mill", "house"), new("tower", "mill"),
+    new("rotor", "mill"), new("lamp")
+]);
+var poses = Enumerable.Repeat(Matrix4x4.Identity, tree.Count).ToArray();
+poses[tree.IndexOf("house")] = Matrix4x4.CreateTranslation(3, 0, 0);
+poses[tree.IndexOf("rotor")] = Matrix4x4.CreateRotationZ(angle, pivot);
+tree.Compose(poses, poses);
+```
+
+변환 배열은 한 번만 만들고 매번 각 부품의 변환을 다시 지정한 뒤 `Compose`를 호출하세요. 화면을 그릴 때와 충돌을 판정할 때 같은 결과를 사용합니다. 생성자는 순환 관계나 존재하지 않는 부모, 중복 이름을 거부합니다.
+
 ## 여러 블록을 함께 움직이기
 
 저장소의 0.4.787에는 [MotionTrack](../src/Duxel.Game/Runtime/MotionTrack.cs)이 포함됩니다. 움직일 물체를 자체 좌표계에 그대로 두고, 동작 상태와 같은 기준으로 시간을 잽니다. 서버는 동작을 시작한 시각과 진행 위치, 작동 여부를 보냅니다. 뒤늦게 접속한 클라이언트도 이 정보로 현재 위치와 각도를 계산합니다.
