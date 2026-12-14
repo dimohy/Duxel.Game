@@ -17,6 +17,19 @@ internal static partial class Program
         GraphicsTests();
         MeshTests();
         VoxelTests();
+        TerrainTests();
+        var motion = new Duxel.Game.RemoteMotion(12);
+        motion.Receive(new(0, 0, 0), 1100, 0);
+        motion.Receive(new(.5f, 0, 0), 1150, .05f);
+        Check(motion.Advance(.05f).X > .5f && motion.Advance(1).X <= 1.701f,
+            "Lead delayed movement and cap prediction on missing samples");
+        Check(!motion.Receive(new(100, 0, 0), 1120, 0), "Ignore old motion samples");
+        motion.Receive(new(1, 0, 0), 1200, .08f);
+        Check(motion.Advance(.5f, (p, _) => p).X <= 1.001f, "Stop prediction at an obstacle");
+        motion.Receive(new(80, 0, 0), 1250, .1f);
+        Check(motion.Snapped && motion.Advance(.05f).X == 80, "Teleport without interpolating across the map");
+        motion.Receive(new(80.1f, 0, 0), 1300, .1f, true);
+        Check(motion.Velocity == default, "Sitting cancels extrapolation");
         var frames = new Duxel.Game.GameFrameHistory(100);
         frames.Record(double.NaN);
         frames.Record(0);

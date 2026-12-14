@@ -14,6 +14,7 @@ namespace Duxel.Game.Server;
 public interface IServerGame
 {
     string Kind { get; }
+    ushort ProtocolVersion => 1;
     void Configure(GameInstance instance, IServiceCollection services);
     void MapServices(WebApplication app) { }
     ValueTask<byte[]> HandleAsync(GamePlayer player, byte command, byte[] body, CancellationToken ct);
@@ -41,7 +42,7 @@ public sealed class GameHost
     public void Register(string id, IServerGame game, string dataRoot, IServiceCollection services)
     {
         if (id.Length is 0 or > 40 || !id.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-') ||
-            _games.ContainsKey(id) || _games.Values.Contains(game))
+            game.ProtocolVersion == 0 || _games.ContainsKey(id) || _games.Values.Contains(game))
             throw new ArgumentException("Each game needs a distinct instance and a unique lowercase ID.");
         string path = Directory.CreateDirectory(Path.Combine(dataRoot, "instance-" + id)).FullName;
         string marker = Path.Combine(path, "kind");
@@ -108,11 +109,16 @@ public sealed class GameHost
             hello.CancelAfter(TimeSpan.FromSeconds(8));
             await using (var first = await connection.AcceptInboundStreamAsync(hello.Token))
             {
-                var (code, request) = await GameWire.ReadAsync(first, 72, hello.Token);
-                string id = request.Length > 32 ? Encoding.ASCII.GetString(request, 32, request.Length - 32) : "";
-                if (code != 0 || !_games.TryGetValue(id, out game))
+                var (code, request) = await GameWire.ReadAsync(first, 75, hello.Token);
+                bool versioned = request.Length >= 36 && request[32] == 0xff;
+                int start = versioned ? 35 : 32;
+                int version = versioned ? request[33] | request[34] << 8 : 1;
+                string id = request.Length > start ? Encoding.ASCII.GetString(request, start, request.Length - start) : "";
+                if (code != 0 || !_games.TryGetValue(id, out game) || game.ProtocolVersion != version)
                 {
-                    await GameWire.WriteAsync(first, 1, "unknown_game"u8.ToArray(), hello.Token);
+                    CryptographicOperations.ZeroMemory(request);
+                    var reason = game == null ? "unknown_game" : "protocol_mismatch";
+                    await GameWire.WriteAsync(first, 1, Encoding.UTF8.GetBytes(reason), hello.Token);
                     first.CompleteWrites();
                     await first.WritesClosed.WaitAsync(hello.Token);
                     return;
@@ -143,11 +149,32 @@ public sealed class GameHost
     {
         if (!Supported) throw new PlatformNotSupportedException();
         await using var owned = stream;
+        await Task.Yield(); // Never hold up stream acceptance while a module is doing synchronous work.
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(15));
         try
         {
-            var (code, request) = await GameWire.ReadAsync(stream, GameWire.MaxRequest, deadline.Token);
+            var packet = await GameWire.ReadAsync(stream, GameWire.MaxRequest, deadline.Token);
+            if (packet.Code == 0 && packet.Body is [> 0])
+            {
+                byte channel = packet.Body[0];
+                await GameWire.WriteAsync(stream, 0, ReadOnlyMemory<byte>.Empty, deadline.Token);
+                while (!ct.IsCancellationRequested)
+                {
+                    deadline.CancelAfter(TimeSpan.FromSeconds(45));
+                    var message = await GameWire.ReadAsync(stream, GameWire.MaxRequest, deadline.Token);
+                    if (message.Code != channel) throw new InvalidDataException("Channel command changed.");
+                    deadline.CancelAfter(TimeSpan.FromSeconds(15));
+                    await Reply(message.Code, message.Body);
+                }
+            }
+            else await Reply(packet.Code, packet.Body);
+            stream.CompleteWrites();
+        }
+        catch (Exception e) when (e is OperationCanceledException or IOException or InvalidDataException) { }
+
+        async Task Reply(byte code, byte[] request)
+        {
             byte status = 0;
             byte[] data;
             try
@@ -163,8 +190,6 @@ public sealed class GameHost
                 data = "game_error"u8.ToArray();
             }
             await GameWire.WriteAsync(stream, status, data, deadline.Token);
-            stream.CompleteWrites();
         }
-        catch (Exception e) when (e is OperationCanceledException or IOException or InvalidDataException) { }
     }
 }

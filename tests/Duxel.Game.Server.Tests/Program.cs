@@ -18,6 +18,8 @@ var host = new GameHost();
 var services = new ServiceCollection();
 host.Register("one", new Stones(), args[0], services);
 host.Register("two", new Stones(), args[0], services);
+var traffic = new TrafficGame();
+host.Register("traffic", traffic, args[0], services);
 var ready = new TaskCompletionSource<IPEndPoint>(TaskCreationOptions.RunContinuationsAsynchronously);
 var running = host.RunAsync(new(IPAddress.Loopback, 0), cert, ep => ready.SetResult(ep), stop.Token);
 if (await Task.WhenAny(ready.Task, running) == running) await running;
@@ -37,7 +39,75 @@ await using (var c = await Join("two", profile))
     var parallel = await Task.WhenAll(Enumerable.Range(0, 32).Select(_ => a.RequestAsync(2, default).AsTask()));
     if (parallel.Any(r => r[0] != 10) || (await c.RequestAsync(2, default))[0] != 15)
         throw new Exception("isolated games");
+    try
+    {
+        await using var incompatible = await GameConnection.ConnectAsync("127.0.0.1", endpoint.Port, "one", profile, pin, 2, stop.Token);
+        throw new Exception("Unsupported game protocol was accepted");
+    }
+    catch (GameRequestException ex) when (ex.Message == "protocol_mismatch") { }
+    await using var channel = await a.OpenChannelAsync(2, stop.Token);
+    for (int i = 0; i < 100; i++)
+        if ((await channel.ExchangeAsync(default, stop.Token))[0] != 10) throw new Exception("Channel state");
+    Console.WriteLine("PASS reject incompatible module versions and reuse a QUIC stream for 100 messages");
     Console.WriteLine("PASS real QUIC, player turns, 32 concurrent reads, two independent games");
+}
+await using (var g = await Join("traffic", profile))
+await using (var lane = await g.OpenChannelAsync(2, stop.Token))
+{
+    var download = g.RequestAsync(1, default, stop.Token).AsTask();
+    await traffic.Started.Task.WaitAsync(stop.Token);
+    var pulse = await lane.ExchangeAsync(new byte[] { 7 }, stop.Token);
+    if (pulse[0] != 7 || download.IsCompleted) throw new Exception("Blocked by a slow handler.");
+    traffic.Continue.TrySetResult();
+    if ((await download).Length != 2097152) throw new Exception("Incomplete snapshot");
+    async Task<double[]> Measure(bool simultaneous)
+    {
+        double[] samples = new double[250];
+        using var done = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
+        int count = 0;
+        async Task Read()
+        {
+            while (!done.IsCancellationRequested)
+            {
+                var body = await g.RequestAsync(1, default, stop.Token);
+                if (body.Length != 2097152) throw new Exception("Snapshot size");
+                count++;
+            }
+        }
+        var bulk = simultaneous ? Read() : Task.CompletedTask;
+        for (int i = 0; i < samples.Length; i++)
+        {
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
+            var value = await lane.ExchangeAsync(new byte[] { (byte)i }, stop.Token);
+            samples[i] = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            if (value[0] != (byte)i) throw new Exception("Unordered response");
+            await Task.Delay(1, stop.Token);
+        }
+        done.Cancel();
+        await bulk;
+        if (simultaneous && count == 0) throw new Exception("No concurrent downloads");
+        Array.Sort(samples);
+        Console.WriteLine($"PASS loopback QUIC {samples.Length} probes with {count} × 2 MiB replies, ms median={samples[124]:F3} p95={samples[237]:F3} p99={samples[247]:F3}");
+        return samples;
+    }
+    await Measure(false);
+    await Measure(true);
 }
 stop.Cancel();
 await running;
+
+internal sealed class TrafficGame : IServerGame
+{
+    internal readonly TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    internal readonly TaskCompletionSource Continue = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly byte[] _snapshot = new byte[2097152];
+    public string Kind => "traffic";
+    public void Configure(GameInstance instance, IServiceCollection services) { }
+    public async ValueTask<byte[]> HandleAsync(GamePlayer player, byte command, byte[] body, CancellationToken ct)
+    {
+        if (command == 2) return body;
+        Started.TrySetResult();
+        await Continue.Task.WaitAsync(ct);
+        return _snapshot;
+    }
+}
