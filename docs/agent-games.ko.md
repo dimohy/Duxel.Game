@@ -19,7 +19,7 @@ dotnet tool install Duxel.GameStudio --version 0.4.786 --tool-path ./.tools
 - **Run**이나 **F5**로 저장한 C# 코드를 빌드해 별도 창에서 실행합니다. 게임을 끝내려면 그 창을 닫으세요. **Capture**는 게임을 한 틱 진행한 화면을, **Test**는 저장한 조작을 모두 마친 화면을 **Game** 탭에 표시합니다. **Earlier revision**이 뜨면 수정 전 화면입니다.
 - **Scene**에서 물체의 위치와 속성을 바꿉니다. Tidekeep에서 **Landing**의 위치를 바꾸면 걷기 모드의 출발점이 달라집니다. **Ctrl+S**로 저장하고 **Reload**로 디스크의 장면을 다시 읽습니다.
 - **C#** 탭을 누르면 `Scripts/Game.cs`가 열립니다. 다른 파일은 **Project files**에서 고르세요. 장면과 코드 사이를 오갈 때는 먼저 변경 내용을 저장하세요. 다른 사람이 먼저 저장했다면 작업 중인 내용을 복사해 두고 파일을 다시 열어 합치세요.
-- **Ctrl+N**을 누르면 [기본 장면 다섯 가지](studio.ko.md#기본-게임-플레이하기)와 C# 프로젝트 세 가지가 나옵니다. **Ctrl+O**로 프로젝트 폴더나 그 안의 `scene.yaml`을 열 수 있습니다. 프로젝트를 여는 것만으로는 스크립트가 실행되지 않습니다.
+- **Ctrl+N**을 누르면 [기본 장면 다섯 가지](studio.ko.md#기본-게임-플레이하기)와 설치한 버전에서 지원하는 C# 프로젝트가 나옵니다. **Ctrl+O**로 프로젝트 폴더나 그 안의 `scene.yaml`을 열 수 있습니다. 프로젝트를 여는 것만으로는 스크립트가 실행되지 않습니다.
 
 ![C# 편집기에서 키 설정과 복셀 파일을 읽는 코드를 연 모습](images/studio-script.png)
 
@@ -28,6 +28,7 @@ dotnet tool install Duxel.GameStudio --version 0.4.786 --tool-path ./.tools
 | [`blank`](../samples/Studio/blank) | `./.tools/duxel-studio --new Games/Drift`로 만듭니다. 화면에 프로젝트 이름이 나타납니다. 기본 테스트는 60틱이 지났을 때 `ticks`가 60인지 확인합니다. 원하는 규칙에 맞게 코드와 테스트를 함께 바꿔 보세요. |
 | [`relay`](../samples/Studio/relay) | `./.tools/duxel-studio --new Games/SignalGarden --starter relay`로 만듭니다. 해와 전구 사이의 전선을 연결하세요. 타일을 클릭하거나 방향키로 고른 뒤 **Space**를 누르면 타일이 돌아갑니다. **R**로 처음부터 다시 풀 수 있습니다. [Selector.cs](../samples/Studio/relay/Scripts/Selector.cs)에 선택을 옮기는 코드가 있습니다. [저장된 풀이](../samples/Studio/relay/playtest.json)는 타일을 다섯 번 돌려 일곱 칸에 전원을 연결합니다. |
 | [`voxel`](../samples/Studio/voxel) | **WASD**나 방향키로 이동하고 마우스 오른쪽 버튼을 누른 채 끌어 시점을 바꿉니다. 건설 모드에서는 휠로 거리를 조절하세요. **Q/E**나 화면 아래 견본으로 재료를 고릅니다. 왼쪽 클릭으로 블록을 지우고 오른쪽 클릭으로 놓습니다. **Z/Y**로 실행 취소와 다시 실행, **X**로 건설과 걷기 모드 전환, **Space**로 점프, **R**로 시점 초기화를 할 수 있습니다. 게임 창에서는 **F5**로 저장하고 **F9**로 불러옵니다. |
+| [`survival`](../samples/Studio/survival) | 0.4.787에서 블록 여섯 개를 모아 세 개를 쌓고 세 개를 연료로 남기세요. **P**로 해 질 무렵까지 시간을 보냅니다. |
 
 Studio는 프로젝트를 만들 때 [Island.cs](../samples/Studio/voxel/Island.cs)로 섬을 한 번 생성합니다. 게임 중 저장한 섬은 사용자별 로컬 앱 데이터 폴더의 `Duxel/Games/<프로젝트 이름>/Harbor.dxv`에 있습니다. 처음 섬은 `Assets/World.dxv`에 그대로 남습니다. 자동 검사 때는 매번 별도의 임시 폴더에 저장합니다.
 
@@ -55,6 +56,7 @@ Studio는 프로젝트를 만들 때 [Island.cs](../samples/Studio/voxel/Island.
 | `game_apply` | 코드 실행을 허용하면 수정안을 빌드하고 조작해 봅니다. 결과가 기대값과 일치할 때만 프로젝트 파일을 바꿉니다. |
 | `game_build` | 일반 .NET 게임을 빌드합니다. `executable`, `directoryPath`, `projectFile`, SHA-256, 빌드 재사용 여부와 소요 시간을 받습니다. |
 | `game_test` | 새 게임을 시작해 상태를 비교합니다. `capture`를 켜면 마지막 화면도 PNG로 받습니다. |
+| `game_play`, `game_replay` | 0.4.787에서 게임을 직접 조작하거나 단계별 관측값과 화면을 비교합니다. |
 | `game_publish` | 지정한 버전을 현재 운영체제에 맞는 NativeAOT 게임으로 빌드합니다. |
 
 ### 수정안을 검사하고 저장하기
@@ -85,6 +87,17 @@ Studio는 프로젝트를 만들 때 [Island.cs](../samples/Studio/voxel/Island.
 4. `revision_conflict`가 나오면 최신 파일을 읽고 의도한 변경을 다시 적용하세요. `build_failed`가 나오면 `diagnostics`에서 파일, 줄, 열, 컴파일러 오류 번호를 확인합니다. 예상과 다르게 동작하면 `report.result.mismatches`에 단계와 항목, 기대값, 실제 값이 나옵니다. 실패한 수정안의 화면도 받을 수 있습니다. 이때 Studio에는 마지막으로 저장한 프로젝트의 화면이 유지됩니다.
 
 파일을 통째로 쓰려면 `path`와 `text`를 보냅니다. 한 곳만 고치려면 정확히 한 번 나오는 원문을 `find`에, 바꿀 내용을 `text`에 넣으세요. 삭제는 `delete: true`, 바이너리 파일 교체는 `base64`를 씁니다. 파일과 블록 구역은 한 번에 합계 256개까지 지정할 수 있습니다. 프로젝트 이름은 영문자로 시작하고 영문자, 숫자, 밑줄과 붙임표를 써서 64자 이내로 정하세요. 경로 구분자는 `/`입니다. 프로젝트당 입력 파일은 최대 1,024개, 합계 128MiB까지입니다. 한 번에 읽을 수 있는 텍스트는 512KiB입니다.
+
+## 실행 중인 게임을 조작하고 두 버전 비교하기
+
+아래 기능은 저장소의 Studio 0.4.787에서 사용할 수 있습니다. 위의 0.4.786 배포본에는 아직 포함되지 않았습니다. 신뢰하는 작업 폴더에서만 표준 입출력 MCP 서버에 `--allow-code`를 지정하세요. `game_read`로 현재 리비전을 읽고 매번 `project`와 `revision`을 함께 보냅니다.
+
+1. `game_play`에 `{"action":"start","graphics":true}`를 보냅니다. NativeAOT로 실험하려면 `"native":true`를 추가하세요. 게임은 일시 정지 상태로 열립니다. 이후 호출에는 응답으로 받은 `session`도 넣습니다.
+2. `{"action":"step","steps":[{"buttons":"Up","ticks":30}],"capture":true}`로 30틱 전진한 뒤 관측값과 월드 좌표, PNG를 확인합니다. 같은 상태를 다시 읽을 때는 `inspect`를 씁니다.
+3. 실시간으로 움직이려면 `resume`에 `buttons:"Right,Primary"`를 지정합니다. 버튼 없이 `input`을 보내면 손을 뗍니다. `pause`로 멈추고 `inspect`에 `capture:true`를 넣으면 그때의 화면을 봅니다. 메모리와 갱신 시간, 수집된 프레임 지표도 확인할 수 있습니다. 측정값이 비어 있으면 아직 측정되지 않았다는 뜻입니다. MCP 연결당 플레이어 하나를 제어할 수 있습니다. 코드를 고치기 전에 `stop`으로 닫으세요.
+4. `game_replay`에 `{"captureSteps":[1,3]}`을 보내 저장된 테스트의 첫째와 셋째 단계를 캡처합니다. 수정 후에는 새 리비전과 앞서 받은 `baseline`, 같은 입력과 캡처 단계를 보냅니다. 그러면 관측값과 화면 픽셀의 차이가 나옵니다. 캡처 단계는 1부터 오름차순으로 최대 8개까지 지정합니다. 같은 컴퓨터와 창 크기, 그래픽 환경에서 비교하세요. 온라인 게임은 다른 사람의 활동 때문에 실행할 때마다 달라질 수 있습니다.
+
+`--new Games/Emberwatch --starter survival`로 생존 게임을 만들 수 있습니다. [저장된 테스트](../samples/Studio/survival/playtest.json)는 건축과 저장, 밤을 지낸 뒤 구조되는 과정까지 다룹니다. 네트워크 게임에는 [공용 QUIC 서버](server.ko.md)를 사용할 수 있습니다.
 
 ## 게임 규칙 작성하기
 

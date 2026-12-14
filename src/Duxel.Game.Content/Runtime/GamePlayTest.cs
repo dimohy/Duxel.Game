@@ -43,7 +43,8 @@ public static class GamePlayTest
         }
     }
 
-    private static GameButtons ParseButtons(string? names)
+    /// <summary>Parse the comma-separated logical actions used by a test or a live player.</summary>
+    public static GameButtons ParseButtons(string? names)
     {
         GameButtons actions = 0;
         if (string.IsNullOrWhiteSpace(names)) return actions;
@@ -62,6 +63,32 @@ public static class GamePlayTest
         Validate(steps);
         if (session.Clock.Ticks != 0 || session.Clock.Paused || session.Simulation is not GameScript game)
             throw new ArgumentException("Start a fresh, unpaused script session before playing test inputs.", nameof(session));
+        return Continue(session, steps, game);
+    }
+
+    /// <summary>Continue a script without resetting buttons, the clock, or the scene. Steps are numbered per batch.</summary>
+    public static GamePlayResult Advance(GameSession session, IReadOnlyList<GameStep> steps)
+    {
+        Validate(steps);
+        if (session.Clock.Paused || session.Simulation is not GameScript game)
+            throw new ArgumentException("Use an unpaused script session.", nameof(session));
+        return Continue(session, steps, game);
+    }
+
+    /// <summary>Read the same observable state as a test checkpoint, without taking a tick.</summary>
+    public static GameObservation Inspect(GameSession session)
+    {
+        if (session.Simulation is not GameScript game)
+            throw new ArgumentException("Use a script session.", nameof(session));
+        var values = new Dictionary<string, double>(StringComparer.Ordinal);
+        game.Observe(values);
+        if (values.Any(p => string.IsNullOrWhiteSpace(p.Key) || !double.IsFinite(p.Value)))
+            throw new InvalidDataException("Observe must report named, finite numbers.");
+        return new(session.Clock.Ticks, session.Finished, values);
+    }
+
+    private static GamePlayResult Continue(GameSession session, IReadOnlyList<GameStep> steps, GameScript game)
+    {
         var observations = new List<GameObservation>(steps.Count);
         var failures = new List<GameMismatch>();
         for (int i = 0; i < steps.Count; i++)
@@ -86,11 +113,9 @@ public static class GamePlayTest
                 };
                 session.Advance(1d / session.Clock.Rate, input);
             }
-            var values = new Dictionary<string, double>(StringComparer.Ordinal);
-            game.Observe(values);
-            if (values.Any(p => string.IsNullOrWhiteSpace(p.Key) || !double.IsFinite(p.Value)))
-                throw new InvalidDataException("Observe must report named, finite numbers.");
-            observations.Add(new(session.Clock.Ticks, session.Finished, values));
+            var observation = Inspect(session);
+            observations.Add(observation);
+            var values = observation.State;
             if (step.Expect == null) continue;
             foreach (var (key, expected) in step.Expect)
             {

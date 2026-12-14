@@ -33,7 +33,7 @@ public sealed partial class Game
         {
             Box(new(20, 20, 211, 66), panel, 13);
             BlockIcon(draw, 50, 53, 15, _world.Palette[0]);
-            Label(new(79, 29, 144, 23), "TIDEKEEP", white, 21);
+            Label(new(79, 29, 144, 23), Document.Name.ToUpperInvariant(), white, 21);
             Label(new(79, 56, 145, 17), _walking ? "Explore   /   Space to jump" : "Build   /   X to explore", mint, 12);
             if (w >= 700)
             {
@@ -43,6 +43,7 @@ public sealed partial class Game
             }
         }
 
+        DrawObjective(ui);
         float pitch = Pitch;
         float x = BarX, top = BarY;
         Box(new(x - 8, top - 8, w - 2 * x + 16, pitch + 16), panel, 13);
@@ -63,9 +64,11 @@ public sealed partial class Game
         {
             var line = new UiRect((w - 790) * .5f, h - 29, 790, 24);
             Box(line, panel, 8);
-            Label(line, "WASD  Move     •     Drag right  Look     •     Left  Remove     •     Right  Place     •     Z / Y  Undo / Redo     •     F5 / F9  Save / Load", white, 12, center);
+            Label(line, $"WASD  Move     •     Drag right  Look     •     {Help}     •     F5 / F9  Save / Load", white, 12, center);
         }
     }
+
+    partial void DrawObjective(UiImmediateContext ui);
 
     private static void BlockIcon(UiDrawListBuilder draw, float x, float y, float s, VoxelMaterial material)
     {

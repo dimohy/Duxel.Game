@@ -39,6 +39,23 @@ Press **Ctrl+N** in Duxel Studio and choose a C# project, or create one from you
 | ![Voxel island with a lighthouse, a landing stage and a row of block materials](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/tidekeep.png) | ![The sun, a grid of rotating wires and an unlit lamp](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/signal-garden.png) |
 | Drag with the right button to look around. Click to remove a block and right-click to place one. **X** switches to walking. **Space** jumps. **F5** saves the island and **F9** restores it. | Connect the sun to the lamp. Click a tile to turn it, or select one with the arrows and press **Space**. **R** resets the circuit. |
 
+### Host an online game
+
+In this 0.4.787 checkout, register C# modules with the [shared game server](docs/server.md) and serve multiple games over a single QUIC port. Studio players can exchange movement and world data over the same connection.
+
+### Emberwatch · survival
+
+From this checkout, try [Emberwatch](samples/Studio/survival) with Studio 0.4.787. The 0.4.786 package above has the original starters.
+
+```sh
+dotnet run -c Release --project tools/Duxel.GameStudio -- --new Games/Emberwatch --starter survival
+dotnet run -c Release --project tools/Duxel.GameStudio -- --project Games/Emberwatch --play
+```
+
+Left-click to gather six blocks. Right-click to build three and keep three supplies for the beacon. Press **P** to skip to sunset once ready. Survive until dawn. **F5** saves and **F9** restores the island. The [MCP guide](docs/agent-games.md) shows how to play one tick at a time and compare screenshots with `game_play` and `game_replay`.
+
+### Start from scratch
+
 Use `--starter blank` for a [minimal game](https://github.com/dimohy/Duxel.Game/tree/main/samples/Studio/blank). Write the rules in `Scripts/Game.cs`. Choose **Run** for the live player, **Test** to replay `playtest.json` or **NativeAOT** to compile for the current platform. Copy the whole output folder to distribute the game.
 
 ### Connect an AI agent

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <IsPackable>true</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>duxel-gamehost</ToolCommandName>
+    <Description>Run trusted Duxel.Game server modules over QUIC and host their local HTTP services.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Duxel.Game.Server/Duxel.Game.Server.csproj" />
+  </ItemGroup>
+</Project>

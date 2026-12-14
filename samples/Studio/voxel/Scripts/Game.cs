@@ -5,19 +5,16 @@ using static System.MathF;
 
 public sealed partial class Game : GameScript
 {
-    private readonly record struct Change(VoxelCoord Cell, byte Before, byte After);
-    private readonly Stack<Change> _undo = [], _redo = [];
     private static readonly Vector3 Half = new(.32f, .9f, .32f);
     private VoxelWorld _world = null!;
     private VoxelHit? _hit;
     private Vector3 _focus, _player;
     private float _yaw, _pitch, _distance, _velocity, _seconds;
-    private bool _walking, _grounded, _dragging, _moved;
+    private bool _walking, _grounded, _dragging, _moved, _blockedX, _blockedZ;
     private Vector2 _anchor, _last;
     private int _choice, _saves, _loads;
     private string _notice = "";
     private float _until;
-    private string SaveFile => Path.Combine(SaveDirectory, "Harbor.dxv");
 
     public override void Start()
     {
@@ -32,7 +29,8 @@ public sealed partial class Game : GameScript
 
     private void Home()
     {
-        _walking = _dragging = false;
+        _walking = _dragging = _grounded = _blockedX = _blockedZ = false;
+        _velocity = 0;
         _focus = new(0, 10, 2);
         _distance = 78;
         _yaw = .37f;
@@ -63,6 +61,8 @@ public sealed partial class Game : GameScript
     public override bool Update(GameTick tick, GameInput input)
     {
         _seconds = (float)tick.TimeSeconds;
+        if (input.WasPressed(GameButtons.Load)) { Load(); return true; }
+        if (!UpdateRules(input)) return true;
         if (input.WasPressed(GameButtons.Reset)) Home();
         if (input.WasPressed(GameButtons.Secondary))
         {
@@ -70,10 +70,7 @@ public sealed partial class Game : GameScript
         }
         if (input.WasPressed(GameButtons.Next)) _choice = (_choice + 1) % Swatches.Length;
         if (input.WasPressed(GameButtons.Previous)) _choice = (_choice + Swatches.Length - 1) % Swatches.Length;
-        if (input.WasPressed(GameButtons.Undo)) History(_undo, _redo, true);
-        if (input.WasPressed(GameButtons.Redo)) History(_redo, _undo, false);
         if (input.WasPressed(GameButtons.Save)) Save();
-        if (input.WasPressed(GameButtons.Load)) Load();
 
         if (input.WasPressed(GameButtons.AlternatePointer))
         {
@@ -98,6 +95,8 @@ public sealed partial class Game : GameScript
             if (_grounded && input.WasPressed(GameButtons.Primary)) _velocity = 8.1f;
             _velocity = Max(-30, _velocity - 22 * tick.DeltaSeconds);
             var result = _world.MoveBox(_player, Half, step * 5.6f + Vector3.UnitY * (_velocity * tick.DeltaSeconds));
+            _blockedX = result.HitX;
+            _blockedZ = result.HitZ;
             _player = result.Center;
             _grounded = result.HitY && _velocity <= 0;
             if (result.HitY) _velocity = 0;
@@ -123,13 +122,7 @@ public sealed partial class Game : GameScript
                 if (Obstructed(cell, material)) Notice("Move back to place a block");
                 else
                 {
-                    var change = new Change(cell, _world[cell], material);
-                    if (_world.Set(cell, material))
-                    {
-                        _undo.Push(change);
-                        _redo.Clear();
-                        _hit = null;
-                    }
+                    Edit(cell, material);
                 }
             }
         }
@@ -143,23 +136,13 @@ public sealed partial class Game : GameScript
         return d.X < Half.X + .5f && d.Y < Half.Y + .5f && d.Z < Half.Z + .5f;
     }
 
-    private void History(Stack<Change> from, Stack<Change> to, bool undo)
-    {
-        if (!from.TryPeek(out var change)) return;
-        byte value = undo ? change.Before : change.After;
-        if (Obstructed(change.Cell, value)) { Notice("Step aside to restore this block"); return; }
-        _world[change.Cell] = value;
-        to.Push(from.Pop());
-        Notice(undo ? "Edit undone" : "Edit restored");
-    }
-
     private void Save()
     {
         try
         {
             Directory.CreateDirectory(SaveDirectory);
             string temp = SaveFile + ".tmp";
-            using (var stream = File.Create(temp)) _world.Save(stream);
+            using (var stream = File.Create(temp)) WriteWorld(stream);
             File.Move(temp, SaveFile, true);
             _saves++;
             Notice("Island saved");
@@ -175,9 +158,10 @@ public sealed partial class Game : GameScript
             using var file = File.OpenRead(SaveFile);
             var restored = VoxelWorld.Load(file);
             if (restored.Palette.Length < Swatches.Length) throw new InvalidDataException("Incomplete island palette.");
+            ReadRules(file, restored);
             _world = restored;
-            _undo.Clear();
-            _redo.Clear();
+            _hit = null;
+            _dragging = false;
             if (_walking && _world.IntersectsBox(_player, Half)) Walk();
             _loads++;
             Notice("Island restored");
@@ -195,7 +179,12 @@ public sealed partial class Game : GameScript
         state["blocks"] = _world.BlockCount;
         state["chunks"] = _world.ChunkCount;
         state["material"] = _choice + 1;
-        state["edits"] = _undo.Count;
+        ObserveRules(state);
+        state["playerX"] = _player.X;
+        state["playerZ"] = _player.Z;
+        state["verticalSpeed"] = _walking ? _velocity : 0;
+        state["blockedX"] = _walking && _blockedX ? 1 : 0;
+        state["blockedZ"] = _walking && _blockedZ ? 1 : 0;
         state["saves"] = _saves;
         state["loads"] = _loads;
         state["walking"] = _walking ? 1 : 0;

@@ -22,14 +22,14 @@ internal static partial class Program
         {
             var editing = await author.ListToolsAsync();
             Check(author.ServerInfo?.Name == "duxel-studio" && editing.Count == 6 &&
-                editing.All(t => t.Name is not ("game_apply" or "game_build" or "game_publish" or "game_test")),
+                editing.All(t => t.Name is not ("game_apply" or "game_build" or "game_publish" or "game_test" or "game_play" or "game_replay")),
                 "Studio handshake and edit-only tool discovery");
             await Call(author, "game_create", new { project = "Drift" });
         }
         await using var client = await Connect(true);
         var tools = await client.ListToolsAsync();
         File.WriteAllText(Path.Combine(output, "tools.json"), JsonSerializer.Serialize(tools.Select(t => t.ProtocolTool), Json));
-        Check(tools.Count == 10 && tools.All(t => !string.IsNullOrWhiteSpace(t.Description)), "Trusted MCP tool contracts");
+        Check(tools.Count == 12 && tools.All(t => !string.IsNullOrWhiteSpace(t.Description)), "Trusted MCP tool contracts");
         var info = await Call(client, "game_workspace", new { });
         Check(info.GetProperty("projects")[0].GetString() == "Drift" && info.GetProperty("allowCode").GetBoolean(),
             "Reopen a project after restarting Studio");
@@ -37,6 +37,7 @@ internal static partial class Program
         Check(api.GetProperty("count").GetInt32() == 1, "Read installed script method signatures");
         var ray = await Call(client, "game_reference", new { type = "VoxelWorld", member = "Raycast" });
         Check(ray.GetProperty("members").GetRawText().Contains("out VoxelHit"), "Use exact C# output modifiers in API hints");
+        await ControlTests(client);
         await ProjectTests(client);
         await RecoveryTests(client);
         await CandidateTests(client);

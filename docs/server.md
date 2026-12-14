@@ -1,0 +1,40 @@
+# Run more than one game over QUIC
+
+[한국어](server.ko.md) · [Studio games](agent-games.md) · [Repository](../README.md)
+
+The 0.4.787 checkout contains [Duxel.GameHost](../tools/Duxel.GameHost/Program.cs), a .NET 11 host, and [Duxel.Game.Server](../src/Duxel.Game.Server/GameHost.cs), the module contract. A game supplies its own rules, storage and optional HTTP services. The host supplies QUIC connections, player identities and instance directories. Use the checkout or locally packed tools for this version.
+
+## Two independent matches
+
+Use a system with QUIC support. Provide a PEM certificate and a private key for the server name your client uses. Run the following in a POSIX shell, replacing both paths. The test creates its own temporary certificate. The last command starts two matches using the same [Stones class](../tests/Duxel.Game.Server.Tests/Stones.cs).
+
+```sh
+dotnet build Duxel.Game.slnx -c Release
+dotnet run --no-build --project tests/Duxel.Game.Server.Tests -c Release -- ./artifacts/stone-tests
+dotnet run --no-build --project tools/Duxel.GameHost -c Release -- \
+  --games one=tests/Duxel.Game.Server.Tests/bin/Release/net11.0/Duxel.Game.Server.Tests.dll,two=tests/Duxel.Game.Server.Tests/bin/Release/net11.0/Duxel.Game.Server.Tests.dll \
+  --data ./artifacts/stone-worlds --bind 127.0.0.1 --port 32781 --services 32782 \
+  --cert /path/to/server.pem --key /path/to/private.key
+```
+
+Use `duxel-gamehost` with the same options after installing the locally packed .NET tool. Each trusted module must export one concrete `IServerGame` with a public parameterless constructor. Use a separate instance of that class per ID. IDs contain 1–40 lowercase ASCII letters, digits or hyphens. Keep the module's dependencies and its .deps.json together. Native dependencies must match the server OS and architecture. Third-party modules have the server process's permissions.
+
+## Connect a Studio player
+
+[GameConnection](../src/Duxel.Game/Network/GameConnection.cs) is in the .NET 9 and later game builds. Supply a cancellation token, the player's private save folder and the SHA-256 fingerprint of the certificate in hexadecimal. A changed certificate needs a corresponding client update. The player profile persists between launches.
+
+```csharp
+using Duxel.Game;
+
+var profile = GameProfile.Open(saveDirectory, host, "one");
+await using var client = await GameConnection.ConnectAsync(host, 32781, "one", profile, certificateSha256, ct);
+var move = await client.RequestAsync(1, new byte[] { 2 }, ct);
+```
+
+Connection setup selects the game. Subsequent commands multiplex across up to 16 bidirectional streams on one connection. The server passes an authenticated player ID and a distinct connection ID to the module. Limit requests to 512 KiB and responses to 4 MiB. Return a short `GameError` code for a rule violation. Concurrent calls may arrive in any order. Serialize mutations or check revisions in the module. Save durable data under `GameInstance.DataDirectory` and clear temporary state in `Disconnected`.
+
+## Deploy
+
+The game port is UDP. The optional service endpoint listens on loopback TCP. For a remote MCP interface, map the module's own authenticated service under a unique path such as `/games/one/mcp`. Publish only the intended path through an HTTPS reverse proxy. The Studio stdio MCP edits trusted local project files and is a separate tool. Keep private keys and player profiles out of packages.
+
+For a streamed voxel world, use `VoxelWorld.ReplaceChunk(chunk, cells)` for a complete 16³ chunk. Pass 4,096 palette IDs ordered by X, then Y, then Z or an empty span to unload it. The method updates mesh visibility at the six shared faces.

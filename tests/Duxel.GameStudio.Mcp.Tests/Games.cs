@@ -51,6 +51,10 @@ internal static partial class Program
 
         await Exercise(client, voxel, cleared.Revision(), 11, "blocks", initialCount);
 
+        if (_graphics) await CaptureTests(client, voxel, cleared.Revision(), _native);
+
+        await SurvivalTests(client);
+
         const string puzzle = "SignalGarden";
         var board = await Call(client, "game_create", new { project = puzzle, starter = "relay" });
         await Exercise(client, puzzle, board.Revision(), 11, "won", 1);

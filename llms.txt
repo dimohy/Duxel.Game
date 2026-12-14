@@ -4,11 +4,13 @@
 
 ## Studio MCP
 
-Use game_workspace and game_reference to check the installation. Read a project's revision before editing. In a trusted workspace, use game_apply with expected state to test an edit before saving. Use game_test with native=true to run the NativeAOT executable. A capture shows the final rendered frame. See the guides for code execution permissions and complete examples.
+Use game_workspace and game_reference to check the installation. Read a project's revision before editing. In a trusted workspace, use game_apply with expected state to test an edit before saving. Use game_test with native=true to run the NativeAOT executable. game_test captures the final frame. The Studio 0.4.787 source build adds game_play for a persistent paused player, game_replay for step captures and baseline comparison, and the survival starter. These additions require --allow-code for execution. See the guides for code execution permissions and complete examples.
 
 - [Build and test](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/agent-games.md)
 - [한국어 제작 안내](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/agent-games.ko.md)
 - [Editor and controls](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/studio.md)
+- [QUIC game server](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/server.md)
+- [공용 게임 서버](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/server.ko.md)
 - [C# API examples](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/runtime.md)
 - [MCP tools and permissions](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/tools/Duxel.GameStudio/Mcp/StudioMcp.cs)
 - [Project files, text edits and voxel boxes](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/tools/Duxel.GameStudio/Projects/ProjectFiles.cs)
@@ -19,6 +21,10 @@ Use game_workspace and game_reference to check the installation. Read a project'
 - [Circuit puzzle](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/samples/Studio/relay/Scripts/Game.cs)
 - [Scene behavior](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/samples/Studio/relay/Scripts/Selector.cs)
 - [Circuit puzzle scene](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/samples/Studio/relay/scene.yaml)
+- [Interactive play](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/tools/Duxel.GameStudio/Mcp/StudioPlay.cs)
+- [Replay and compare](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/tools/Duxel.GameStudio/Mcp/StudioReplay.cs)
+- [Emberwatch rules](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/samples/Studio/survival/Scripts/Rules.cs)
+- [Emberwatch winning replay](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/samples/Studio/survival/playtest.json)
 - [Voxel editing, saves and walking](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/samples/Studio/voxel/Scripts/Game.cs)
 - [3D terrain and effects](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/samples/Studio/voxel/Scripts/Views/Landscape.cs)
 - [Saved voxel play test](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/samples/Studio/voxel/playtest.json)

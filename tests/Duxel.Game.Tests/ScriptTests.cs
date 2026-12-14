@@ -56,6 +56,17 @@ internal static partial class Program
         var result = GamePlayTest.Run(session, scenario);
         Check(result.Passed && result.Observations[^1].Tick == 6, "Fixed input, entity script and root state run without drawing");
         Throws<ArgumentException>(() => GamePlayTest.Run(session, scenario), "Avoid reusing state between tests");
+        using var split = new ProbeGame().Open(loaded, bindings, ".");
+        Check(GamePlayTest.Inspect(split).Tick == 0, "Inspect without advancing the simulation");
+        GamePlayTest.Advance(split, [scenario[0] with { Ticks = 1, Expect = null }]);
+        var tail = GamePlayTest.Advance(split, [scenario[0] with { Ticks = 2, Wheel = 0 }, .. scenario[1..]]);
+        Check(tail.Passed && tail.Observations.Zip(result.Observations).All(pair =>
+            pair.First.Tick == pair.Second.Tick && pair.First.State.SequenceEqual(pair.Second.State)),
+            "Step across requests without repeating wheel, button edges or resetting objects");
+        Throws<ArgumentException>(() => GamePlayTest.Advance(split, [new(), new(0)]), "Reject the entire invalid batch");
+        Check(GamePlayTest.Inspect(split).Tick == 6, "An invalid batch advances no time");
+        split.Clock.Paused = true;
+        Throws<ArgumentException>(() => GamePlayTest.Advance(split, [new()]), "Reject a stopped clock");
         session.Dispose();
         game.Dispose();
         Check(game.Stops == 1, "Stop each script once");

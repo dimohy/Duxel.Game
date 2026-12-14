@@ -14,7 +14,8 @@
   </PropertyGroup>
   <ItemGroup>
     <AssemblyMetadata Include="DuxelRuntime" Value="$(DuxelRuntimeVersion)" />
-    <Compile Remove="Player/Entry.cs" />
+    <Compile Remove="Player/Entry.cs;Player/Control.cs" />
+    <EmbeddedResource Include="Player/Control.cs;Player/PlayProtocol.cs" LogicalName="player/runtime/%(Filename)%(Extension)" />
     <!-- One source for the content library and the compiled player. Keep importers and editor dependencies out of games. -->
     <EmbeddedResource Include="../../src/Duxel.Game.Content/SceneDocument.cs;../../src/Duxel.Game.Content/Runtime/*.cs"
                       LogicalName="player/runtime/%(Filename)%(Extension)" />

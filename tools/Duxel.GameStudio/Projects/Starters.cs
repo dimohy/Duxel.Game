@@ -8,7 +8,8 @@ internal static class Starters
     [
         new("blank", "Blank project  ·  C#"),
         new("relay", "Signal Garden  ·  C# puzzle"),
-        new("voxel", "Tidekeep  ·  C# voxels")
+        new("voxel", "Tidekeep  ·  C# voxels"),
+        new("survival", "Emberwatch  ·  C# survival")
     ];
     public static readonly string[] Names = Catalog.Select(s => s.Id).ToArray();
 
@@ -33,6 +34,12 @@ internal static class Starters
             if (path == ProjectFiles.ScenePath && starter == "blank")
                 text = SceneYaml.Write(SceneYaml.Parse(text) with { Name = project });
             files.Add(path, ProjectFiles.Utf8.GetBytes(text));
+        }
+        if (starter == "survival")
+        {
+            // Share island controls and terrain. Each mode supplies its own rules and play test.
+            foreach (var (path, bytes) in Create(project, "voxel").Files)
+                files.TryAdd(path, bytes);
         }
         if (starter == "voxel") files.Add(ProjectFiles.WorldPath, Island.Create());
         return new(project, files);

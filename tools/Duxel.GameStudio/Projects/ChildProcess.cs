@@ -5,8 +5,7 @@ namespace Duxel.GameStudio.Projects;
 
 internal static class ChildProcess
 {
-    public static async Task<(int Code, string Output)> RunAsync(string file, IEnumerable<string> args,
-        string directory, int seconds, CancellationToken token)
+    internal static ProcessStartInfo Redirected(string file, IEnumerable<string> args, string directory)
     {
         var start = new ProcessStartInfo(file)
         {
@@ -24,6 +23,13 @@ internal static class ChildProcess
         start.Environment["DOTNET_CLI_FORCE_UTF8_ENCODING"] = "true";
         start.Environment["DOTNET_ADD_GLOBAL_TOOLS_TO_PATH"] = "false";
         start.Environment["DOTNET_NOLOGO"] = "1";
+        return start;
+    }
+
+    public static async Task<(int Code, string Output)> RunAsync(string file, IEnumerable<string> args,
+        string directory, int seconds, CancellationToken token)
+    {
+        var start = Redirected(file, args, directory);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TimeSpan.FromSeconds(seconds));
         token.ThrowIfCancellationRequested();
@@ -45,7 +51,7 @@ internal static class ChildProcess
         }
     }
 
-    private static async Task<string> ReadAsync(StreamReader input, CancellationToken token)
+    internal static async Task<string> ReadAsync(StreamReader input, CancellationToken token)
     {
         var text = new StringBuilder();
         var buffer = new char[4096];

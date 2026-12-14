@@ -39,6 +39,23 @@ Duxel Studio에서 **Ctrl+N**을 눌러 C# 프로젝트를 고르거나 아래 �
 | ![등대와 선착장이 있는 복셀 섬과 화면 아래의 블록 선택 도구](docs/images/tidekeep.png) | ![해와 전구 사이의 전선을 돌려 연결하는 회로 퍼즐](docs/images/signal-garden.png) |
 | 마우스 오른쪽 버튼을 누른 채 끌면 시점이 바뀝니다. 왼쪽 클릭으로 블록을 지우고 오른쪽 클릭으로 놓으세요. **X**로 걷기 모드로 바꾸고 **Space**로 점프합니다. **F5**로 섬을 저장하고 **F9**로 불러옵니다. | 해에서 전구까지 전선을 연결하세요. 타일을 클릭하거나 방향키로 고른 뒤 **Space**를 누르면 돌아갑니다. **R**로 처음부터 다시 풉니다. |
 
+### 온라인 게임 서버
+
+저장소의 0.4.787에서는 [공용 게임 서버](docs/server.ko.md)에 C# 모듈을 등록하고, 한 QUIC 포트에서 여러 게임을 서비스할 수 있습니다. Studio 게임은 같은 연결에서 플레이어의 위치와 월드 데이터를 주고받습니다.
+
+### Emberwatch · 복셀 생존 게임
+
+이 저장소의 Studio 0.4.787로 [Emberwatch](samples/Studio/survival)를 실행해 보세요. 위에서 설치한 0.4.786 패키지에는 기존 예제만 들어 있습니다.
+
+```sh
+dotnet run -c Release --project tools/Duxel.GameStudio -- --new Games/Emberwatch --starter survival
+dotnet run -c Release --project tools/Duxel.GameStudio -- --project Games/Emberwatch --play
+```
+
+왼쪽 클릭으로 블록 여섯 개를 모으세요. 오른쪽 클릭으로 세 개를 쌓고 등대 연료로 쓸 세 개를 남기면 됩니다. **P**를 눌러 해 질 무렵으로 건너뛸 수 있습니다. 새벽까지 등대를 밝히면 구조됩니다. **F5**로 저장하고 **F9**로 불러오세요. [MCP 안내](docs/agent-games.ko.md)에서 `game_play`로 한 틱씩 진행하고 `game_replay`로 화면을 비교하는 방법을 확인할 수 있습니다.
+
+### 빈 프로젝트로 시작하기
+
 게임 규칙을 직접 만들려면 `--starter blank`로 [빈 프로젝트](samples/Studio/blank)를 만들고 `Scripts/Game.cs`를 편집하세요. **Run**으로 플레이하고 **Test**로 `playtest.json`에 저장한 조작을 재현합니다. **NativeAOT**를 누르면 현재 운영체제에서 실행할 수 있는 게임이 만들어집니다. 배포할 때는 출력 폴더 전체를 복사하세요.
 
 ### AI 에이전트 연결하기

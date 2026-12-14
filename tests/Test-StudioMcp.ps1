@@ -38,7 +38,7 @@ try {
     if (!$NoBuild) { dotnet build Duxel.Game.slnx -c Release -m:4 -warnaserror }
     Assert-DesktopExecutable (Join-Path $root 'tools/Duxel.GameStudio/bin/Release/net11.0/Duxel.GameStudio.exe')
     dotnet pack Duxel.Game.slnx -c Release --no-build "-p:PackageOutputPath=$feed" -warnaserror
-    $expected = 'Duxel.Game', 'Duxel.Game.Content', 'Duxel.Scenes', 'Duxel.GameStudio'
+    $expected = 'Duxel.Game', 'Duxel.Game.Content', 'Duxel.Scenes', 'Duxel.GameStudio', 'Duxel.Game.Server', 'Duxel.GameHost'
     foreach ($id in $expected) {
         $nupkg = Join-Path $feed "$id.$version.nupkg"
         $zip = [IO.Compression.ZipFile]::OpenRead($nupkg)
@@ -47,7 +47,12 @@ try {
             foreach ($file in 'LICENSE', 'NOTICE', 'README.md', "$id.nuspec") {
                 if ($files -cnotcontains $file) { throw "Missing $file in $id." }
             }
-            if ($id -eq 'Duxel.GameStudio') {
+            if ($id -eq 'Duxel.GameHost') {
+                foreach ($name in 'Duxel.Game.Server.dll','Duxel.GameHost.dll','DotnetToolSettings.xml') {
+                    if (!($files -clike "tools/net11.0/*/$name")) { throw "Missing $name in server tool." }
+                }
+            }
+            elseif ($id -eq 'Duxel.GameStudio') {
                 foreach ($name in 'ModelContextProtocol.Core.dll','Duxel.Game.dll','Duxel.GameStudio.dll',
                     'Duxel.Game.LICENSE.txt','Duxel.Game.NOTICE.txt','ThirdParty/ModelContextProtocol.Core-LICENSE.txt',
                     'ThirdParty/Microsoft.Extensions.AI.Abstractions-LICENSE.txt','ThirdParty/System.IO.Hashing-NOTICES.txt') {
@@ -55,7 +60,8 @@ try {
                 }
             }
             else {
-                foreach ($tfm in 'net8.0','net9.0','net10.0','net11.0') {
+                $frameworks = if ($id -eq 'Duxel.Game.Server') { 'net11.0' } else { 'net8.0','net9.0','net10.0','net11.0' }
+                foreach ($tfm in $frameworks) {
                     if ($files -cnotcontains "lib/$tfm/$id.dll") { throw "Missing $tfm in $id." }
                 }
             }
