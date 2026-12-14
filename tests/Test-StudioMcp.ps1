@@ -19,10 +19,24 @@ $tools = Join-Path $out tools
 $version = ([xml](Get-Content (Join-Path $root Directory.Build.props) -Raw)).Project.PropertyGroup.DuxelVersion
 $cache = $env:NUGET_PACKAGES
 $addTools = $env:DOTNET_ADD_GLOBAL_TOOLS_TO_PATH
+
+# Hidden or redirected test processes can pass even when Explorer would open a console.
+function Assert-DesktopExecutable([string] $Path) {
+    if (!$IsWindows) { return }
+    $reader = [System.Reflection.PortableExecutable.PEReader]::new([IO.File]::OpenRead($Path))
+    try {
+        if ($reader.PEHeaders.PEHeader.Subsystem -ne [System.Reflection.PortableExecutable.Subsystem]::WindowsGui) {
+            throw "Expected a Windows GUI executable: $Path"
+        }
+    }
+    finally { $reader.Dispose() }
+}
+
 Push-Location -LiteralPath $root
 try {
     $env:DOTNET_ADD_GLOBAL_TOOLS_TO_PATH = 'false'
     if (!$NoBuild) { dotnet build Duxel.Game.slnx -c Release -m:4 -warnaserror }
+    Assert-DesktopExecutable (Join-Path $root 'tools/Duxel.GameStudio/bin/Release/net11.0/Duxel.GameStudio.exe')
     dotnet pack Duxel.Game.slnx -c Release --no-build "-p:PackageOutputPath=$feed" -warnaserror
     $expected = 'Duxel.Game', 'Duxel.Game.Content', 'Duxel.Scenes', 'Duxel.GameStudio'
     foreach ($id in $expected) {
@@ -54,6 +68,9 @@ try {
     dotnet tool install Duxel.GameStudio --version $version --source $feed --tool-path $tools
     $env:NUGET_PACKAGES = $cache
     $studio = Join-Path $tools $(if ($IsWindows) { 'duxel-studio.exe' } else { 'duxel-studio' })
+    # A GUI tool shim returns immediately in PowerShell, losing the result of a command.
+    $config = (& $studio --mcp-config --workspace $out) | ConvertFrom-Json
+    if ($config.mcpServers.duxel.command -ne 'dotnet') { throw 'The Studio CLI must wait for its result.' }
     $client = 'tests/Duxel.GameStudio.Mcp.Tests/bin/Release/net11.0/Duxel.GameStudio.Mcp.Tests.dll'
     $options = @()
     if ($NativeAot) { $options += '--native' }
@@ -61,6 +78,7 @@ try {
     dotnet $client $studio $out @options
     $project = Join-Path $out 'Studio workspace/Tidekeep'
     $managed = (& $studio --project $project --test) | ConvertFrom-Json
+    Assert-DesktopExecutable $managed.build.executable
     if (!$managed.report.dynamicCode -or !$managed.build.cached -or !$managed.report.result.passed -or
         $managed.report.result.observations.Count -ne 11) { throw 'Installed CLI did not replay the saved MCP test.' }
     foreach ($dll in 'Duxel.Game.Content','Duxel.GameStudio','ModelContextProtocol.Core','YamlDotNet','SharpGLTF.Core') {
@@ -68,6 +86,7 @@ try {
     }
     if ($NativeAot) {
         $native = (& $studio --project $project --test --native) | ConvertFrom-Json
+        Assert-DesktopExecutable $native.build.executable
         if ($native.report.dynamicCode -or !$native.build.cached -or $native.report.revision -cne $managed.report.revision -or
             ($native.report.result | ConvertTo-Json -Depth 12 -Compress) -cne ($managed.report.result | ConvertTo-Json -Depth 12 -Compress)) {
             throw 'Managed and NativeAOT CLI replays differ.'
