@@ -31,7 +31,7 @@ public static class GameWindow
         return new()
         {
             Screen = screen,
-            Window = new() { Title = title, Width = width, Height = height, VSync = true },
+            Window = new() { Title = title, Width = width, Height = height, VSync = true, UseLetterKeysOutsideEditors = true },
             Renderer = new() { MsaaSamples = 4 },
             Frame = new() { UseEventDrivenPlatformLoop = true },
             Font = font ?? DesktopFont()
