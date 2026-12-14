@@ -21,8 +21,39 @@ internal static class StorageTests
         GC.KeepAlive(db);
     }
 
+    private static void ReadAcrossWindows(string path)
+    {
+        using var db = GameDatabase.Open(path, "test", "game", create: true);
+        byte[][] pages = [new byte[16383], new byte[3], new byte[800], new byte[65536], new byte[1]];
+        var random = new Random(42);
+        db.Update(4, data => { data.PutPage(1, 1, [123]); return true; });
+        db.Update(3, data =>
+        {
+            foreach (int i in new[] { 0, 1, 4, 2, 3 })
+            {
+                random.NextBytes(pages[i]);
+                data.PutPage(i, 1, pages[i]);
+            }
+            return true;
+        });
+        db.Read(v =>
+        {
+            int seen = 0;
+            v.ScanPages(3, 0, 5, 0, page =>
+            {
+                if (page.Slot != seen++ || !page.Data.AsSpan().SequenceEqual(pages[page.Slot]))
+                    throw new Exception("Non-contiguous read mismatch.");
+                if (page.Slot == 2 && v.GetPage(4, 1)?.Data is not [123]) throw new Exception("Region switch.");
+                return true;
+            });
+            if (seen != pages.Length) throw new Exception("Short read.");
+            return true;
+        });
+    }
+
     private static void Maps(string root)
     {
+        ReadAcrossWindows(Path.Combine(root, "windows"));
         string data = Path.Combine(root, "data");
         string archive = Path.Combine(root, "maps.zip");
         const long region = 456;

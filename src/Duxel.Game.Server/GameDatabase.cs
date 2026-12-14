@@ -118,7 +118,9 @@ public sealed partial class GameDatabase : IDisposable
             if (_disposed) return;
             _disposed = true;
             DrainRetired();
-            _store.Dispose();
+            // Fold the WAL into compressed tables on graceful shutdown. Crash recovery still uses the WAL.
+            try { _store.Flush(new FlushOptions().SetWaitForFlush(true)); }
+            finally { _store.Dispose(); }
         }
         finally { _lifetime.ExitWriteLock(); }
     }
@@ -146,7 +148,7 @@ public partial class GameDataView
     internal void Close()
     {
         _thread = -1;
-        _reader?.Dispose();
+        CloseReader();
     }
 
     internal void Check(ReadOnlySpan<byte> key, bool mutate = false)
