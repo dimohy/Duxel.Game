@@ -1,6 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net11.0</TargetFramework>
     <!-- Keep the .NET tool shim synchronous for CLI and MCP. Only the desktop apphost
          is a GUI executable, so launching it from Explorer never allocates a console. -->
     <OutputType>Exe</OutputType>

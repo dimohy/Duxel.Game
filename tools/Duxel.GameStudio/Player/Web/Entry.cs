@@ -1,5 +1,5 @@
 using System.Numerics;
-using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.JavaScript;
 using System.Text;
 using System.Text.Json;
@@ -14,16 +14,49 @@ namespace StudioPlayer;
 
 internal static partial class Entry
 {
+    [UnmanagedCallersOnly(EntryPoint = "duxel_Game_Flush")]
+    private static void NativeFlush()
+    {
+        try { Flush(); }
+        catch (Exception error) { BrowserBridge.Report(error); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "duxel_Game_Observe")]
+    private static void NativeObserve()
+    {
+        try { BrowserBridge.ReturnText(Observe()); }
+        catch (Exception error) { BrowserBridge.Report(error); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "duxel_Game_Contact")]
+    private static int NativeContact(int id, int phase, double x, double y, double milliseconds)
+    {
+        try { return Contact(id, phase, x, y, milliseconds) ? 1 : 0; }
+        catch (Exception error) { BrowserBridge.Report(error); return 0; }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "duxel_Game_CancelContacts")]
+    private static void NativeCancelContacts()
+    {
+        try { CancelContacts(); }
+        catch (Exception error) { BrowserBridge.Report(error); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "duxel_Game_DisplayChanged")]
+    private static void NativeDisplayChanged(int fullscreen)
+    {
+        try { DisplayChanged(fullscreen != 0); }
+        catch (Exception error) { BrowserBridge.Report(error); }
+    }
+
     private static GameSession? _session;
     private static readonly string Saves = Path.Combine(AppContext.BaseDirectory, "Saves");
     private static readonly Dictionary<string, (long Size, DateTime Time)> Saved = [];
 
-    public static async Task Main()
+    public static void Main()
     {
-        var assembly = Assembly.GetExecutingAssembly();
-        await BrowserApp.MountAssetsAsync(assembly);
-        using var data = assembly.GetManifestResourceStream("game.scene")
-            ?? throw new InvalidDataException("The compiled game scene is missing.");
+        BrowserApp.Initialize();
+        using var data = BrowserApp.OpenResource("game.scene");
         var scene = CompiledScene.Decode(data);
         Restore();
         var game = new global::Game
@@ -32,6 +65,7 @@ internal static partial class Entry
             HasGameIcon = HasGameIcon,
             FlushSaves = Flush
         };
+        game.Input.Touch.Enable(TouchDevice());
         game.Display.BindBrowser(Fullscreen);
         var session = game.Open(scene, Bindings(), Saves);
         _session = session;
@@ -75,7 +109,6 @@ internal static partial class Entry
         }
     }
 
-    [JSExport]
     internal static void Flush()
     {
         if (_session == null) return;
@@ -104,7 +137,6 @@ internal static partial class Entry
     }
 
     // Like Studio play tests, only expose the numeric observations volunteered by the game.
-    [JSExport]
     internal static string Observe()
     {
         if (_session?.Simulation is not GameScript game) return "{}";
@@ -124,7 +156,22 @@ internal static partial class Entry
         return Encoding.UTF8.GetString(output.GetBuffer(), 0, (int)output.Length);
     }
 
-    [JSExport]
+    [JSImport("globalThis.duxelPlayer.touchDevice")]
+    private static partial bool TouchDevice();
+
+    internal static bool Contact(int id, int phase, double x, double y, double milliseconds)
+    {
+        if (_session?.Simulation is not GameScript game) return false;
+        var touch = game.Input.Touch;
+        if (!touch.Enabled && phase == (int)GameTouchPhase.Down) touch.Enable();
+        return touch.ContactPoint(id, (GameTouchPhase)phase, new((float)x, (float)y), milliseconds);
+    }
+
+    internal static void CancelContacts()
+    {
+        if (_session?.Simulation is GameScript game) game.Input.Touch.Cancel();
+    }
+
     internal static void DisplayChanged(bool fullscreen)
     {
         if (_session?.Simulation is GameScript game)

@@ -5,6 +5,8 @@ public sealed class Game : GameScript
 {
     private long _ticks;
 
+    public override void Start() => Input.Touch.Layout = GameTouchLayout.Direct;
+
     public override bool Update(GameTick tick, GameInput input)
     {
         _ticks++;

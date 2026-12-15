@@ -10,6 +10,8 @@ public sealed partial class Game
     private bool _lost;
     private bool Won => _time == Dawn;
     private string SaveFile => Path.Combine(SaveDirectory, "Watch.sav");
+    private static GameTouchButton[] RuleButtons => [new("Sunset", GameButtons.Pause)];
+    private const string TouchHelp = "Tap to gather. Hold to build.";
     private string Help => "Left  Gather     •     Right  Build     •     R  Reset view";
     private float Night => Math.Clamp(Math.Min(_time - Dusk + 600, Dawn - _time) / 600f, 0, 1);
 

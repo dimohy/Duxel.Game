@@ -18,6 +18,16 @@ public sealed class MeshBuilder
         _indices.Clear();
     }
 
+    internal void Append(UiMeshGeometry geometry, Vector3 translation)
+    {
+        var offset = (uint)_vertices.Count;
+        _vertices.EnsureCapacity(_vertices.Count + geometry.Vertices.Length);
+        _indices.EnsureCapacity(_indices.Count + geometry.Indices.Length);
+        foreach (ref readonly var vertex in geometry.Vertices)
+            _vertices.Add(vertex with { Position = vertex.Position + translation });
+        foreach (var index in geometry.Indices) _indices.Add(index + offset);
+    }
+
     public void Triangle(Vector3 a, Vector3 b, Vector3 c, UiColor? tint = null)
     {
         var color = tint ?? White;

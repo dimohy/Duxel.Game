@@ -26,6 +26,7 @@ public sealed partial class Game : GameScript
 
     public override void Start()
     {
+        Input.Touch.Layout = new([new("Rotate", GameButtons.Primary), new("Reset", GameButtons.Reset)], movement: false);
         _selector = Scene.Find("Selector") ?? throw new InvalidDataException("The scene needs a Selector.");
         _initial = (int[])_tiles.Clone();
         Connect();

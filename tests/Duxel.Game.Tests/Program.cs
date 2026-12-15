@@ -20,6 +20,7 @@ internal static partial class Program
         RuntimeTests();
         ScriptTests();
         GamepadTests();
+        TouchTests();
         GraphicsTests();
         MeshTests();
         VoxelTests();

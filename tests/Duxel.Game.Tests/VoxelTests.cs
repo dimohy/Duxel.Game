@@ -88,6 +88,35 @@ internal static partial class Program
         Check(stats is { DrawnChunks: 1, RebuiltChunks: 0, Quads: 12 } && batch.Triangles == 24 && builds == world.MeshBuilds,
             "Cull before building an offscreen chunk and reuse unchanged geometry");
 
+        var grouped = new VoxelWorld(palette);
+        grouped[-1, 0, 0] = 1;
+        grouped[0, 0, 0] = 1;
+        grouped[16, 0, 0] = 2;
+        grouped[63, 0, 0] = 1;
+        grouped[64, 0, 0] = 2;
+        grouped[900, 0, 0] = 1;
+        var view = Camera3D.Perspective(new(0, 0, 800, 600), new(32, 10, 112), new(32, 0, 0));
+        (VoxelDrawStats stats, int submitted) RenderRegions()
+        {
+            var pass = new MeshBatch();
+            pass.Begin(view, Lighting3D.Daylight);
+            var result = grouped.DrawRegions(pass, Matrix4x4.Identity);
+            Check(pass.Triangles == result.Quads * 2, "Preserve region triangles");
+            return (result, pass.Submitted);
+        }
+        Check(RenderRegions() == (new VoxelDrawStats(5, 5, 26, 26), 3), "Batch neighbors and cull distant regions");
+        Check(RenderRegions() == (new VoxelDrawStats(5, 0, 26, 26), 3), "Reuse grouped meshes across frames");
+        grouped[-1, 0, 0] = 0;
+        grouped.ReplaceChunk(new(4, 0, 0), []);
+        Check(RenderRegions() == (new VoxelDrawStats(3, 2, 18, 18), 1), "Unload empty regions, expose both boundaries");
+        grouped.SetPalette([palette[1], palette[1]]);
+        Check(RenderRegions().stats.RebuiltChunks == 2, "Rebuild only chunks using a changed material in a visible region");
+        grouped[15, 0, 0] = 2;
+        grouped.GetMesh(default);
+        Check(RenderRegions() == (new VoxelDrawStats(3, 1, 22, 22), 1), "Direct mesh reads do not clear region invalidation");
+        grouped.ReplaceChunk(new(-1, 0, 0), [.. Enumerable.Repeat((byte)1, 4096)]);
+        Check(RenderRegions() == (new VoxelDrawStats(4, 2, 1556, 28), 2), "Stream a new negative region after drawing");
+
         var colors = new VoxelWorld(palette);
         colors[0, 0, 0] = 1;
         colors[16, 0, 0] = 2;

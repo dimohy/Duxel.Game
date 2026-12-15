@@ -1,4 +1,3 @@
-#if NET9_0_OR_GREATER
 using System.Text;
 
 namespace Duxel.Game;
@@ -40,4 +39,3 @@ public sealed class GameChannel : IAsyncDisposable
         return _stream?.DisposeAsync() ?? default;
     }
 }
-#endif

@@ -2,15 +2,19 @@
 
 [한국어](web.ko.md) · [Studio guide](studio.md) · [Connect an MCP client](agent-games.md)
 
-**Web** builds your C# game, scene and assets for .NET 11 WebAssembly and opens the game in a browser. [Duxel](https://github.com/dimohy/Duxel/blob/v0.4.790/docs/browser.md) selects WebGPU first and falls back to WebGL 2 if initialization fails. Compare [Moatteul](https://moa.slogs.dev/play/) with its [WebGL 2 compatibility mode](https://moa.slogs.dev/play/?renderer=webgl2).
+**Web** builds your C# game, scene and assets with CoreCLR NativeAOT and opens the game in a browser. [Duxel](https://github.com/dimohy/Duxel/blob/v0.5.0/docs/browser.md) selects WebGPU first and falls back to WebGL 2 if initialization fails. Compare [Moatteul](https://moa.slogs.dev/play/) with its [WebGL 2 compatibility mode](https://moa.slogs.dev/play/?renderer=webgl2).
 
-Extract the [Studio 0.4.790 ZIP](https://github.com/dimohy/Duxel.Game/releases/download/v0.4.790/Duxel.Studio-0.4.790.zip) and run `dotnet Duxel.GameStudio.dll` on a machine with the .NET 11 SDK. Keep the bundled `PlayerPackages` folder next to Studio for desktop and web exports. The 0.4.786 tool on NuGet.org predates the Web button.
+Extract the [Studio 0.5.0 ZIP](https://github.com/dimohy/Duxel.Game/releases/download/v0.5.0/Duxel.Studio-0.5.0.zip) and run `dotnet Duxel.GameStudio.dll` on a machine with the .NET 11 SDK. Keep the bundled `PlayerPackages` folder next to Studio for desktop and web exports.
+
+Alternatively, run `dotnet tool install Duxel.GameStudio --version 0.5.0 --tool-path ./.tools` and start `./.tools/duxel-studio`. For web export, use Windows x64 and .NET SDK 11.0.101. Run `dotnet workload install wasm-tools` with that SDK to install the 11.0.1 tools. Games target `net11.0`. Only the final web compilation uses the .NET 12 development compiler and NativeAOT runtime from Microsoft’s public development feed. The first build needs network access.
 
 ## Try a game
 
-1. [Build Studio](#build-studio-from-source), press **Ctrl+N** and choose **Tidekeep**. Use **Ctrl+O** for an existing C# project.
+1. Start Studio, press **Ctrl+N** and choose **Tidekeep**. Use **Ctrl+O** for an existing C# project.
 2. Save with **Ctrl+S**, then select **Web** on the toolbar. Look for the globe icon in a narrow window. Studio opens a loopback preview in your default browser. The server stops when you close the project.
 3. Left-click to remove a block and right-click to place one. Press **X** to walk with **WASD** and jump with **Space**. Press **F5** to save the map, refresh the page and press **F9** to restore it.
+
+On touchscreens, drag the left stick to move and tap an action on the right. In games with camera controls, drag an empty area to look around. Configure movement, camera input, labels and actions per screen with [GameTouchLayout](../src/Duxel.Game/Runtime/GameTouchControls.cs). Extra actions appear in the expandable menu.
 
 | Goal | Files |
 | --- | --- |
@@ -22,11 +26,11 @@ Opening the published `index.html` from disk redirects to the adjacent `preview.
 
 ## Build Studio from source
 
-Use the .NET 11 SDK selected by [global.json](../global.json) and the [Duxel 0.4.790 source](https://github.com/dimohy/Duxel/tree/v0.4.790). This example assumes the latter is at `../Duxel`. Run these commands in PowerShell 7 at the Duxel.Game repository root. See the [editor prerequisites](../README.md#try-the-editor) for platform requirements.
+Use the .NET 11 SDK selected by [global.json](../global.json) and the [Duxel 0.5.0 source](https://github.com/dimohy/Duxel/tree/v0.5.0). This example assumes the latter is at `../Duxel`. Run these commands in PowerShell 7 at the Duxel.Game repository root. See the [editor prerequisites](../README.md#try-the-editor) for platform requirements.
 
 ```powershell
 $ErrorActionPreference = "Stop"
-$feed = (New-Item -ItemType Directory -Force artifacts/duxel-0.4.790).FullName
+$feed = (New-Item -ItemType Directory -Force artifacts/duxel-0.5.0).FullName
 $studio = "artifacts/studio-browser/Studio"
 foreach ($id in "Duxel.App", "Duxel.Windows.App", "Duxel.Linux.App", "Duxel.Browser.App") {
     dotnet pack "../Duxel/src/$id" -c Release -o $feed
@@ -35,7 +39,7 @@ foreach ($id in "Duxel.App", "Duxel.Windows.App", "Duxel.Linux.App", "Duxel.Brow
 dotnet publish tools/Duxel.GameStudio -c Release -o $studio "-p:RestoreAdditionalProjectSources=$feed"
 if ($LASTEXITCODE) { throw "Studio" }
 New-Item -ItemType Directory -Force "$studio/PlayerPackages" | Out-Null
-Copy-Item "$feed/Duxel.*.0.4.790.nupkg" "$studio/PlayerPackages/"
+Copy-Item "$feed/Duxel.*.0.5.0.nupkg" "$studio/PlayerPackages/"
 dotnet "$studio/Duxel.GameStudio.dll"
 ```
 

@@ -5,6 +5,8 @@ public sealed partial class Game
     private readonly record struct Change(VoxelCoord Cell, byte Before, byte After);
     private readonly Stack<Change> _undo = [], _redo = [];
     private string SaveFile => Path.Combine(SaveDirectory, "Harbor.dxv");
+    private static GameTouchButton[] RuleButtons => [new("Undo", GameButtons.Undo), new("Redo", GameButtons.Redo)];
+    private const string TouchHelp = "Tap to remove. Hold to place.";
     private string Help => "Left  Remove     •     Right  Place     •     Z / Y  Undo / Redo";
     private float Night => 0;
 

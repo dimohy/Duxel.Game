@@ -1,4 +1,3 @@
-#if NET9_0_OR_GREATER
 using System.Collections.Concurrent;
 using System.Net.WebSockets;
 using System.Security.Cryptography;
@@ -142,4 +141,3 @@ internal sealed class GameSocket : IAsyncDisposable
         }
     }
 }
-#endif

@@ -90,7 +90,11 @@ internal static partial class Program
                 web.GetProperty("target").GetString() == "web" && index == Path.Combine(root, "index.html") &&
                 File.Exists(index) && File.Exists(Path.Combine(root, "duxel", "duxel.js")) &&
                 File.Exists(Path.Combine(root, "ThirdParty", "DotNet-NOTICES.txt")) &&
-                Directory.EnumerateFiles(Path.Combine(root, "_framework"), "*.wasm").Any(),
+                web.GetProperty("webAot").GetBoolean() &&
+                File.Exists(Path.Combine(root, "_framework", "duxel.assets")) &&
+                Directory.EnumerateFiles(Path.Combine(root, "_framework"), "*.wasm").Select(Path.GetFileName)
+                    .SequenceEqual(["dotnet.native.wasm"]) &&
+                !Directory.EnumerateFiles(root, "*.dll", SearchOption.AllDirectories).Any(),
                 $"Publish {project} with the WebAssembly runtime, HTML, modules and notices");
             var again = await Call(client, "game_publish", new { project, revision, target = "web" });
             Check(again.GetProperty("cached").GetBoolean() && again.GetProperty("indexHtml").GetString() == index,

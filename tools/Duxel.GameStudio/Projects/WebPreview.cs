@@ -16,10 +16,19 @@ internal sealed class WebPreview : IDisposable
 
     public static void Validate(string root)
     {
-        foreach (var file in new[] { "index.html", "preview.html", "game.js", "duxel/duxel.js", "duxel/duxel.css", "_framework/dotnet.js" })
+        string[] modules = ["dotnet.js", "dotnet.runtime.js", "dotnet.native.js", "dotnet.native.wasm", "duxel.assets", "icudt.dat"];
+        string[] assets = ["index.html", "preview.html", "game.js", "duxel/duxel.js", "duxel/duxel.css", "duxel/assets.js"];
+        foreach (var file in assets.Concat(modules.Select(module => "_framework/" + module)))
             if (!File.Exists(Path.Combine(root, file))) throw new InvalidDataException($"Missing web player file: {file}.");
-        if (!Directory.EnumerateFiles(Path.Combine(root, "_framework"), "*.wasm").Any())
-            throw new InvalidDataException("The WebAssembly runtime is missing.");
+        var framework = Path.Combine(root, "_framework");
+        var expected = modules.Concat(modules.Select(module => module + ".br")).ToHashSet(StringComparer.Ordinal);
+        if (Directory.EnumerateFiles(framework, "*", SearchOption.AllDirectories)
+            .Any(file => !expected.Contains(Path.GetRelativePath(framework, file))))
+            throw new InvalidDataException("Unexpected files in the native web player.");
+        using var wasm = File.OpenRead(Path.Combine(framework, "dotnet.native.wasm"));
+        Span<byte> header = stackalloc byte[8];
+        wasm.ReadExactly(header);
+        if (!header.SequenceEqual("\0asm\u0001\0\0\0"u8)) throw new InvalidDataException("Invalid native WebAssembly module.");
     }
 
     public WebPreview(PlayerBuild build, string projectFolder)

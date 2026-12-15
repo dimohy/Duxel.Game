@@ -38,7 +38,16 @@ public sealed partial class VoxelWorld
     {
         public readonly byte[] Blocks = new byte[Volume];
         public int Count;
-        public bool Dirty = true;
+        public Region? Region;
+        public bool Dirty
+        {
+            get;
+            set
+            {
+                field = value;
+                if (value && Region != null) Region.Dirty = true;
+            }
+        } = true;
         public VoxelMesh Mesh;
     }
 
@@ -113,6 +122,7 @@ public sealed partial class VoxelWorld
         {
             if (material == 0) return false;
             _chunks.Add(key, chunk = new());
+            TrackRegion(key, chunk);
         }
 
         int i = Index(cell);
@@ -124,7 +134,7 @@ public sealed partial class VoxelWorld
         int delta = material == 0 ? -1 : 1;
         BlockCount += delta;
         chunk.Count += delta;
-        if (chunk.Count == 0) _chunks.Remove(key);
+        if (chunk.Count == 0) RemoveChunk(key, chunk);
 
         if ((cell.X & Mask) == 0) Touch(new(key.X - 1, key.Y, key.Z), i + Mask);
         if ((cell.X & Mask) == Mask) Touch(new(key.X + 1, key.Y, key.Z), i - Mask);
@@ -155,7 +165,7 @@ public sealed partial class VoxelWorld
         int count = blocks.Length - blocks.Count((byte)0);
         if (previous == null && count == 0) return false;
         BlockCount += count - (previous?.Count ?? 0);
-        if (count == 0) _chunks.Remove(chunk);
+        if (count == 0) RemoveChunk(chunk, previous!);
         else
         {
             var data = previous ?? new Chunk();
@@ -163,6 +173,7 @@ public sealed partial class VoxelWorld
             data.Count = count;
             data.Dirty = true;
             _chunks[chunk] = data;
+            if (previous == null) TrackRegion(chunk, data);
         }
         // Only a shared face can have exposed or hidden geometry.
         Touch(new(chunk.X - 1, chunk.Y, chunk.Z));

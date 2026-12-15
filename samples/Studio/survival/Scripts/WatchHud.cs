@@ -10,7 +10,8 @@ public sealed partial class Game
         float width = Math.Min(w - 16, 480);
         if (width < 130 || Viewport.Height < 200) return;
         float x = (w - width) / 2;
-        float y = ended ? Viewport.Height * .44f : w >= 1000 ? 20 : w > 330 ? 96 : 8;
+        float y = ended ? Viewport.Height * .44f : w >= 1000 ? 20 :
+            w > 330 && (!Input.Touch.Enabled || Viewport.Height >= 500) ? 96 : 8;
         int remaining = Math.Max(0, (_time < Dusk ? Dusk : Dawn) - _time + 59) / 60;
         string phase = _time < Dusk ? "DUSK" : "DAWN";
         int fuel = _time < Dusk ? 3 : Math.Max(0, (Dawn - 1 - _time) / Burn);
@@ -18,7 +19,7 @@ public sealed partial class Game
         {
             _ when _wall.Count < Required => "Gather 6 blocks, then place 3 to build a wall",
             _ when _stock < fuel => "Gather extra blocks to fuel the beacon",
-            < Dusk - 600 => "Ready   /   P to skip to sunset",
+            < Dusk - 600 => Input.Touch.Enabled ? "Ready   /   Tap … then Sunset" : "Ready   /   P to skip to sunset",
             < Dusk => "Ready for nightfall   /   Keep 3 supplies",
             _ => "Beacon lit   /   Hold out until dawn"
         };
@@ -26,7 +27,7 @@ public sealed partial class Game
         if (ended)
         {
             title = Won ? "RESCUED AT DAWN" : _wall.Count < Required ? "THE WALL FELL" : "THE BEACON WENT DARK";
-            goal = "R   New watch      /      F9   Restore save";
+            goal = Input.Touch.Enabled ? "Tap … to reset or load your save" : "R   New watch      /      F9   Restore save";
         }
         var accent = Rgb(_lost ? 0xff9876U : Won ? 0x86f4d1U : 0xffd783U);
         draw.AddRectFilledRounded(new(x, y, width, 66), Rgb(0x0b2037, 243), ui.WhiteTextureId, 13, Viewport);

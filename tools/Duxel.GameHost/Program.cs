@@ -1,20 +1,19 @@
 using System.Net;
-using System.Reflection;
-using System.Runtime.Loader;
 using System.Security.Cryptography.X509Certificates;
 using Duxel.Game.Server;
 
+if (args is ["--version"])
+{
+    Console.WriteLine(typeof(Program).Assembly.GetName().Version?.ToString(3));
+    return;
+}
 var builder = WebApplication.CreateBuilder(args);
 string Required(string name) => builder.Configuration[name] ?? throw new ArgumentException("Missing --" + name);
 string root = Path.GetFullPath(Required("data"));
 if (builder.Configuration["games"] != null)
     throw new ArgumentException("Install one game per process. Use --instance name --game module.dll.");
 string id = Required("instance");
-string file = Path.GetFullPath(Required("game"));
-var context = new ModuleContext(file);
-Type type = context.LoadFromAssemblyPath(file).GetExportedTypes()
-    .Single(t => !t.IsAbstract && typeof(IServerGame).IsAssignableFrom(t));
-var game = (IServerGame)Activator.CreateInstance(type)!;
+var game = ServerGameModule.Load(Required("game"));
 
 // Administrative commands never listen on a port or start a game loop.
 switch (builder.Configuration["operation"] ?? "serve")
@@ -56,20 +55,4 @@ finally
 {
     stop.Cancel();
     await app.StopAsync();
-}
-
-internal sealed class ModuleContext(string file) : AssemblyLoadContext
-{
-    private readonly AssemblyDependencyResolver _resolver = new(file);
-    protected override Assembly? Load(AssemblyName name)
-    {
-        if (name.Name == typeof(IServerGame).Assembly.GetName().Name) return typeof(IServerGame).Assembly;
-        var path = _resolver.ResolveAssemblyToPath(name);
-        return path == null ? null : LoadFromAssemblyPath(path);
-    }
-    protected override nint LoadUnmanagedDll(string name)
-    {
-        var path = _resolver.ResolveUnmanagedDllToPath(name);
-        return path == null ? 0 : LoadUnmanagedDllFromPath(path);
-    }
 }

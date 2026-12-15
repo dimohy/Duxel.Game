@@ -1,4 +1,4 @@
-// Usage: node tests/Test-StudioBrowser.cjs path/to/Duxel.GameStudio.dll new-output-directory
+// Usage: node tests/Test-StudioBrowser.cjs path/to/Duxel.GameStudio.dll new-output-directory [previous-output-directory]
 const assert = require("node:assert/strict");
 const { once } = require("node:events");
 const { pathToFileURL } = require("node:url");
@@ -11,7 +11,8 @@ const { chromium, firefox, webkit } = require("playwright-core");
 
 const studio = path.resolve(process.argv[2]);
 const root = path.resolve(process.argv[3]);
-const workspace = path.join(root, "Studio workspace");
+const previous = process.argv[4] && path.resolve(process.argv[4]);
+const workspace = path.join(previous || root, "Studio workspace");
 const invoke = (...args) => execFileSync("dotnet", [studio, ...args],
     { encoding: "utf8", windowsHide: true, timeout: 960000 }).trim();
 const options = { timeout: 30000 };
@@ -66,6 +67,57 @@ async function standalone({ browser, output }, project, build) {
     } finally { await page.close(); }
 }
 
+// The default viewport is in CSS pixels. Use separate contacts for the stick, look and jump.
+async function touchTest(browser, url, output, watch) {
+    const context = await browser.newContext({
+        viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3
+    });
+    const phone = await context.newPage();
+    watch(phone);
+    const client = await context.newCDPSession(phone);
+    const send = (type, ...points) => client.send("Input.dispatchTouchEvent", {
+        type: "touch" + type, touchPoints: points.map(([id, x, y]) => ({ id, x, y }))
+    });
+    try {
+        await phone.goto(url, { waitUntil: "domcontentloaded" });
+        await phone.waitForFunction(() => window.duxel?.observe && duxel.stats.frames >= 3, null, options);
+        const state = () => phone.evaluate(() => duxel.observe().state);
+        await phone.touchscreen.tap(273, 795); // View
+        await phone.waitForFunction(() => duxel.observe().state.walking && duxel.observe().state.grounded, null, options);
+        const start = await state();
+        const stick = [1, 71, 733], look = [2, 201, 448], jump = [3, 342, 789];
+        await send("Start", stick);
+        await send("Start", stick, look);
+        await send("Move", stick, [2, 252, 427]);
+        await phone.waitForFunction(before => {
+            const now = duxel.observe().state;
+            return Math.abs(now.yaw - before.yaw) > .04 &&
+                Math.hypot(now.playerX - before.playerX, now.playerZ - before.playerZ) > .1;
+        }, start, options);
+        await send("Start", stick, [2, 252, 427], jump);
+        await phone.waitForFunction(() => duxel.observe().state.verticalSpeed > 0, null, options);
+        await send("Cancel");
+        await phone.waitForFunction(() => duxel.observe().state.grounded, null, options);
+        const stop = await state();
+        await phone.waitForTimeout(200);
+        const still = await state();
+        assert.equal(still.playerX, stop.playerX, "Stick remained active after cancel");
+        assert.equal(still.playerZ, stop.playerZ);
+        assert.equal(still.edits, start.edits, "Camera drag modified a block");
+        await phone.setViewportSize({ width: 844, height: 390 });
+        await phone.waitForFunction(() => duxel.stats.size[0] > duxel.stats.size[1], null, options);
+        await phone.touchscreen.tap(800, 270); // Next
+        await phone.waitForFunction(material => duxel.observe().state.material !== material, still.material, options);
+        await verifyRenderer(phone);
+        console.log("PASS Tidekeep touch movement, camera, jump, cancel and rotation");
+    } catch (error) {
+        await phone.screenshot({ path: path.join(output, "touch-failed.png") });
+        throw error;
+    } finally {
+        await context.close();
+    }
+}
+
 async function preview(suite, project, starter, play) {
     const { browser, output, reuse } = suite;
     const folder = path.join(workspace, project);
@@ -76,13 +128,22 @@ async function preview(suite, project, starter, play) {
     assert.equal(build.cached, reuse);
     const root = build.directoryPath;
     assert.equal(build.indexHtml, path.join(root, "index.html"));
+    assert.equal(build.webAot, true);
     const files = fs.readdirSync(root, { recursive: true });
+    const modules = files.filter(f => f.endsWith(".wasm"));
+    assert.deepEqual(modules, [path.join("_framework", "dotnet.native.wasm")]);
+    assert(!files.some(f => /\.(dll|pdb|webcil|exe)(\.gz|\.br)?$/i.test(f)), "Unexpected managed or desktop output");
+    const bundle = fs.readFileSync(path.join(root, "_framework", "duxel.assets"));
+    assert.equal(bundle.toString("ascii", 0, 4), "DXA1");
+    const wasm = new WebAssembly.Module(fs.readFileSync(path.join(root, modules[0])));
+    const exports = WebAssembly.Module.exports(wasm).filter(e => e.kind === "function").map(e => e.name);
+    for (const name of ["duxel_Host_Frame", "duxel_Host_Compose", "duxel_Game_Contact", "duxel_Game_CancelContacts", "duxel_Game_Observe"])
+        assert(exports.includes(name), "Missing native export " + name);
     for (const file of ["index.html", "game.js", "duxel/duxel.js", "_framework/dotnet.js",
         "ThirdParty/Duxel.LICENSE.txt", "ThirdParty/Duxel.NOTICE.txt",
         "ThirdParty/DotNet-LICENSE.txt", "ThirdParty/DotNet-NOTICES.txt", "Duxel.Game.NOTICE.txt"])
         assert(fs.existsSync(path.join(root, file)), "Missing " + file);
-    assert(files.some(f => f.endsWith(".wasm")));
-    assert(!files.some(f => /\.(cs|csproj|yaml|pfx|exe|dll|pdb)(\.gz|\.br)?$/i.test(f)), "Desktop or source files in public output");
+    assert(!files.some(f => /\.(cs|csproj|yaml|pfx)(\.gz|\.br)?$/i.test(f)), "Desktop or source files in public output");
 
     await standalone(suite, project, build);
     // Subscribe to stdout synchronously after spawn. A cached preview can start before a browser opens a tab.
@@ -155,6 +216,8 @@ async function preview(suite, project, starter, play) {
             return page;
         }
         await play({ page, observe, wait, press, ready, snap, reopen });
+        if (project === "Tidekeep" && browser.browserType() === chromium)
+            await touchTest(browser, preview.url + query, output, watch);
         assert.equal(await page.evaluate(() => duxel.stats.renderer.missing), 0);
         await verifyRenderer(page);
         assert.equal(errors.length, 0, errors.slice(0, 5).join("\n"));
@@ -177,10 +240,11 @@ async function preview(suite, project, starter, play) {
 async function run() {
     const channels = (process.env.DUXEL_BROWSER || "chrome").split(",");
     assert(channels.every(name => ["chrome", "msedge", "firefox", "webkit"].includes(name)), "Unknown browser");
-    assert(!fs.existsSync(workspace), "Choose a fresh output directory");
+    assert(!fs.existsSync(root) || fs.readdirSync(root).length === 0, "Choose a fresh output directory");
+    if (previous) assert(fs.existsSync(workspace), "The previous output has no Studio workspace");
     // Export only once and require each subsequent engine to use the cached project output.
     for (const [index, name] of channels.entries())
-        await exercise(name, channels.length === 1 ? root : path.join(root, name), index > 0);
+        await exercise(name, channels.length === 1 ? root : path.join(root, name), !!previous || index > 0);
 }
 
 async function exercise(channel, output, reuse) {
