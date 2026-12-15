@@ -4,7 +4,7 @@
 
 Duxel.Game은 Windows와 Linux에서 C#으로 2D·3D 게임을 만드는 엔진입니다. **Duxel Studio**에서 장면을 편집하고 C#으로 게임 규칙을 작성해 바로 실행할 수 있습니다. AI 에이전트도 MCP로 같은 프로젝트를 다룰 수 있습니다. 복셀 섬이나 회로 퍼즐을 고쳐 보고 NativeAOT 실행 파일을 만들어 보세요.
 
-**[브라우저에서 게임 실행하기](docs/web.ko.md)** · [Studio 0.5.0](https://github.com/dimohy/Duxel.Game/releases/download/v0.5.0/Duxel.Studio-0.5.0.zip)에서 프로젝트를 열고 **Web**을 누르세요. 웹으로 내보낼 때는 Windows x64와 .NET 11의 wasm-tools가 필요합니다. 브라우저에서는 네이티브 WebAssembly와 WebGPU 또는 WebGL 2로 실행합니다. [모아뜰](https://moa.slogs.dev/play/)에서 브라우저와 Windows 플레이어가 같은 마을을 탐험합니다.
+**[브라우저에서 게임 실행하기](docs/web.ko.md)** · [Studio 0.5.2](https://github.com/dimohy/Duxel.Game/releases/download/v0.5.2/Duxel.Studio-0.5.2.zip)에서 프로젝트를 열고 **Web**을 누르세요. 웹으로 내보낼 때는 Windows x64와 .NET 11의 wasm-tools가 필요합니다. 브라우저에서는 네이티브 WebAssembly와 WebGPU 또는 WebGL 2로 실행합니다. [모아뜰](https://moa.slogs.dev/play/)에서 브라우저와 Windows 플레이어가 같은 마을을 탐험합니다.
 
 ![우편물을 실은 글라이더가 금빛 고리를 지나 하늘에 떠 있는 섬으로 향하는 윈드포스트 표지 그림](docs/images/duxel-game.png)
 
@@ -163,6 +163,12 @@ dotnet run --project tests/Duxel.Game.Tests -c Release
 ```
 
 [C# 개발 안내](docs/runtime.ko.md)에서 창을 열지 않고 [입력을 기록하고 재생하는 예제](docs/runtime.ko.md#입력-기록과-재생)와 [그래픽·오디오 검증 방법](docs/runtime.ko.md#검증-방법)을 확인하세요.
+
+## 버전별 변경 사항
+
+- [0.5.2](https://github.com/dimohy/Duxel.Game/releases/tag/v0.5.2)에서 Duxel 0.5.2를 적용했습니다. VSync를 끈 웹 플레이어는 화면 새로 고침을 기다리지 않고 다음 프레임을 그립니다. 테스트 명령과 상태 조회 기능은 검증용 빌드에만 들어갑니다.
+- 0.5.0부터 .NET 11을 사용합니다. Studio에서 WebGPU와 WebGL 2를 지원하는 웹 플레이어를 내보낼 수 있습니다. GameHost는 데스크톱과 브라우저에서 접속한 플레이어를 같은 게임에 연결합니다.
+- [0.4 계열의 변경 사항](https://github.com/dimohy/Duxel.Game/releases/tag/v0.4.790)
 
 ## 라이선스
 

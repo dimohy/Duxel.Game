@@ -4,7 +4,7 @@
 
 **Web** builds your C# game, scene and assets with CoreCLR NativeAOT and opens the game in a browser. [Duxel](https://github.com/dimohy/Duxel/blob/main/docs/browser.md) selects WebGPU first and falls back to WebGL 2 if initialization fails. Compare [Moatteul](https://moa.slogs.dev/play/) with its [WebGL 2 compatibility mode](https://moa.slogs.dev/play/?renderer=webgl2).
 
-Extract the [Studio 0.5.0 ZIP](https://github.com/dimohy/Duxel.Game/releases/download/v0.5.0/Duxel.Studio-0.5.0.zip) and run `dotnet Duxel.GameStudio.dll` on a machine with the .NET 11 SDK. Keep the bundled `PlayerPackages` folder next to Studio for desktop and web exports.
+Extract the [Studio 0.5.2 ZIP](https://github.com/dimohy/Duxel.Game/releases/download/v0.5.2/Duxel.Studio-0.5.2.zip) and run `dotnet Duxel.GameStudio.dll` on a machine with the .NET 11 SDK. Keep the bundled `PlayerPackages` folder next to Studio for desktop and web exports.
 
 Alternatively, run `dotnet tool install Duxel.GameStudio --version 0.5.2 --tool-path ./.tools` and start `./.tools/duxel-studio`. For web export, use Windows x64 and .NET SDK 11.0.101. Run `dotnet workload install wasm-tools` with that SDK to install the 11.0.1 tools. Games target `net11.0`. Only the final web compilation uses the .NET 12 development compiler and NativeAOT runtime from Microsoft’s public development feed. The first build needs network access.
 
