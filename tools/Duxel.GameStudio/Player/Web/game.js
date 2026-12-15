@@ -138,8 +138,19 @@ async function saves(project, korean) {
 }
 
 export async function play(project, canvas, status, korean) {
+    const displayChanged = () => entry.DisplayChanged(document.fullscreenElement === document.documentElement);
     globalThis.duxelPlayer = {
         ...await saves(project, korean), pad,
+        async fullscreen(enabled) {
+            try {
+                if (enabled) await document.documentElement.requestFullscreen();
+                else if (document.fullscreenElement) await document.exitFullscreen();
+            } catch (e) {
+                console.warn("Browser fullscreen unavailable", e.message);
+            } finally {
+                displayChanged();
+            }
+        },
         finished() {
             const button = document.createElement("button");
             button.textContent = korean ? "다시 시작" : "Play again";
@@ -150,6 +161,7 @@ export async function play(project, canvas, status, korean) {
     };
     const host = await start(canvas, status);
     const entry = host.exports.StudioPlayer.Entry;
+    document.addEventListener("fullscreenchange", displayChanged);
     document.addEventListener("visibilitychange", () => { if (document.hidden) entry.Flush(); });
     if (new URLSearchParams(location.search).has("inspect"))
         window.duxel.observe = () => JSON.parse(entry.Observe());

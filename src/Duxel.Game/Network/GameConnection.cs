@@ -27,7 +27,7 @@ public sealed class GameProfile
             try
             {
                 var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-                if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+                if (!OperatingSystem.IsWindows() && !OperatingSystem.IsBrowser()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
                 using (var file = new FileStream(temp, options)) file.Write(RandomNumberGenerator.GetBytes(32));
                 try { File.Move(temp, path); }
                 catch (IOException) when (File.Exists(path)) { } // Another local client created the profile.
@@ -43,10 +43,12 @@ public sealed class GameProfile
         [.. _key, 0xff, (byte)version, (byte)(version >> 8), .. Encoding.ASCII.GetBytes(instance)];
 }
 
-/// <summary>Multiplex independent game requests on a single authenticated QUIC connection.</summary>
+/// <summary>Multiplex independent game requests on QUIC or an explicitly selected browser socket.</summary>
 public sealed class GameConnection : IAsyncDisposable
 {
-    private readonly QuicConnection _transport;
+    private readonly QuicConnection? _transport;
+    private readonly GameSocket? _socket;
+    private GameConnection(GameSocket socket) => _socket = socket;
     private GameConnection(QuicConnection transport) => _transport = transport;
     [System.Runtime.Versioning.SupportedOSPlatformGuard("linux")]
     [System.Runtime.Versioning.SupportedOSPlatformGuard("windows")]
@@ -57,13 +59,26 @@ public sealed class GameConnection : IAsyncDisposable
         string certificateSha256, CancellationToken ct = default) =>
         ConnectAsync(host, port, instance, profile, certificateSha256, 1, ct);
 
+    private static void Validate(string instance, ushort protocolVersion)
+    {
+        if (protocolVersion == 0) throw new ArgumentOutOfRangeException(nameof(protocolVersion));
+        if (instance.Length is 0 or > 40 || !instance.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-'))
+            throw new ArgumentException("Use a game instance name.");
+    }
+
+    /// <summary>Use a trusted WSS endpoint, or WS on loopback. QUIC never silently changes transport.</summary>
+    public static async Task<GameConnection> ConnectWebSocketAsync(Uri endpoint, string instance, GameProfile profile,
+        ushort protocolVersion = 1, CancellationToken ct = default)
+    {
+        Validate(instance, protocolVersion);
+        return new(await GameSocket.ConnectAsync(endpoint, instance, profile, protocolVersion, ct));
+    }
+
     public static async Task<GameConnection> ConnectAsync(string host, int port, string instance, GameProfile profile,
         string certificateSha256, ushort protocolVersion, CancellationToken ct = default)
     {
-        if (protocolVersion == 0) throw new ArgumentOutOfRangeException(nameof(protocolVersion));
+        Validate(instance, protocolVersion);
         if (!Supported) throw new PlatformNotSupportedException("QUIC requires MsQuic.");
-        if (instance.Length is 0 or > 40 || !instance.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-'))
-            throw new ArgumentException("Use a game instance name.");
         var pin = Convert.FromHexString(certificateSha256);
         if (pin.Length != 32) throw new ArgumentException("Expected a SHA-256 certificate fingerprint.");
         var auth = new SslClientAuthenticationOptions
@@ -91,8 +106,13 @@ public sealed class GameConnection : IAsyncDisposable
     /// Other streams continue independently while this channel is waiting for a reply.</summary>
     public async Task<GameChannel> OpenChannelAsync(byte command, CancellationToken ct = default)
     {
-        if (!Supported) throw new PlatformNotSupportedException();
         if (command == 0) throw new ArgumentOutOfRangeException(nameof(command));
+        if (_socket != null)
+        {
+            ct.ThrowIfCancellationRequested();
+            return new GameChannel(_socket, command);
+        }
+        if (!Supported || _transport == null) throw new PlatformNotSupportedException();
         var stream = await _transport.OpenOutboundStreamAsync(QuicStreamType.Bidirectional, ct);
         try
         {
@@ -106,8 +126,9 @@ public sealed class GameConnection : IAsyncDisposable
 
     public async ValueTask<byte[]> RequestAsync(byte command, ReadOnlyMemory<byte> body, CancellationToken ct = default)
     {
-        if (!Supported) throw new PlatformNotSupportedException();
         if (body.Length > GameWire.MaxRequest) throw new ArgumentOutOfRangeException(nameof(body));
+        if (_socket != null) return await _socket.CallAsync(command, body, ct);
+        if (!Supported || _transport == null) throw new PlatformNotSupportedException();
         await using var stream = await _transport.OpenOutboundStreamAsync(QuicStreamType.Bidirectional, ct);
         await GameWire.WriteAsync(stream, command, body, ct);
         stream.CompleteWrites();
@@ -115,6 +136,7 @@ public sealed class GameConnection : IAsyncDisposable
         return code == 0 ? reply : throw new GameRequestException(Encoding.UTF8.GetString(reply));
     }
 
-    public ValueTask DisposeAsync() => Supported ? _transport.DisposeAsync() : default;
+    public ValueTask DisposeAsync() => _socket?.DisposeAsync() ??
+        (Supported && _transport != null ? _transport.DisposeAsync() : default);
 }
 #endif

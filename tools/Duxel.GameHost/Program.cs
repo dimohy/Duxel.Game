@@ -39,6 +39,8 @@ builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 
 builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
 builder.Logging.AddFilter("ModelContextProtocol", LogLevel.Warning);
 await using var app = builder.Build();
+if (builder.Configuration["web-origin"] is { } origin)
+    host.MapWebPlayers(app, new Uri(origin, UriKind.Absolute));
 host.MapServices(app);
 using var pem = X509Certificate2.CreateFromPemFile(Required("cert"), Required("key"));
 using var cert = X509CertificateLoader.LoadPkcs12(pem.Export(X509ContentType.Pkcs12), null);

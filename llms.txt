@@ -6,7 +6,7 @@
 
 Use game_workspace and game_reference to check the installation. Read a project's revision before editing. In a trusted workspace, use game_apply with expected state to test an edit before saving. Use game_test with native=true to run the NativeAOT executable. game_test captures the final frame. The Studio 0.4.787 source build adds game_play for a persistent paused player, game_replay for step captures and baseline comparison, and the survival starter. These additions require --allow-code for execution. See the guides for code execution permissions and complete examples.
 
-The 0.4.789 source build adds --publish-web for the static WebAssembly site and offline preview.html, and --play-web for a loopback preview. Use game_publish with target "web" in a trusted workspace. The default remains NativeAOT.
+Studio 0.4.790 uses WebGPU with WebGL 2 fallback. Use --publish-web for the static WebAssembly site and offline preview.html, and --play-web for a loopback preview. Use game_publish with target "web" in a trusted workspace. The default remains NativeAOT.
 
 - [WebAssembly export and source builds](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/web.md)
 - [웹 게임 내보내기와 소스 빌드](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/web.ko.md)

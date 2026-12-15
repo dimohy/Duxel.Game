@@ -2,7 +2,7 @@
 
 [English](server.md) · [Studio 게임 제작](agent-games.ko.md) · [저장소](../README.ko.md)
 
-.NET 11용 [Duxel.GameHost](../tools/Duxel.GameHost/Program.cs)는 프로세스마다 게임 모듈 하나를 실행합니다. 서버가 QUIC 연결, 플레이어 식별, 저장과 백업을 맡습니다. [게임 모듈](../src/Duxel.Game.Server/GameHost.cs)은 게임 규칙과 데이터 형식, 필요한 HTTP 서비스를 정의합니다. 이 예제는 0.4.788 소스에서 실행합니다.
+.NET 11용 [Duxel.GameHost](../tools/Duxel.GameHost/Program.cs)는 프로세스마다 게임 모듈 하나를 실행합니다. 서버가 QUIC와 선택 사항인 WebSocket 연결, 플레이어 식별, 저장과 백업을 맡습니다. [게임 모듈](../src/Duxel.Game.Server/GameHost.cs)은 게임 규칙과 데이터 형식, 필요한 HTTP 서비스를 정의합니다. 이 예제는 0.4.790 소스에서 실행합니다.
 
 ## 첫 경기 시작하기
 
@@ -53,6 +53,21 @@ var move = await client.RequestAsync(1, new byte[] { 2 }, ct);
 ```
 
 연결할 때 인스턴스 ID를 확인합니다. 이후 한 연결에서 최대 16개의 양방향 스트림으로 여러 명령을 주고받습니다. 서버가 확인한 플레이어 ID와 연결마다 다른 ID가 모듈에 전달됩니다. 요청은 512 KiB, 응답은 4 MiB까지 보낼 수 있습니다. 규칙에 어긋난 요청은 짧은 `GameError` 코드로 거부하세요. 동시 요청은 순서가 달라질 수 있으니 쓰기 작업을 순서대로 처리하거나 리비전을 대조합니다. 영구 데이터는 `GameInstance.Database`에 기록하고 접속 중에만 필요한 상태는 `Disconnected`에서 정리합니다.
+
+## 브라우저에서도 같은 게임에 접속하기
+
+호스트를 시작할 때 `--web-origin https://game.example.com`을 추가하면 내부 서비스 포트의 `/games/one/socket`이 열립니다. 생략하면 웹 연결을 받지 않습니다. HTTPS 프록시에서 `/socket`을 이 경로로 연결하고 Origin과 WebSocket 업그레이드 헤더를 전달하세요. 게임 인스턴스 이름이 다르면 경로의 `one`도 바꾸세요. 테스트용 루프백 주소에서만 평문 WS를 허용합니다.
+
+```csharp
+var profile = GameProfile.Open(saveDirectory, "game.example.com", "one");
+await using var game = OperatingSystem.IsBrowser()
+    ? await GameConnection.ConnectWebSocketAsync(new Uri("wss://game.example.com/socket"), "one", profile)
+    : await GameConnection.ConnectAsync("game.example.com", 32781, "one", profile, certificateSha256);
+```
+
+웹은 바이너리 WebSocket 한 개를 유지하고 Windows와 Linux는 QUIC 스트림을 사용합니다. 두 경로는 같은 플레이어 식별, 게임 프로토콜 버전, 모듈 명령과 권한 검사를 공유합니다. 각 브라우저 프로필과 데스크톱의 저장 공간은 서로 다릅니다.
+
+웹 하위 프로토콜은 `duxel-game.v1`입니다. 한 메시지에 4바이트 요청 번호, 1바이트 명령 또는 응답 상태, 4바이트 본문 길이와 본문이 들어갑니다. 정수는 리틀 엔디언입니다. 요청 번호로 응답을 찾아 최대 16개 요청을 함께 처리합니다. 지도 작업 중에도 이동 요청을 처리할 수 있지만 이미 전송 중인 응답의 순서는 TCP를 따릅니다. MCP는 별도 HTTPS 경로를 씁니다.
 
 ## 배포하기
 

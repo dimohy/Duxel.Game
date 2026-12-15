@@ -2,7 +2,9 @@
 
 [English](web.md) · [Studio 사용법](studio.ko.md) · [MCP 연결](agent-games.ko.md)
 
-**Web** 버튼은 C# 게임과 장면, 에셋을 .NET 11 WebAssembly로 빌드하고 브라우저에서 실행합니다. 화면은 [Duxel의 WebGL 2 렌더러](https://github.com/dimohy/Duxel/blob/0dd921efd11fe893e8e71cc9a8c2a57aafa31586/docs/browser.ko.md)가 그립니다. 이 기능은 Studio 0.4.789 소스에 들어 있습니다. NuGet의 0.4.786에는 Web 버튼이 없습니다.
+**Web** 버튼은 C# 게임과 장면, 에셋을 .NET 11 WebAssembly로 빌드하고 브라우저에서 실행합니다. [Duxel 렌더러](https://github.com/dimohy/Duxel/blob/v0.4.790/docs/browser.ko.md)는 WebGPU를 우선 사용하고 초기화할 수 없으면 WebGL 2로 전환합니다. [모아뜰](https://moa.slogs.dev/play/)과 [WebGL 2 호환 모드](https://moa.slogs.dev/play/?renderer=webgl2)에서 비교해 보세요.
+
+[Studio 0.4.790 ZIP](https://github.com/dimohy/Duxel.Game/releases/download/v0.4.790/Duxel.Studio-0.4.790.zip)을 풀고 .NET 11 SDK가 설치된 PC에서 `dotnet Duxel.GameStudio.dll`을 실행하세요. Studio는 함께 제공되는 `PlayerPackages` 폴더에서 웹과 데스크톱 플레이어용 Duxel 패키지를 찾습니다. NuGet.org의 0.4.786에는 Web 버튼이 없습니다.
 
 ## 바로 실행하기
 
@@ -20,11 +22,11 @@
 
 ## 소스에서 Studio 빌드하기
 
-[global.json](../global.json)에 맞는 .NET 11 SDK와 [Duxel 0.4.789 소스](https://github.com/dimohy/Duxel/tree/0dd921efd11fe893e8e71cc9a8c2a57aafa31586)를 준비합니다. 아래 예제는 Duxel 소스가 `../Duxel`에 있다고 가정합니다. Duxel.Game 저장소 루트에서 PowerShell 7로 실행하세요. 편집기에 필요한 운영체제별 준비 사항은 [설치 안내](../README.ko.md#에디터-실행)를 참고하세요.
+[global.json](../global.json)에 맞는 .NET 11 SDK와 [Duxel 0.4.790 소스](https://github.com/dimohy/Duxel/tree/v0.4.790)를 준비합니다. 아래 예제는 Duxel 소스가 `../Duxel`에 있다고 가정합니다. Duxel.Game 저장소 루트에서 PowerShell 7로 실행하세요. 편집기에 필요한 운영체제별 준비 사항은 [설치 안내](../README.ko.md#에디터-실행)를 참고하세요.
 
 ```powershell
 $ErrorActionPreference = "Stop"
-$feed = (New-Item -ItemType Directory -Force artifacts/duxel-0.4.789).FullName
+$feed = (New-Item -ItemType Directory -Force artifacts/duxel-0.4.790).FullName
 $studio = "artifacts/studio-browser/Studio"
 foreach ($id in "Duxel.App", "Duxel.Windows.App", "Duxel.Linux.App", "Duxel.Browser.App") {
     dotnet pack "../Duxel/src/$id" -c Release -o $feed
@@ -33,7 +35,7 @@ foreach ($id in "Duxel.App", "Duxel.Windows.App", "Duxel.Linux.App", "Duxel.Brow
 dotnet publish tools/Duxel.GameStudio -c Release -o $studio "-p:RestoreAdditionalProjectSources=$feed"
 if ($LASTEXITCODE) { throw "Studio" }
 New-Item -ItemType Directory -Force "$studio/PlayerPackages" | Out-Null
-Copy-Item "$feed/Duxel.*.0.4.789.nupkg" "$studio/PlayerPackages/"
+Copy-Item "$feed/Duxel.*.0.4.790.nupkg" "$studio/PlayerPackages/"
 dotnet "$studio/Duxel.GameStudio.dll"
 ```
 
@@ -62,8 +64,8 @@ MCP에서는 신뢰하는 작업 폴더에 한해 `--allow-code`를 사용하세
 
 ## 브라우저에서 확인할 사항
 
-- WebGL 2와 WebAssembly를 지원하는 최신 브라우저를 사용하세요. 단일 파일에는 `DecompressionStream`과 Blob 주소로 불러오는 모듈이 필요합니다. 브라우저 설정에 따라 포인터 잠금과 게임패드 사용이 제한될 수 있습니다.
+- WebGPU 또는 WebGL 2와 WebAssembly를 지원하는 최신 브라우저를 사용하세요. 단일 파일에는 `DecompressionStream`과 Blob 주소로 불러오는 모듈이 필요합니다. 브라우저 설정에 따라 포인터 잠금과 게임패드 사용이 제한될 수 있습니다.
 - 게임이 `SaveDirectory`에 쓴 파일을 브라우저의 IndexedDB에 보관합니다. 같은 브라우저 프로필, 접속 주소와 프로젝트 이름에서 다시 열어야 합니다. 저장소를 이용할 수 없으면 경고가 나타납니다. 진행 상황을 유지하려면 같은 웹 주소를 사용하세요.
 - 브라우저의 저장 공간이 부족하거나 큰 파일을 기록하는 동안에는 ‘저장 중’ 표시가 사라진 뒤 탭을 닫으세요. 지원하는 브라우저에서는 256 KiB 이하의 파일을 IndexedDB에 기록하는 동안 `localStorage`에 임시 사본을 둡니다. 저장이 끝나기 전에 탭을 닫으면 다음 실행 때 사본을 복구하고, 기록이 끝나면 사본을 지웁니다.
-- 배포 폴더의 파일과 어셈블리에 포함된 에셋은 누구나 읽을 수 있습니다. 키와 비공개 데이터는 넣지 마세요. Windows 자동 업데이트와 데스크톱 전용 라이브러리는 웹에서 동작하지 않습니다. 네이티브 QUIC 클라이언트를 사용하는 게임에는 별도의 브라우저 통신 경로가 필요합니다.
-- [실행 검사](../tests/Test-StudioBrowser.cjs)에는 Node.js, `playwright-core`, Chrome이 필요합니다. `node tests/Test-StudioBrowser.cjs artifacts/studio-browser/Studio/Duxel.GameStudio.dll artifacts/browser-check`를 실행하세요. 결과 폴더는 매번 새로 지정합니다. 검사 도구는 `?inspect=1`로 열고 게임의 `Observe`가 제공하는 숫자와 렌더러 통계를 확인합니다. 같은 게임 파일을 여러 브라우저에서 확인하려면 `DUXEL_BROWSER=chrome,msedge,firefox,webkit`을 지정하세요. 먼저 Chrome과 Edge, Playwright 버전에 맞는 Firefox와 WebKit을 설치합니다. Chromium 계열에서 `DUXEL_WEBGL=software`를 지정하면 SwiftShader로 검사할 수 있습니다.
+- 배포 폴더의 파일과 어셈블리에 포함된 에셋은 누구나 읽을 수 있습니다. 키와 비공개 데이터는 넣지 마세요. Windows 자동 업데이트와 데스크톱 전용 라이브러리는 웹에서 동작하지 않습니다. [서버의 웹 플레이어 연결](server.ko.md)을 사용하면 브라우저는 WSS로, Windows와 Linux는 QUIC로 같은 인스턴스에 접속합니다.
+- [실행 검사](../tests/Test-StudioBrowser.cjs)에는 Node.js, `playwright-core`, Chrome이 필요합니다. `node tests/Test-StudioBrowser.cjs artifacts/studio-browser/Studio/Duxel.GameStudio.dll artifacts/browser-check`를 실행하세요. 결과 폴더는 매번 새로 지정합니다. 검사 도구는 `?inspect=1`로 열고 게임의 `Observe`가 제공하는 숫자와 렌더러 통계를 확인합니다. 같은 게임 파일을 여러 브라우저에서 확인하려면 `DUXEL_BROWSER=chrome,msedge,firefox,webkit`을 지정하세요. 먼저 Chrome과 Edge, Playwright 버전에 맞는 Firefox와 WebKit을 설치합니다. Chromium 계열에서 `DUXEL_WEBGL=software`를 지정하면 SwiftShader로 검사할 수 있습니다. `DUXEL_RENDERER=webgpu`로 기본 선택을 확인하고 `DUXEL_RENDERER=webgl2`로 호환 경로를 검사하세요.

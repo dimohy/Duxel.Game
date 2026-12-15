@@ -2,10 +2,11 @@
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <IsPackable>true</IsPackable>
-    <Description>Host one game per server instance with QUIC, player identity and embedded RocksDB storage.</Description>
+    <Description>Host one game per server instance with QUIC, optional WebSocket players, shared player identity and embedded RocksDB storage.</Description>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Duxel.Game/Network/GameWire.cs" Link="GameWire.cs" />
+    <Compile Include="../Duxel.Game/Network/SocketWire.cs" Link="SocketWire.cs" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="System.IO.Hashing" Version="10.0.13" />
     <PackageReference Include="RocksDB" Version="11.14.0.8969" />
