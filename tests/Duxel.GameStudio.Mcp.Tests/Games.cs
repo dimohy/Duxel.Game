@@ -90,7 +90,8 @@ internal static partial class Program
                 web.GetProperty("target").GetString() == "web" && index == Path.Combine(root, "index.html") &&
                 File.Exists(index) && File.Exists(Path.Combine(root, "duxel", "duxel.js")) &&
                 File.Exists(Path.Combine(root, "ThirdParty", "DotNet-NOTICES.txt")) &&
-                web.GetProperty("webAot").GetBoolean() &&
+                web.GetProperty("webAot").GetBoolean() && !web.GetProperty("verification").GetBoolean() &&
+                !File.ReadAllText(Path.Combine(root, "_framework", "dotnet.js")).Contains("\"Observe\"") &&
                 File.Exists(Path.Combine(root, "_framework", "duxel.assets")) &&
                 Directory.EnumerateFiles(Path.Combine(root, "_framework"), "*.wasm").Select(Path.GetFileName)
                     .SequenceEqual(["dotnet.native.wasm"]) &&
@@ -115,9 +116,15 @@ internal static partial class Program
         var test = await Call(client, "game_test", new { project, revision, capture = _graphics, native = true }, image: _graphics);
         var native = test.GetProperty("report");
         Check(native.Revision() == revision && !native.GetProperty("dynamicCode").GetBoolean() &&
-            test.GetProperty("build").GetProperty("cached").GetBoolean() &&
-            publish.GetProperty("sha256").GetString() == test.GetProperty("build").GetProperty("sha256").GetString() &&
+            !publish.GetProperty("verification").GetBoolean() && test.GetProperty("build").GetProperty("verification").GetBoolean() &&
+            publish.GetProperty("directoryPath").GetString() != test.GetProperty("build").GetProperty("directoryPath").GetString() &&
+            publish.GetProperty("sha256").GetString() != test.GetProperty("build").GetProperty("sha256").GetString() &&
             JsonElement.DeepEquals(baseline.GetProperty("result"), native.GetProperty("result")),
-            $"{project} NativeAOT matches every managed checkpoint");
+            $"{project} NativeAOT matches every managed checkpoint in a separate verification player");
+        var cached = await Call(client, "game_publish", new { project, revision });
+        Check(cached.GetProperty("cached").GetBoolean() &&
+            cached.GetProperty("sha256").GetString() == publish.GetProperty("sha256").GetString() &&
+            cached.GetProperty("directoryPath").GetString() == folder,
+            $"{project} publishing after a test still returns the production player");
     }
 }

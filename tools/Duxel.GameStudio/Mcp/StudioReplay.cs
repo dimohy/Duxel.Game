@@ -46,7 +46,7 @@ internal sealed partial class StudioMcp
                     throw new ArgumentException("Baseline requires the same project, inputs and capture steps.");
             }
 
-            var build = await PlayerCompiler.BuildAsync(workspace, files, native, cancellationToken);
+            var build = await PlayerCompiler.BuildTestAsync(workspace, files, native, cancellationToken);
             await using var player = new LivePlayer(workspace, build, captureSteps.Length > 0);
             List<GameObservation> observations = [];
             List<GameMismatch> mismatches = [];

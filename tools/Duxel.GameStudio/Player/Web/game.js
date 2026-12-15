@@ -168,6 +168,5 @@ export async function play(project, canvas, status, korean) {
     entry = host.exports.Game;
     document.addEventListener("fullscreenchange", displayChanged);
     document.addEventListener("visibilitychange", () => { if (document.hidden) entry.Flush(); });
-    if (new URLSearchParams(location.search).has("inspect"))
-        window.duxel.observe = () => JSON.parse(entry.Observe());
+    /*__VERIFY__*/
 }

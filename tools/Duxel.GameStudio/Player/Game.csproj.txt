@@ -13,6 +13,7 @@
     <IlcGenerateStackTraceData>true</IlcGenerateStackTraceData>
     <IlcTreatWarningsAsErrors>true</IlcTreatWarningsAsErrors>
     <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    __VERIFY__
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Entry.cs;Bindings.g.cs;Scripts/**/*.cs;Runtime/*.cs" />

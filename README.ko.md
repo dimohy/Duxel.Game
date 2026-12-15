@@ -17,7 +17,7 @@ Duxel.Game은 Windows와 Linux에서 C#으로 2D·3D 게임을 만드는 엔진�
 .NET 11 SDK와 Vulkan 드라이버가 필요합니다. Linux에서는 X11 또는 Xwayland와 DejaVu 글꼴을 준비하세요. 소리를 재생하려면 PulseAudio 클라이언트 라이브러리(Ubuntu의 `libpulse0`)와 호환 오디오 서버도 필요합니다. 쓰기 권한이 있는 폴더에 설치하세요. 편집할 수 있는 장면과 C# 예제 프로젝트가 함께 설치됩니다.
 
 ```sh
-dotnet tool install Duxel.GameStudio --version 0.5.0 --tool-path ./.tools
+dotnet tool install Duxel.GameStudio --version 0.5.2 --tool-path ./.tools
 ./.tools/duxel-studio
 ```
 
@@ -94,7 +94,7 @@ dotnet run -c Release --project tools/Duxel.GameStudio -- --project Games/Emberw
 
 ## 저장소에서 실행
 
-[저장소](https://github.com/dimohy/Duxel.Game)를 내려받았다면 `global.json`에 맞는 .NET 11 SDK를 준비하고 저장소 루트에서 PowerShell을 여세요. NuGet에서 Duxel 0.5.0을 자동으로 받습니다.
+[저장소](https://github.com/dimohy/Duxel.Game)를 내려받았다면 `global.json`에 맞는 .NET 11 SDK를 준비하고 저장소 루트에서 PowerShell을 여세요. NuGet에서 Duxel 0.5.2를 자동으로 받습니다.
 
 ```powershell
 dotnet run --project tools/Duxel.GameStudio -c Release
@@ -148,12 +148,12 @@ dotnet run --file samples/fba/LightTrail.cs
 
 | NuGet | 제공하는 기능 |
 | --- | --- |
-| [Duxel.Game](https://www.nuget.org/packages/Duxel.Game/0.5.0) | 고정 간격 시뮬레이션, 입력 기록·재생, 게임패드, 2D 물리, 소리, 스프라이트, 카메라, 3D 메시와 복셀 지형 |
-| [Duxel.Game.Content](https://www.nuget.org/packages/Duxel.Game.Content/0.5.0) | C# 스크립트, 게임 동작 검사, YAML 장면 편집, glTF 2.0 모델과 골격 애니메이션 |
-| [Duxel.Scenes](https://www.nuget.org/packages/Duxel.Scenes/0.5.0) | Moonlake 경기와 윈드포스트의 섬 등 여러 앱에서 재사용할 수 있는 장면 |
-| [Duxel.GameStudio](https://www.nuget.org/packages/Duxel.GameStudio/0.5.0) | .NET 11 게임 에디터, MCP 서버, 플레이어와 NativeAOT 빌드 도구 |
-| [Duxel.Game.Server](https://www.nuget.org/packages/Duxel.Game.Server/0.5.0) | 게임별 QUIC 서버, 웹 플레이어 연결과 저장소 관리 |
-| [Duxel.GameHost](https://www.nuget.org/packages/Duxel.GameHost/0.5.0) | 게임 모듈을 실행하는 .NET 11 서버 도구 |
+| [Duxel.Game](https://www.nuget.org/packages/Duxel.Game/0.5.2) | 고정 간격 시뮬레이션, 입력 기록·재생, 게임패드, 2D 물리, 소리, 스프라이트, 카메라, 3D 메시와 복셀 지형 |
+| [Duxel.Game.Content](https://www.nuget.org/packages/Duxel.Game.Content/0.5.2) | C# 스크립트, 게임 동작 검사, YAML 장면 편집, glTF 2.0 모델과 골격 애니메이션 |
+| [Duxel.Scenes](https://www.nuget.org/packages/Duxel.Scenes/0.5.2) | Moonlake 경기와 윈드포스트의 섬 등 여러 앱에서 재사용할 수 있는 장면 |
+| [Duxel.GameStudio](https://www.nuget.org/packages/Duxel.GameStudio/0.5.2) | .NET 11 게임 에디터, MCP 서버, 플레이어와 NativeAOT 빌드 도구 |
+| [Duxel.Game.Server](https://www.nuget.org/packages/Duxel.Game.Server/0.5.2) | 게임별 QUIC 서버, 웹 플레이어 연결과 저장소 관리 |
+| [Duxel.GameHost](https://www.nuget.org/packages/Duxel.GameHost/0.5.2) | 게임 모듈을 실행하는 .NET 11 서버 도구 |
 
 Duxel.Game과 Studio, GameHost, 예제는 .NET 11만 지원합니다. Duxel 패키지에서도 `net11.0` 빌드를 사용합니다. 데스크톱 게임은 운영체제에 맞게 `Duxel.Windows.App`과 `Duxel.Linux.App` 중 하나 또는 둘 다 참조하세요. 솔루션은 `src`의 게임 라이브러리와 NuGet의 Duxel 호스트를 사용합니다. Light Trail은 파일 맨 위에 지정한 버전의 패키지를 사용합니다.
 

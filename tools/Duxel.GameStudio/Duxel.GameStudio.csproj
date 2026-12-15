@@ -13,10 +13,10 @@
   </PropertyGroup>
   <ItemGroup>
     <AssemblyMetadata Include="DuxelRuntime" Value="$(DuxelRuntimeVersion)" />
-    <Compile Remove="Player/Entry.cs;Player/Control.cs;Player/Update.cs;Player/Web/Entry.cs" />
-    <EmbeddedResource Include="Player/Web/Entry.cs;Player/Web/Game.csproj.txt;Player/Web/index.html;Player/Web/game.js"
+    <Compile Remove="Player/Entry.cs;Player/Control.cs;Player/Update.cs;Player/Verification.cs;Player/Web/Entry.cs" />
+    <EmbeddedResource Include="Player/Web/Entry.cs;Player/Web/Game.csproj.txt;Player/Web/index.html;Player/Web/game.js;Player/Web/verification.js"
                       LogicalName="player/web/%(Filename)%(Extension)" />
-    <EmbeddedResource Include="Player/Control.cs;Player/PlayProtocol.cs;Player/Update.cs" LogicalName="player/runtime/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Player/Control.cs;Player/PlayProtocol.cs;Player/Update.cs;Player/Verification.cs" LogicalName="player/runtime/%(Filename)%(Extension)" />
     <!-- One source for the content library and the compiled player. Keep importers and editor dependencies out of games. -->
     <EmbeddedResource Include="../../src/Duxel.Game.Content/SceneDocument.cs;../../src/Duxel.Game.Content/Runtime/*.cs"
                       LogicalName="player/runtime/%(Filename)%(Extension)" />

@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Runtime.Versioning;
+#if DUXEL_PLAYER_VERIFICATION
 using System.Text.Json;
+#endif
 using Duxel.App;
 using Duxel.Core;
 using Duxel.Game;
@@ -12,7 +14,7 @@ internal static partial class Entry
     private static string SignalName(Guid id) => @"Local\Duxel.Game.Start." + id.ToString("N");
 
     [SupportedOSPlatform("windows")]
-    private static bool CheckUpdate(GameScript game, GameRelease channel, string saves, string? probe)
+    private static bool CheckUpdate(GameScript game, GameRelease channel, string saves)
     {
         using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
         using var cancel = new CancellationTokenSource();
@@ -37,8 +39,10 @@ internal static partial class Entry
         GameUpdateResult result;
         try { result = update.GetAwaiter().GetResult(); }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested) { return true; }
-        if (probe != null) File.WriteAllBytes(Path.Combine(probe, "result.json"),
+#if DUXEL_PLAYER_VERIFICATION
+        if (Probe != null) File.WriteAllBytes(Path.Combine(Probe, "result.json"),
             JsonSerializer.SerializeToUtf8Bytes(result, Protocol.Default.GameUpdateResult));
+#endif
         return result.Launched;
 
         async Task<bool> Launch(string file, CancellationToken token)
@@ -51,7 +55,9 @@ internal static partial class Entry
                 WorkingDirectory = Path.GetDirectoryName(file)!, UseShellExecute = false, CreateNoWindow = true,
                 ArgumentList = { "--updated", id.ToString("N") }
             };
-            if (probe != null) { start.ArgumentList.Add("--test-update"); start.ArgumentList.Add(probe); }
+#if DUXEL_PLAYER_VERIFICATION
+            if (Probe != null) { start.ArgumentList.Add("--test-update"); start.ArgumentList.Add(Probe); }
+#endif
             using var child = Process.Start(start);
             if (child == null) return false;
             var timer = Stopwatch.StartNew();
@@ -70,11 +76,13 @@ internal static partial class Entry
                     return false;
                 }
             }
-            if (probe != null)
+#if DUXEL_PLAYER_VERIFICATION
+            if (Probe != null)
             {
                 await child.WaitForExitAsync(token);
                 return child.ExitCode == 0;
             }
+#endif
             return true;
         }
     }
