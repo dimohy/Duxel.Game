@@ -2,7 +2,7 @@
 
 [한국어](server.ko.md) · [Studio games](agent-games.md) · [Repository](../README.md)
 
-The .NET 11 [Duxel.GameHost](../tools/Duxel.GameHost/Program.cs) runs one game per process. It owns QUIC connections, player identities, storage and backup. A [game module](../src/Duxel.Game.Server/GameHost.cs) defines game rules, data formats and optional HTTP services. Run these examples from the 0.4.788 checkout.
+The .NET 11 [Duxel.GameHost](../tools/Duxel.GameHost/Program.cs) runs one game per process. It owns QUIC and optional WebSocket connections, player identities, storage and backup. A [game module](../src/Duxel.Game.Server/GameHost.cs) defines game rules, data formats and optional HTTP services. Run these examples from the 0.4.790 checkout.
 
 ## Start a match
 
@@ -53,6 +53,21 @@ var move = await client.RequestAsync(1, new byte[] { 2 }, ct);
 ```
 
 Connection setup checks the instance ID. Subsequent commands multiplex across up to 16 bidirectional streams on one connection. The server passes an authenticated player ID and a distinct connection ID to the module. Limit requests to 512 KiB and responses to 4 MiB. Return a short `GameError` code for a rule violation. Concurrent calls may arrive in any order. Serialize mutations or check revisions in the module. Save durable data in `GameInstance.Database` and clear temporary state in `Disconnected`.
+
+## Join the same instance from a browser
+
+Pass `--web-origin https://game.example.com` at startup to enable `/games/one/socket` on the loopback service listener. The endpoint stays disabled by default. Proxy `/socket` to that path over HTTPS, preserving the Origin and WebSocket upgrade headers. Substitute your instance ID for `one`. Only loopback tests may use unencrypted WS.
+
+```csharp
+var profile = GameProfile.Open(saveDirectory, "game.example.com", "one");
+await using var game = OperatingSystem.IsBrowser()
+    ? await GameConnection.ConnectWebSocketAsync(new Uri("wss://game.example.com/socket"), "one", profile)
+    : await GameConnection.ConnectAsync("game.example.com", 32781, "one", profile, certificateSha256);
+```
+
+Web clients use one binary WebSocket. Desktop clients keep their QUIC streams. Both transports share the player identity check, module protocol version, command dispatch and permissions. Each browser profile and desktop installation retains its own saved identity.
+
+The `duxel-game.v1` subprotocol sends a 4-byte request ID, a 1-byte command or response status, a 4-byte body length and the payload in one message. Integers are little-endian. Up to 16 requests can be in flight with replies matched by ID. Movement can proceed during a map query. Bytes already on the wire remain subject to TCP ordering. MCP uses its own HTTPS path.
 
 ## Deploy
 

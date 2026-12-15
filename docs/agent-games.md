@@ -57,7 +57,7 @@ The workspace is the **parent** of the project directories. Choose a dedicated f
 | `game_build` | Build a managed player. Returns `executable`, `directoryPath`, `projectFile`, SHA-256, cache status and elapsed time. |
 | `game_test` | Run a fresh player and compare observations. Set `capture` to receive the final PNG. |
 | `game_play`, `game_replay` | Control a running game or compare checkpoints and rendered frames in 0.4.787. |
-| `game_publish` | Publish the selected revision for NativeAOT by default. Studio 0.4.789 also accepts [`target: "web"`](web.md#cli-and-mcp) and returns `previewHtml`, `indexHtml` and `directoryPath`. |
+| `game_publish` | Publish the selected revision for NativeAOT by default. Studio 0.4.790 also accepts [`target: "web"`](web.md#cli-and-mcp) and returns `previewHtml`, `indexHtml` and `directoryPath`. |
 
 ### Check an edit before saving
 

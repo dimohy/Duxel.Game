@@ -4,7 +4,7 @@
 
 Duxel.Game is a C# engine for 2D and 3D games on Windows and Linux. Use **Duxel Studio** to edit a scene, write C# gameplay and run the game. An AI agent can use the same projects through MCP. Try a voxel island or a circuit puzzle, then export a NativeAOT player.
 
-**[Play in a browser](docs/web.md)** · The Studio 0.4.789 source build adds a **Web** button to C# projects. Open the resulting `preview.html` offline or serve `index.html` and the rest of the site over HTTP.
+**[Play in a browser](docs/web.md)** · Open a project in [Studio 0.4.790](https://github.com/dimohy/Duxel.Game/releases/download/v0.4.790/Duxel.Studio-0.4.790.zip) and choose **Web**. The player uses WebGPU with a WebGL 2 fallback. Join Windows players in the same world in [Moatteul](https://moa.slogs.dev/play/).
 
 ![Duxel.Game cover illustration of a Windpost glider carrying mail through a golden ring toward a floating island](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/duxel-game.png)
 
@@ -47,7 +47,7 @@ Run the [Duxel.Game server](docs/server.md) as a separate process for each game.
 
 ### Emberwatch · survival
 
-From this checkout, try [Emberwatch](samples/Studio/survival) with [Studio 0.4.789 built from source](docs/web.md#build-studio-from-source). The 0.4.786 package above has the original starters.
+From this checkout, try [Emberwatch](samples/Studio/survival) with [Studio 0.4.790 built from source](docs/web.md#build-studio-from-source). The 0.4.786 package above has the original starters.
 
 ```sh
 dotnet run -c Release --project tools/Duxel.GameStudio -- --new Games/Emberwatch --starter survival
@@ -94,10 +94,10 @@ For a blank 2D scene, select **Untitled** in **New scene** or use `Canvas` on th
 
 ## Run from this repository
 
-Use the .NET 11 SDK specified in `global.json`. First [build the matching Duxel 0.4.789 packages](docs/web.md#build-studio-from-source). To run the source samples, use PowerShell at the root of your [checkout](https://github.com/dimohy/Duxel.Game) and keep the local package source in the current session.
+Use the .NET 11 SDK specified in `global.json`. First [build the matching Duxel 0.4.790 packages](docs/web.md#build-studio-from-source). To run the source samples, use PowerShell at the root of your [checkout](https://github.com/dimohy/Duxel.Game) and keep the local package source in the current session.
 
 ```powershell
-$env:RestoreAdditionalProjectSources = (Resolve-Path artifacts/duxel-0.4.789).Path
+$env:RestoreAdditionalProjectSources = (Resolve-Path artifacts/duxel-0.4.790).Path
 dotnet run --project tools/Duxel.GameStudio -c Release
 ```
 

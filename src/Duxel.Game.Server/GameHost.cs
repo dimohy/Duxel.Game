@@ -41,7 +41,7 @@ public sealed class GameError(int status, string code) : Exception(code)
 }
 
 /// <summary>One installed game, transport and database. Use a separate host process for each installation.</summary>
-public sealed class GameHost : IDisposable
+public sealed partial class GameHost : IDisposable
 {
     private readonly IServerGame _game;
     public GameInstance Instance { get; }
@@ -96,6 +96,25 @@ public sealed class GameHost : IDisposable
         finally { await Task.WhenAll(clients); }
     }
 
+    // Both transports use the same profile identity, instance check and module protocol.
+    private GamePlayer? Identify(byte code, byte[] request, out string error)
+    {
+        try
+        {
+            bool versioned = request.Length >= 36 && request[32] == 0xff;
+            int start = versioned ? 35 : 32;
+            int version = versioned ? request[33] | request[34] << 8 : 1;
+            string id = request.Length > start ? Encoding.ASCII.GetString(request, start, request.Length - start) : "";
+            error = "unknown_game";
+            if (code != 0 || id != Instance.Id) return null;
+            error = "protocol_mismatch";
+            if (_game.ProtocolVersion != version) return null;
+            error = "";
+            return new GamePlayer(Instance.PlayerId(SHA256.HashData(request.AsSpan(0, 32))), Guid.NewGuid());
+        }
+        finally { CryptographicOperations.ZeroMemory(request); }
+    }
+
     private async Task ServeAsync(QuicConnection connection, CancellationToken ct)
     {
         if (!Supported) throw new PlatformNotSupportedException();
@@ -110,23 +129,14 @@ public sealed class GameHost : IDisposable
             await using (var first = await connection.AcceptInboundStreamAsync(hello.Token))
             {
                 var (code, request) = await GameWire.ReadAsync(first, 75, hello.Token);
-                bool versioned = request.Length >= 36 && request[32] == 0xff;
-                int start = versioned ? 35 : 32;
-                int version = versioned ? request[33] | request[34] << 8 : 1;
-                string id = request.Length > start ? Encoding.ASCII.GetString(request, start, request.Length - start) : "";
-                bool matches = code == 0 && id == Instance.Id;
-                if (!matches || _game.ProtocolVersion != version)
+                player = Identify(code, request, out var reason);
+                if (player == null)
                 {
-                    CryptographicOperations.ZeroMemory(request);
-                    var reason = !matches ? "unknown_game" : "protocol_mismatch";
                     await GameWire.WriteAsync(first, 1, Encoding.UTF8.GetBytes(reason), hello.Token);
                     first.CompleteWrites();
                     await first.WritesClosed.WaitAsync(hello.Token);
                     return;
                 }
-                string playerId = Instance.PlayerId(SHA256.HashData(request.AsSpan(0, 32)));
-                CryptographicOperations.ZeroMemory(request);
-                player = new(playerId, Guid.NewGuid());
                 await GameWire.WriteAsync(first, 0, ReadOnlyMemory<byte>.Empty, hello.Token);
                 first.CompleteWrites();
             }
@@ -176,21 +186,25 @@ public sealed class GameHost : IDisposable
 
         async Task Reply(byte code, byte[] request)
         {
-            byte status = 0;
-            byte[] data;
-            try
-            {
-                data = await game.HandleAsync(player, code, request, deadline.Token);
-                if (data.Length > GameWire.MaxReply) throw new GameError(413, "reply_too_large");
-            }
-            catch (GameError error) { status = 1; data = Encoding.UTF8.GetBytes(error.Message); }
-            catch (Exception error) when (error is not OperationCanceledException)
-            {
-                Console.Error.WriteLine($"Game command {code} failed ({error.GetType().Name}).");
-                status = 1;
-                data = "game_error"u8.ToArray();
-            }
+            var (status, data) = await DispatchAsync(game, player, code, request, deadline.Token);
             await GameWire.WriteAsync(stream, status, data, deadline.Token);
+        }
+    }
+
+    private static async ValueTask<(byte Status, byte[] Data)> DispatchAsync(IServerGame game, GamePlayer player,
+        byte code, byte[] request, CancellationToken ct)
+    {
+        try
+        {
+            var data = await game.HandleAsync(player, code, request, ct);
+            if (data.Length > GameWire.MaxReply) throw new GameError(413, "reply_too_large");
+            return (0, data);
+        }
+        catch (GameError error) { return (1, Encoding.UTF8.GetBytes(error.Message)); }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            Console.Error.WriteLine($"Game command {code} failed ({error.GetType().Name}).");
+            return (1, "game_error"u8.ToArray());
         }
     }
 }

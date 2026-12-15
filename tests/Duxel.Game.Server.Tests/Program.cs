@@ -43,6 +43,7 @@ await using (var b = await Join("one", GameProfile.Create()))
 await using (var c = await Join("two", profile))
 {
     if ((await a.RequestAsync(1, new byte[] { 3 }))[0] != 12) throw new Exception("first move");
+    await WebPlayerTests.Verify(hosts["one"], profile, Path.Combine(args[0], "web"), stop.Token);
     try { await a.RequestAsync(1, new byte[] { 1 }); throw new Exception("out of turn"); }
     catch (GameRequestException e) when (e.Message == "not_your_turn") { }
     if ((await b.RequestAsync(1, new byte[] { 2 }))[0] != 10) throw new Exception("second move");

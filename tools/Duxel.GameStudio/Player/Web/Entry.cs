@@ -32,6 +32,7 @@ internal static partial class Entry
             HasGameIcon = HasGameIcon,
             FlushSaves = Flush
         };
+        game.Display.BindBrowser(Fullscreen);
         var session = game.Open(scene, Bindings(), Saves);
         _session = session;
         var screen = game.CreateScreen(session, BrowserApp.RequestFrame, Finished, Controller);
@@ -123,6 +124,18 @@ internal static partial class Entry
         return Encoding.UTF8.GetString(output.GetBuffer(), 0, (int)output.Length);
     }
 
+    [JSExport]
+    internal static void DisplayChanged(bool fullscreen)
+    {
+        if (_session?.Simulation is GameScript game)
+        {
+            game.Display.BrowserFullscreenChanged(fullscreen);
+            BrowserApp.RequestFrame();
+        }
+    }
+
+    [JSImport("globalThis.duxelPlayer.fullscreen")]
+    private static partial void Fullscreen(bool fullscreen);
     [JSImport("globalThis.duxelPlayer.finished")]
     private static partial void Finished();
     [JSImport("globalThis.duxelPlayer.pad")]

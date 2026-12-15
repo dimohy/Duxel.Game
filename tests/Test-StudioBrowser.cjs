@@ -15,6 +15,20 @@ const workspace = path.join(root, "Studio workspace");
 const invoke = (...args) => execFileSync("dotnet", [studio, ...args],
     { encoding: "utf8", windowsHide: true, timeout: 960000 }).trim();
 const options = { timeout: 30000 };
+const backend = process.env.DUXEL_RENDERER;
+assert(!backend || ["webgpu", "webgl2"].includes(backend), "Unknown renderer");
+// Exercise automatic WebGPU selection. Only the compatibility pass overrides it.
+const query = "?inspect=1" + (backend === "webgl2" ? "&renderer=webgl2" : "");
+
+async function verifyRenderer(page) {
+    const name = await page.evaluate(() => duxel.stats.renderer.backend);
+    assert(["webgpu", "webgl2"].includes(name), "Unknown runtime renderer");
+    if (backend) assert.equal(name, backend);
+    assert.equal(await page.locator("#duxel").getAttribute("data-renderer"), name);
+    if (name === "webgl2")
+        assert.equal(await page.evaluate(() => document.querySelector("#duxel").getContext("webgl2").getError()), 0);
+    console.log("PASS renderer", name);
+}
 
 async function standalone({ browser, output }, project, build) {
     const file = path.join(output, project + " 한글.html");
@@ -28,11 +42,12 @@ async function standalone({ browser, output }, project, build) {
         if (!req.isNavigationRequest() && !/^(blob|data):/.test(req.url())) errors.push(req.url());
     });
     try {
-        await page.goto(pathToFileURL(file).href + "?inspect=1", { waitUntil: "domcontentloaded" });
+        await page.goto(pathToFileURL(file).href + query, { waitUntil: "domcontentloaded" });
         await page.waitForFunction(() => window.duxel?.stats?.frames >= 3 ||
             !document.querySelector("#status")?.children.length, null, options);
         assert.equal(await page.locator("#status").isVisible(), false, await page.locator("#status").textContent());
         assert.equal(await page.evaluate(() => duxel.observe().revision), build.revision);
+        await verifyRenderer(page);
         if (project === "NewGame") {
             await page.waitForFunction(() => duxel.observe().state.ticks > 10, null, options);
         } else {
@@ -119,7 +134,7 @@ async function preview(suite, project, starter, play) {
         assert.equal(Number(head.headers()["content-length"]), fs.statSync(build.previewHtml).size);
         for (const privateFile of ["Game.csproj", "Scripts/Game.cs", "scene.yaml", ".built"])
             assert.equal((await page.request.get(preview.url + privateFile)).status(), 404);
-        await page.goto(preview.url + "?inspect=1", { waitUntil: "domcontentloaded" });
+        await page.goto(preview.url + query, { waitUntil: "domcontentloaded" });
         await ready();
         assert(resources > 0, "No WebAssembly loaded");
         const observe = () => page.evaluate(() => duxel.observe().state);
@@ -141,7 +156,7 @@ async function preview(suite, project, starter, play) {
         }
         await play({ page, observe, wait, press, ready, snap, reopen });
         assert.equal(await page.evaluate(() => duxel.stats.renderer.missing), 0);
-        assert.equal(await page.evaluate(() => document.querySelector("#duxel").getContext("webgl2").getError()), 0);
+        await verifyRenderer(page);
         assert.equal(errors.length, 0, errors.slice(0, 5).join("\n"));
         console.log("PASS", project, build.revision, resources, "wasm responses", JSON.stringify(await observe()));
     } catch (error) {
