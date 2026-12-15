@@ -1,6 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>$(DuxelTargetFrameworks)</TargetFrameworks>
     <IsPackable>true</IsPackable>
     <Description>Reusable Duxel scenes, camera and animation examples, and the Moonlake regatta.</Description>
   </PropertyGroup>

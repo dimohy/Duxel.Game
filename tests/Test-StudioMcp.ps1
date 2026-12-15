@@ -45,6 +45,8 @@ try {
         $zip = [IO.Compression.ZipFile]::OpenRead($nupkg)
         try {
             $files = $zip.Entries.FullName
+            $unexpected = $files -cmatch '^(lib|ref|tools)/(?!net11\.0/).+\.dll$'
+            if ($unexpected) { throw "Unexpected framework in ${id}: $unexpected" }
             foreach ($file in 'LICENSE', 'NOTICE', 'README.md', "$id.nuspec") {
                 if ($files -cnotcontains $file) { throw "Missing $file in $id." }
             }
@@ -61,10 +63,7 @@ try {
                 }
             }
             else {
-                $frameworks = if ($id -eq 'Duxel.Game.Server') { 'net11.0' } else { 'net8.0','net9.0','net10.0','net11.0' }
-                foreach ($tfm in $frameworks) {
-                    if ($files -cnotcontains "lib/$tfm/$id.dll") { throw "Missing $tfm in $id." }
-                }
+                if ($files -cnotcontains "lib/net11.0/$id.dll") { throw "Missing net11.0 in $id." }
             }
         }
         finally { $zip.Dispose() }

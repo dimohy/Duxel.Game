@@ -159,12 +159,14 @@ public abstract class GameScript : IGameSimulation, IDisposable
         public override void Render(UiImmediateContext ui)
         {
             if (_finished || !game.SetViewport(ui)) return;
+            game.Input.Touch.Resize(game.Viewport);
             var input = game.ReadInput(ui, readGamepad?.Invoke() ?? default);
             if (!ui.IsPresentationPass) return;
             double now = ui.GetTime();
             session.Advance(Math.Clamp(now - (_previous ?? now), 0, .25), input);
             _previous = now;
             game.Present(ui);
+            game.Input.Touch.Draw(ui);
             if (session.Finished)
             {
                 _finished = true;

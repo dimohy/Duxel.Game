@@ -1,6 +1,10 @@
 <Project>
+  <Target Name="CheckGameFramework" BeforeTargets="PrepareForBuild;GenerateNuspec"
+          Condition="'$(TargetFramework)' != 'net11.0' or '$(TargetFrameworks)' != ''">
+    <Error Text="Duxel.Game requires .NET 11 and the net11.0 Duxel runtime." />
+  </Target>
   <ItemGroup Condition="'$(IsPackable)' == 'true'">
-    <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="/" />
+    <None Include="$(MSBuildThisFileDirectory)docs/nuget-readme.md" Pack="true" PackagePath="README.md" />
     <None Include="$(MSBuildThisFileDirectory)LICENSE;$(MSBuildThisFileDirectory)NOTICE" Pack="true" PackagePath="/">
       <TargetPath Condition="'$(MSBuildProjectName)' == 'Duxel.Game'">Duxel.Game.%(Filename).txt</TargetPath>
       <CopyToOutputDirectory Condition="'$(MSBuildProjectName)' == 'Duxel.Game'">PreserveNewest</CopyToOutputDirectory>

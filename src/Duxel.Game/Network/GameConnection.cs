@@ -1,4 +1,3 @@
-#if NET9_0_OR_GREATER
 using System.Net;
 using System.Net.Quic;
 using System.Net.Security;
@@ -139,4 +138,3 @@ public sealed class GameConnection : IAsyncDisposable
     public ValueTask DisposeAsync() => _socket?.DisposeAsync() ??
         (Supported && _transport != null ? _transport.DisposeAsync() : default);
 }
-#endif

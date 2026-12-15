@@ -1,12 +1,12 @@
 # Duxel.Game
 
-> C# game libraries and Duxel Studio for Windows and Linux. The 0.4.786 Studio tool uses .NET 11. The libraries target .NET 8 through 11.
+> Duxel.Game 0.5.0 libraries, samples, Studio and GameHost target .NET 11 and consume the net11.0 assets from Duxel.
 
 ## Studio MCP
 
-Use game_workspace and game_reference to check the installation. Read a project's revision before editing. In a trusted workspace, use game_apply with expected state to test an edit before saving. Use game_test with native=true to run the NativeAOT executable. game_test captures the final frame. The Studio 0.4.787 source build adds game_play for a persistent paused player, game_replay for step captures and baseline comparison, and the survival starter. These additions require --allow-code for execution. See the guides for code execution permissions and complete examples.
+Use game_workspace and game_reference to check the installation. Read a project's revision before editing. In a trusted workspace, use game_apply with expected state to test an edit before saving. Use game_test with native=true to run the NativeAOT executable. game_test captures the final frame. The Studio 0.5.0 release adds game_play for a persistent paused player, game_replay for step captures and baseline comparison, and the survival starter. These additions require --allow-code for execution. See the guides for code execution permissions and complete examples.
 
-Studio 0.4.790 uses WebGPU with WebGL 2 fallback. Use --publish-web for the static WebAssembly site and offline preview.html, and --play-web for a loopback preview. Use game_publish with target "web" in a trusted workspace. The default remains NativeAOT.
+Studio 0.5.0 uses WebGPU with WebGL 2 fallback. Use --publish-web for the static WebAssembly site and offline preview.html, and --play-web for a loopback preview. Use game_publish with target "web" in a trusted workspace. The default remains NativeAOT. Web export requires Windows x64, SDK 11.0.101 with wasm-tools 11.0.1, and access to the pinned .NET 12 development NativeAOT toolchain for web compilation only.
 
 - [WebAssembly export and source builds](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/web.md)
 - [웹 게임 내보내기와 소스 빌드](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/web.ko.md)

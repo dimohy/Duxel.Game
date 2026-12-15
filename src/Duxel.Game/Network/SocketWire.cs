@@ -1,4 +1,3 @@
-#if NET9_0_OR_GREATER
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Net.WebSockets;
@@ -60,4 +59,3 @@ internal static class SocketWire
         }
     }
 }
-#endif

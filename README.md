@@ -4,7 +4,7 @@
 
 Duxel.Game is a C# engine for 2D and 3D games on Windows and Linux. Use **Duxel Studio** to edit a scene, write C# gameplay and run the game. An AI agent can use the same projects through MCP. Try a voxel island or a circuit puzzle, then export a NativeAOT player.
 
-**[Play in a browser](docs/web.md)** · Open a project in [Studio 0.4.790](https://github.com/dimohy/Duxel.Game/releases/download/v0.4.790/Duxel.Studio-0.4.790.zip) and choose **Web**. The player uses WebGPU with a WebGL 2 fallback. Join Windows players in the same world in [Moatteul](https://moa.slogs.dev/play/).
+**[Play in a browser](docs/web.md)** · Open a project in [Studio 0.5.0](https://github.com/dimohy/Duxel.Game/releases/download/v0.5.0/Duxel.Studio-0.5.0.zip) and choose **Web**. Web export requires Windows x64 and the .NET 11 wasm-tools workload. Players use native WebAssembly with WebGPU or WebGL 2. Join Windows players in the same world in [Moatteul](https://moa.slogs.dev/play/).
 
 ![Duxel.Game cover illustration of a Windpost glider carrying mail through a golden ring toward a floating island](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/duxel-game.png)
 
@@ -17,7 +17,7 @@ Duxel.Game is a C# engine for 2D and 3D games on Windows and Linux. Use **Duxel 
 Install the .NET 11 SDK and a Vulkan driver. On Linux, use X11 or Xwayland, DejaVu fonts and, for sound, the PulseAudio client library (`libpulse0` on Ubuntu) and a compatible audio server. Install Game Studio once in a writable folder. The tool includes the editable scenes and C# starter projects.
 
 ```sh
-dotnet tool install Duxel.GameStudio --version 0.4.786 --tool-path ./.tools
+dotnet tool install Duxel.GameStudio --version 0.5.0 --tool-path ./.tools
 ./.tools/duxel-studio
 ```
 
@@ -47,7 +47,7 @@ Run the [Duxel.Game server](docs/server.md) as a separate process for each game.
 
 ### Emberwatch · survival
 
-From this checkout, try [Emberwatch](samples/Studio/survival) with [Studio 0.4.790 built from source](docs/web.md#build-studio-from-source). The 0.4.786 package above has the original starters.
+Create [Emberwatch](samples/Studio/survival) with the `survival` starter, or open its example folder in Studio.
 
 ```sh
 dotnet run -c Release --project tools/Duxel.GameStudio -- --new Games/Emberwatch --starter survival
@@ -94,10 +94,9 @@ For a blank 2D scene, select **Untitled** in **New scene** or use `Canvas` on th
 
 ## Run from this repository
 
-Use the .NET 11 SDK specified in `global.json`. First [build the matching Duxel 0.4.790 packages](docs/web.md#build-studio-from-source). To run the source samples, use PowerShell at the root of your [checkout](https://github.com/dimohy/Duxel.Game) and keep the local package source in the current session.
+Install the .NET 11 SDK specified in `global.json` and open PowerShell at the root of your [checkout](https://github.com/dimohy/Duxel.Game). The examples restore Duxel 0.5.0 from NuGet.
 
 ```powershell
-$env:RestoreAdditionalProjectSources = (Resolve-Path artifacts/duxel-0.4.790).Path
 dotnet run --project tools/Duxel.GameStudio -c Release
 ```
 
@@ -149,12 +148,14 @@ See the [Gallery guide](https://github.com/dimohy/Duxel/blob/main/docs/game.md#p
 
 | NuGet | Use it for |
 | --- | --- |
-| [Duxel.Game](https://www.nuget.org/packages/Duxel.Game/0.4.786) | Fixed-step simulation, recording and replay, gamepads, 2D physics, sound, sprites, cameras, 3D meshes and voxel worlds |
-| [Duxel.Game.Content](https://www.nuget.org/packages/Duxel.Game.Content/0.4.786) | C# scripts, play tests, editable YAML scenes, glTF 2.0 meshes and skeletal animation |
-| [Duxel.Scenes](https://www.nuget.org/packages/Duxel.Scenes/0.4.786) | Reusable scenes including the Moonlake race and the Windpost islands |
-| [Duxel.GameStudio](https://www.nuget.org/packages/Duxel.GameStudio/0.4.786) | .NET 11 editor, MCP server, player and NativeAOT export |
+| [Duxel.Game](https://www.nuget.org/packages/Duxel.Game/0.5.0) | Fixed-step simulation, recording and replay, gamepads, 2D physics, sound, sprites, cameras, 3D meshes and voxel worlds |
+| [Duxel.Game.Content](https://www.nuget.org/packages/Duxel.Game.Content/0.5.0) | C# scripts, play tests, editable YAML scenes, glTF 2.0 meshes and skeletal animation |
+| [Duxel.Scenes](https://www.nuget.org/packages/Duxel.Scenes/0.5.0) | Reusable scenes including the Moonlake race and the Windpost islands |
+| [Duxel.GameStudio](https://www.nuget.org/packages/Duxel.GameStudio/0.5.0) | .NET 11 editor, MCP server, player and NativeAOT export |
+| [Duxel.Game.Server](https://www.nuget.org/packages/Duxel.Game.Server/0.5.0) | A QUIC server per game, browser connections and persistent storage |
+| [Duxel.GameHost](https://www.nuget.org/packages/Duxel.GameHost/0.5.0) | Run a game module in the .NET 11 server host |
 
-The libraries target .NET 8 through 11. Reference `Duxel.Windows.App`, `Duxel.Linux.App` or both in a desktop game. The solution builds the game libraries under `src` and restores the Duxel hosts from NuGet. Light Trail uses the package versions pinned at the top of its file.
+Duxel.Game, Studio, GameHost and the samples require .NET 11 and use the net11.0 assets from Duxel. Reference `Duxel.Windows.App`, `Duxel.Linux.App` or both in a desktop game. The solution builds the game libraries under `src` and restores the Duxel hosts from NuGet. Light Trail uses the package versions pinned at the top of its file.
 
 ```sh
 dotnet build Duxel.Game.slnx -c Release

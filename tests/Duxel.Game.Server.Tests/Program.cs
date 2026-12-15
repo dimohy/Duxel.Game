@@ -10,7 +10,22 @@ if (args is ["--persist", var path])
     StorageTests.CommitBeforeExit(path);
     return;
 }
-StorageTests.Verify(Path.Combine(args[0], "storage"));
+if (args is not [var testRoot] || string.IsNullOrWhiteSpace(testRoot))
+    throw new ArgumentException("Specify a fresh directory for the server tests.");
+var modulePath = typeof(Stones).Assembly.Location;
+var firstGame = ServerGameModule.Load(modulePath);
+var secondGame = ServerGameModule.Load(modulePath);
+if (firstGame.Kind != "stones" || secondGame.Kind != "stones" ||
+    ReferenceEquals(firstGame, secondGame) || firstGame.GetType().Assembly == secondGame.GetType().Assembly)
+    throw new InvalidOperationException("Each server must load its own registered game.");
+try
+{
+    ServerGameModule.Load(typeof(IServerGame).Assembly.Location);
+    throw new InvalidOperationException("Unexpected activation of an unregistered module.");
+}
+catch (InvalidOperationException ex) when (ex.Message.Contains("ServerGameModule.Register", StringComparison.Ordinal)) { }
+Console.WriteLine("PASS explicit module registration, duplicate rejection, missing factory and independent loads");
+StorageTests.Verify(Path.Combine(testRoot, "storage"));
 using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(25));
 using var key = RSA.Create(2048);
 var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
@@ -26,7 +41,7 @@ var ports = new Dictionary<string, int>();
 var servers = new List<Task>();
 foreach (var (id, module) in new (string, IServerGame)[] { ("one", new Stones()), ("two", new Stones()), ("traffic", traffic) })
 {
-    var host = new GameHost(id, module, Path.Combine(args[0], id), new ServiceCollection(), create: true);
+    var host = new GameHost(id, module, Path.Combine(testRoot, id), new ServiceCollection(), create: true);
     hosts.Add(id, host);
     var ready = new TaskCompletionSource<IPEndPoint>(TaskCreationOptions.RunContinuationsAsynchronously);
     var running = host.RunAsync(new(IPAddress.Loopback, 0), cert, ep => ready.SetResult(ep), stop.Token);
@@ -43,7 +58,7 @@ await using (var b = await Join("one", GameProfile.Create()))
 await using (var c = await Join("two", profile))
 {
     if ((await a.RequestAsync(1, new byte[] { 3 }))[0] != 12) throw new Exception("first move");
-    await WebPlayerTests.Verify(hosts["one"], profile, Path.Combine(args[0], "web"), stop.Token);
+    await WebPlayerTests.Verify(hosts["one"], profile, Path.Combine(testRoot, "web"), stop.Token);
     try { await a.RequestAsync(1, new byte[] { 1 }); throw new Exception("out of turn"); }
     catch (GameRequestException e) when (e.Message == "not_your_turn") { }
     if ((await b.RequestAsync(1, new byte[] { 2 }))[0] != 10) throw new Exception("second move");
@@ -113,7 +128,7 @@ await using (var lane = await g.OpenChannelAsync(2, stop.Token))
 stop.Cancel();
 await Task.WhenAll(servers);
 foreach (var host in hosts.Values) host.Dispose();
-using (var restart = new GameHost("one", new Stones(), Path.Combine(args[0], "one"), new ServiceCollection()))
+using (var restart = new GameHost("one", new Stones(), Path.Combine(testRoot, "one"), new ServiceCollection()))
     if (restart.Instance.Database.Read(db => db.Get([1])) is not [10, 0]) throw new Exception("Game did not persist");
 
 internal sealed class TrafficGame : IServerGame
@@ -129,5 +144,20 @@ internal sealed class TrafficGame : IServerGame
         Started.TrySetResult();
         await Continue.Task.WaitAsync(ct);
         return _snapshot;
+    }
+}
+
+internal static class TestGameRegistration
+{
+    [System.Runtime.CompilerServices.ModuleInitializer]
+    internal static void Initialize()
+    {
+        if (!ServerGameModule.Register(static () => new Stones())) return;
+        try
+        {
+            ServerGameModule.Register(static () => new TrafficGame());
+            throw new InvalidOperationException("The module accepted a second factory.");
+        }
+        catch (InvalidOperationException ex) when (ex.Message.Contains("exactly one game", StringComparison.Ordinal)) { }
     }
 }

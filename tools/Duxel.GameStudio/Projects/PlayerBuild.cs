@@ -22,6 +22,8 @@ internal sealed record PlayerBuild(string Revision, string Target, string Rid, s
 {
     public string DirectoryPath => Path.GetDirectoryName(Executable)!;
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? WebAot { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? IndexHtml => Target == "web" ? Executable : null;
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? PreviewHtml => Target == "web" ? Path.Combine(DirectoryPath, "preview.html") : null;
@@ -39,11 +41,12 @@ internal static partial class PlayerCompiler
 
     // Tool and engine module IDs are deterministic build inputs. A tool update or source change
     // gets a fresh staging directory, so an old executable cannot satisfy a new request.
-    private static string BuildKey(ProjectFiles files, PlayerTarget target)
+    private static string BuildKey(ProjectFiles files, PlayerTarget target, WebToolchain? toolchain)
     {
         string seed = $"{files.Name}:{files.Revision}:{Tool.ManifestModule.ModuleVersionId}:" +
             $"{typeof(GameScript).Module.ModuleVersionId}:{typeof(GameScene).Module.ModuleVersionId}:" +
             $"{RuntimeInformation.RuntimeIdentifier}:{RuntimeVersion}:{target}";
+        if (toolchain != null) seed += $":{toolchain.Sdk}:nativeaot-wasm";
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(seed)))[..24];
     }
 
@@ -57,11 +60,12 @@ internal static partial class PlayerCompiler
         if (!workspace.AllowCode) throw new InvalidOperationException("Start a trusted workspace with --allow-code.");
         var watch = Stopwatch.StartNew();
         var scene = files.Validate();
-        string key = BuildKey(files, platform);
         string target = platform.ToString().ToLowerInvariant();
         bool web = platform == PlayerTarget.Web, native = platform == PlayerTarget.Native;
         string parent = StudioWorkspace.Child(workspace.Output, files.Name);
         Directory.CreateDirectory(parent);
+        var toolchain = web ? await WebToolchain.ResolveAsync(parent, token) : null;
+        string key = BuildKey(files, platform, toolchain);
         string destination = StudioWorkspace.Child(parent, target + "-" + key);
         string exe = web ? "index.html" : files.Name + (OperatingSystem.IsWindows() ? ".exe" : "");
         string rid = web ? "browser-wasm" : RuntimeInformation.RuntimeIdentifier;
@@ -71,7 +75,7 @@ internal static partial class PlayerCompiler
         {
             var path = StudioWorkspace.Child(Output(destination), exe);
             return new(files.Revision, target, rid, Path.Combine(destination, "Game.csproj"),
-                path, Hash(path), cached, watch.ElapsedMilliseconds);
+                path, Hash(path), cached, watch.ElapsedMilliseconds) { WebAot = web ? true : null };
         }
 
         if (Directory.Exists(destination))
@@ -81,6 +85,7 @@ internal static partial class PlayerCompiler
             if (!File.Exists(done) || !Directory.Exists(output) ||
                 File.ReadAllText(done) != Stamp(output))
                 throw new InvalidDataException($"Build output changed. Move '{destination}' aside, then build again.");
+            if (web) WebPreview.Validate(output);
             return Result(true);
         }
 
@@ -121,12 +126,17 @@ internal static partial class PlayerCompiler
         finally { if (Directory.Exists(temp.FullName)) temp.Delete(true); }
     }
 
-    private static void Prepare(string dir, ProjectFiles files, SceneDocument scene, bool web)
+    private static void WriteBuildDefaults(string dir)
     {
-        files.WriteTo(dir);
         // Keep a generated game independent of build defaults inherited from a containing repository.
         foreach (string name in new[] { "Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props" })
             File.WriteAllText(Path.Combine(dir, name), "<Project />");
+    }
+
+    private static void Prepare(string dir, ProjectFiles files, SceneDocument scene, bool web)
+    {
+        files.WriteTo(dir);
+        WriteBuildDefaults(dir);
         Directory.CreateDirectory(Path.Combine(dir, "lib"));
         File.Copy(typeof(GameScene).Assembly.Location, Path.Combine(dir, "lib", "Duxel.Game.dll"));
         string runtime = Directory.CreateDirectory(Path.Combine(dir, "Runtime")).FullName;

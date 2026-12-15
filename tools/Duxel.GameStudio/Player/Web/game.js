@@ -141,6 +141,7 @@ export async function play(project, canvas, status, korean) {
     const displayChanged = () => entry.DisplayChanged(document.fullscreenElement === document.documentElement);
     globalThis.duxelPlayer = {
         ...await saves(project, korean), pad,
+        touchDevice: () => matchMedia("(pointer: coarse)").matches,
         async fullscreen(enabled) {
             try {
                 if (enabled) await document.documentElement.requestFullscreen();
@@ -159,8 +160,12 @@ export async function play(project, canvas, status, korean) {
             status.hidden = false;
         }
     };
-    const host = await start(canvas, status);
-    const entry = host.exports.StudioPlayer.Entry;
+    let entry;
+    const host = await start(canvas, status, {
+        contact: (...args) => entry?.Contact(...args),
+        cancel: () => entry?.CancelContacts()
+    });
+    entry = host.exports.Game;
     document.addEventListener("fullscreenchange", displayChanged);
     document.addEventListener("visibilitychange", () => { if (document.hidden) entry.Flush(); });
     if (new URLSearchParams(location.search).has("inspect"))

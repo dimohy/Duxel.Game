@@ -1,7 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <TargetFrameworks>$(DuxelTargetFrameworks)</TargetFrameworks>
-  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Duxel.App" Version="$(DuxelRuntimeVersion)" />
     <EmbeddedResource Include="Assets/Aster.gltf" LogicalName="Duxel.GameStudio.Aster.gltf" />

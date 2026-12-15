@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <OutputType>Exe</OutputType>
@@ -11,16 +11,15 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <DefineConstants>$(DefineConstants);DUXEL_BROWSER</DefineConstants>
     <DuxelBrowserPreview>true</DuxelBrowserPreview>
-    <WasmBuildNative>false</WasmBuildNative>
-    <PublishTrimmed>true</PublishTrimmed>
-    <TrimMode>full</TrimMode>
-    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <DuxelBrowserNativeAot>true</DuxelBrowserNativeAot>
+    <UseAppHost>false</UseAppHost>
+    <GenerateRuntimeConfigurationFiles>false</GenerateRuntimeConfigurationFiles>
   </PropertyGroup>
   <ItemGroup>
     <DuxelPreviewAsset Include="game.js" />
     <SupportedPlatform Include="browser" />
     <Compile Include="Entry.cs;Bindings.g.cs;Scripts/**/*.cs;Runtime/*.cs" />
-    <EmbeddedResource Include="game.scene" LogicalName="game.scene" />
+    <EmbeddedResource Include="game.scene" LogicalName="DuxelResources/game.scene" />
     <EmbeddedResource Include="Assets/**/*" Exclude="Assets/release.json" WithCulture="false"
                       LogicalName="DuxelAssets/Assets/%(RecursiveDir)%(Filename)%(Extension)" />
     <Reference Include="Duxel.Game" HintPath="lib/Duxel.Game.dll" />

@@ -6,8 +6,9 @@ public sealed partial class Game
 {
     private (Vector2 Corner, float Size) Layout()
     {
-        float size = Max(1, Min(124, Min(Viewport.Width / (Columns + 2.1f), Viewport.Height / (Rows + 2.3f))));
-        return (new((Viewport.Width - Columns * size) * .5f, (Viewport.Height - (Rows - .24f) * size) * .5f), size);
+        float available = Viewport.Height - (Input.Touch.Enabled ? 60 : 0);
+        float size = Max(1, Min(124, Min(Viewport.Width / (Columns + 2.1f), available / (Rows + 2.3f))));
+        return (new((Viewport.Width - Columns * size) * .5f, (available - (Rows - .24f) * size) * .5f), size);
     }
 
     private static UiColor C(uint rgb, byte alpha = 255) => new((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, alpha);
@@ -87,7 +88,8 @@ public sealed partial class Game
         Text(left, targetY + .52f * s, "IN", .135f, aqua, 1);
         Text(endX, targetY + .52f * s, "OUT", .135f, lamp, 1);
         Text(cx, bottom + .37f * s, $"{_moves} turns     /     {_count} lit", .18f, _won ? aqua : white);
-        Text(cx, bottom + .69f * s, _won ? "Press R to play again" : "Click to rotate    •    Arrows + Space    •    R to reset",
+        Text(cx, bottom + .69f * s, Input.Touch.Enabled ? _won ? "Reset to play again" : "Tap a tile to rotate it"
+            : _won ? "Press R to play again" : "Click to rotate    •    Arrows + Space    •    R to reset",
             .144f, muted, 6.6f);
     }
 }

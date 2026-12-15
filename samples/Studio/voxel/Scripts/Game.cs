@@ -18,6 +18,11 @@ public sealed partial class Game : GameScript
 
     public override void Start()
     {
+        Input.Touch.Layout = new([
+            new("Jump", GameButtons.Primary, true), new("View", GameButtons.Secondary), new("Next", GameButtons.Next),
+            new("Save", GameButtons.Save), new("Load", GameButtons.Load), new("Reset", GameButtons.Reset),
+            .. RuleButtons
+        ], camera: true);
         Input.Keys[UiKey.F5] = GameButtons.Save;
         Input.Keys[UiKey.F9] = GameButtons.Load;
         Input.Keys[UiKey.Z] = GameButtons.Undo;
@@ -72,16 +77,18 @@ public sealed partial class Game : GameScript
         if (input.WasPressed(GameButtons.Previous)) _choice = (_choice + Swatches.Length - 1) % Swatches.Length;
         if (input.WasPressed(GameButtons.Save)) Save();
 
-        if (input.WasPressed(GameButtons.AlternatePointer))
+        if (input.DragCancelled) _dragging = false;
+        else if (input.WasPressed(GameButtons.AlternatePointer))
         {
             _anchor = _last = input.Pointer;
             _dragging = true;
             _moved = false;
         }
-        if (_dragging && input.Inside && Vector2.DistanceSquared(input.Pointer, _anchor) > 9) _moved = true;
-        if (_dragging && _moved && input.Inside)
+        if (_dragging && (input.Relative || input.Inside && Vector2.DistanceSquared(input.Pointer, _anchor) > 9))
+            _moved = true;
+        if (_dragging && _moved && (input.Relative || input.Inside))
         {
-            var delta = input.Pointer - _last;
+            var delta = input.Relative ? input.PointerDelta : input.Pointer - _last;
             _last = input.Pointer;
             _yaw -= delta.X * .006f;
             _pitch = Math.Clamp(_pitch + delta.Y * .006f, _walking ? -1.43f : .04f, 1.47f);
@@ -154,7 +161,7 @@ public sealed partial class Game : GameScript
     {
         try
         {
-            if (!File.Exists(SaveFile)) { Notice("Save an island first with F5"); return; }
+            if (!File.Exists(SaveFile)) { Notice(Input.Touch.Enabled ? "Save an island first" : "Save an island first with F5"); return; }
             using var file = File.OpenRead(SaveFile);
             var restored = VoxelWorld.Load(file);
             if (restored.Palette.Length < Swatches.Length) throw new InvalidDataException("Incomplete island palette.");
@@ -191,6 +198,7 @@ public sealed partial class Game : GameScript
         state["grounded"] = _grounded ? 1 : 0;
         state["height"] = _player.Y;
         state["zoom"] = _distance;
+        state["yaw"] = _yaw;
         state["hit"] = _hit?.Material ?? 0;
         if (_hit is { } h)
         {

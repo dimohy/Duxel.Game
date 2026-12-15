@@ -2,7 +2,7 @@
 
 [English](server.md) · [Studio 게임 제작](agent-games.ko.md) · [저장소](../README.ko.md)
 
-.NET 11용 [Duxel.GameHost](../tools/Duxel.GameHost/Program.cs)는 프로세스마다 게임 모듈 하나를 실행합니다. 서버가 QUIC와 선택 사항인 WebSocket 연결, 플레이어 식별, 저장과 백업을 맡습니다. [게임 모듈](../src/Duxel.Game.Server/GameHost.cs)은 게임 규칙과 데이터 형식, 필요한 HTTP 서비스를 정의합니다. 이 예제는 0.4.790 소스에서 실행합니다.
+.NET 11용 [Duxel.GameHost](../tools/Duxel.GameHost/Program.cs)는 프로세스마다 게임 모듈 하나를 실행합니다. 서버가 QUIC와 선택 사항인 WebSocket 연결, 플레이어 식별, 저장과 백업을 맡습니다. [게임 모듈](../src/Duxel.Game.Server/GameHost.cs)은 게임 규칙과 데이터 형식, 필요한 HTTP 서비스를 정의합니다. 이 예제는 0.5.0 소스에서 실행합니다.
 
 ## 첫 경기 시작하기
 
@@ -21,7 +21,22 @@ stone_host --data ./artifacts/one --bind 127.0.0.1 --port 32781 --services 32782
   --cert /path/to/server.pem --key /path/to/private.key
 ```
 
-로컬 도구로 설치한 경우 `duxel-gamehost`에 같은 옵션을 전달하세요. 모듈은 매개변수 없는 공개 생성자를 갖춘 `IServerGame` 구현 클래스 하나를 공개합니다. ID는 영문 소문자, 숫자, 하이픈으로 1~40자까지 쓸 수 있습니다. 모듈과 의존 파일, .deps.json을 함께 배치하고 운영체제와 CPU에 맞는 네이티브 라이브러리를 사용하세요. 모듈은 서버 프로세스의 권한으로 실행되므로 신뢰하는 코드만 등록합니다.
+`dotnet tool install Duxel.GameHost --version 0.5.0 --tool-path ./.tools`로 설치한 경우 `./.tools/duxel-gamehost`에 같은 옵션을 전달하세요. ID는 영문 소문자, 숫자, 하이픈으로 1~40자까지 쓸 수 있습니다. 모듈과 의존 파일, .deps.json을 함께 배치하고 운영체제와 CPU에 맞는 네이티브 라이브러리를 사용하세요. 모듈은 서버 프로세스의 권한으로 실행되므로 신뢰하는 코드만 등록합니다.
+
+### 게임 모듈 등록하기
+
+.NET 11 프로젝트에서 `Duxel.Game.Server` 0.5.0을 참조하고 `IServerGame`을 구현하세요. 0.5.0부터 호스트가 실행할 게임은 [모듈 초기화 메서드](../src/Duxel.Game.Server/ServerGameModule.cs)에서 한 번만 등록합니다. 이전 모듈은 아래 예제의 `MyGame`을 실제 구현 클래스로 바꿔 추가한 뒤 다시 빌드하세요. 호스트는 등록한 함수로 인스턴스를 만들고, 등록이 없거나 중복되면 시작을 중단합니다.
+
+```csharp
+using Duxel.Game.Server;
+
+internal static class GameEntry
+{
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2255", Justification = "Server module entry point")]
+    [System.Runtime.CompilerServices.ModuleInitializer]
+    internal static void Register() => ServerGameModule.Register(static () => new MyGame());
+}
+```
 
 ## 상태와 지도 저장하기
 
@@ -42,7 +57,7 @@ stone_host --operation restore --data ./artifacts/recovered --archive ./artifact
 
 ## Studio 플레이어 연결하기
 
-[GameConnection](../src/Duxel.Game/Network/GameConnection.cs)은 .NET 9 이상용 게임 빌드에 포함됩니다. 취소 토큰, 사용자 전용 저장 폴더, 인증서의 SHA-256 지문을 준비하세요. 지문은 16진수로 적습니다. 인증서를 교체할 때는 클라이언트 지문도 갱신하세요. 플레이어 프로필은 게임을 다시 열어도 유지됩니다.
+[GameConnection](../src/Duxel.Game/Network/GameConnection.cs)은 .NET 11용 게임 라이브러리에 포함됩니다. 취소 토큰, 사용자 전용 저장 폴더, 인증서의 SHA-256 지문을 준비하세요. 지문은 16진수로 적습니다. 인증서를 교체할 때는 클라이언트 지문도 갱신하세요. 플레이어 프로필은 게임을 다시 열어도 유지됩니다.
 
 ```csharp
 using Duxel.Game;

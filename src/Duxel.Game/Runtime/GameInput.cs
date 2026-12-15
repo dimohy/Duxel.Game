@@ -50,6 +50,8 @@ public sealed class GameInputMap
     private GameInput _batch;
     /// <summary>Set Enabled for right-button camera drag. Studio binds this to the game window.</summary>
     public UiRelativePointer RightDrag { get; } = new();
+    /// <summary>Optional touch overlay. A host enables it when it can track independent contacts.</summary>
+    public GameTouchControls Touch { get; } = new();
     public Dictionary<UiKey, GameButtons> Keys { get; } = new()
     {
         [UiKey.LeftArrow] = GameButtons.Left, [UiKey.A] = GameButtons.Left,
@@ -64,6 +66,7 @@ public sealed class GameInputMap
     /// <summary>Call on each input and presentation pass. Advance the game once with the final presentation sample.</summary>
     public GameInput Read(UiImmediateContext ui, UiRect viewport, GamepadState pad = default)
     {
+        Touch.DefaultCamera = RightDrag.Enabled;
         var held = GameButtons.None;
         var tapped = GameButtons.None;
         foreach (var (key, action) in Keys)
@@ -81,12 +84,15 @@ public sealed class GameInputMap
             if (ui.IsMouseClicked(0)) tapped |= GameButtons.Pointer;
             if (ui.IsMouseClicked(1)) tapped |= GameButtons.AlternatePointer;
         }
-        var input = Sample(held, pad, tapped) with { Pointer = local, Inside = inside, Wheel = inside ? ui.GetMouseWheel() : 0 };
+        var input = Sample(held, pad, tapped);
+        if (!input.Inside) input = input with { Pointer = local, Inside = inside };
+        if (inside) input = input with { Wheel = input.Wheel + ui.GetMouseWheel() };
         if (ui.IsPresentationPass)
         {
             var delta = RightDrag.Read(out bool cancelled);
-            input = input with { PointerDelta = new(delta.X, delta.Y), DragCancelled = cancelled,
-                Relative = RightDrag.Captured || delta.X != 0 || delta.Y != 0 };
+            input = input with { PointerDelta = input.PointerDelta + new Vector2(delta.X, delta.Y),
+                DragCancelled = input.DragCancelled || cancelled,
+                Relative = input.Relative || RightDrag.Captured || delta.X != 0 || delta.Y != 0 };
         }
         var combined = _batch.Then(input);
         _batch = ui.IsPresentationPass ? default : combined;
@@ -95,19 +101,23 @@ public sealed class GameInputMap
 
     public GameInput Sample(GameButtons buttons, GamepadState pad = default, GameButtons taps = default)
     {
+        var touch = Touch.Read();
+        buttons |= touch.Held;
+        taps |= touch.Pressed;
         if (pad.Connected) buttons |= pad.Held;
         int Axis(GameButtons positive, GameButtons negative)
             => ((buttons & positive) != 0 ? 1 : 0) - ((buttons & negative) != 0 ? 1 : 0);
         var move = new Vector2(Axis(GameButtons.Right, GameButtons.Left), Axis(GameButtons.Down, GameButtons.Up));
+        if (move == Vector2.Zero) move = touch.Move;
         if (move == Vector2.Zero && pad.Connected) move = pad.Stick;
         if (move.LengthSquared() > 1) move = Vector2.Normalize(move);
         // Preserve a press/release pair delivered between two frames. Holding one binding
         // while pressing another for the same action must not trigger that action twice.
-        var input = new GameInput(move, Held: buttons, Pressed: (buttons | taps) & ~_last,
-            Released: (_last | taps) & ~buttons);
+        var input = touch with { Move = move, Held = buttons, Pressed = (buttons | taps) & ~_last,
+            Released = (_last | taps) & ~buttons };
         _last = buttons;
         return input;
     }
 
-    public void Reset() { _last = default; _batch = default; }
+    public void Reset() { _last = default; _batch = default; Touch.Cancel(); }
 }
