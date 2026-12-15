@@ -4,7 +4,7 @@
 
 Duxel.Game is a C# engine for 2D and 3D games on Windows and Linux. Use **Duxel Studio** to edit a scene, write C# gameplay and run the game. An AI agent can use the same projects through MCP. Try a voxel island or a circuit puzzle, then export a NativeAOT player.
 
-**[Play in a browser](docs/web.md)** · Open a project in [Studio 0.5.0](https://github.com/dimohy/Duxel.Game/releases/download/v0.5.0/Duxel.Studio-0.5.0.zip) and choose **Web**. Web export requires Windows x64 and the .NET 11 wasm-tools workload. Players use native WebAssembly with WebGPU or WebGL 2. Join Windows players in the same world in [Moatteul](https://moa.slogs.dev/play/).
+**[Play in a browser](docs/web.md)** · Open a project in [Studio 0.5.2](https://github.com/dimohy/Duxel.Game/releases/download/v0.5.2/Duxel.Studio-0.5.2.zip) and choose **Web**. Web export requires Windows x64 and the .NET 11 wasm-tools workload. Players use native WebAssembly with WebGPU or WebGL 2. Join Windows players in the same world in [Moatteul](https://moa.slogs.dev/play/).
 
 ![Duxel.Game cover illustration of a Windpost glider carrying mail through a golden ring toward a floating island](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/duxel-game.png)
 
@@ -163,6 +163,12 @@ dotnet run --project tests/Duxel.Game.Tests -c Release
 ```
 
 See the [C# guide](https://github.com/dimohy/Duxel.Game/blob/main/docs/runtime.md) for a [record and replay example](https://github.com/dimohy/Duxel.Game/blob/main/docs/runtime.md#record-and-replay) that runs without a window and for [graphics and audio checks](https://github.com/dimohy/Duxel.Game/blob/main/docs/runtime.md#verification).
+
+## Version history
+
+- [0.5.2](https://github.com/dimohy/Duxel.Game/releases/tag/v0.5.2) updates Studio and the runtime to Duxel 0.5.2. With VSync off, web players can submit frames between screen refreshes. Only test builds expose playtest commands and state inspection.
+- 0.5.0 moved to .NET 11. Studio can export native WebAssembly players with WebGPU and WebGL 2. GameHost connects browser and desktop players to the same game.
+- [Changes in the 0.4 series](https://github.com/dimohy/Duxel.Game/releases/tag/v0.4.790)
 
 ## License
 

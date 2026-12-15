@@ -4,7 +4,7 @@
 
 **Web** 버튼은 C# 게임과 장면, 에셋을 CoreCLR NativeAOT로 컴파일해 브라우저에서 실행합니다. [Duxel 렌더러](https://github.com/dimohy/Duxel/blob/main/docs/browser.ko.md)는 WebGPU를 우선 사용하고 초기화할 수 없으면 WebGL 2로 전환합니다. [모아뜰](https://moa.slogs.dev/play/)과 [WebGL 2 호환 모드](https://moa.slogs.dev/play/?renderer=webgl2)에서 비교해 보세요.
 
-[Studio 0.5.0 ZIP](https://github.com/dimohy/Duxel.Game/releases/download/v0.5.0/Duxel.Studio-0.5.0.zip)을 풀고 .NET 11 SDK가 설치된 PC에서 `dotnet Duxel.GameStudio.dll`을 실행하세요. Studio는 함께 제공되는 `PlayerPackages` 폴더에서 웹과 데스크톱 플레이어용 Duxel 패키지를 찾습니다.
+[Studio 0.5.2 ZIP](https://github.com/dimohy/Duxel.Game/releases/download/v0.5.2/Duxel.Studio-0.5.2.zip)을 풀고 .NET 11 SDK가 설치된 PC에서 `dotnet Duxel.GameStudio.dll`을 실행하세요. Studio는 함께 제공되는 `PlayerPackages` 폴더에서 웹과 데스크톱 플레이어용 Duxel 패키지를 찾습니다.
 
 NuGet에서 설치하려면 `dotnet tool install Duxel.GameStudio --version 0.5.2 --tool-path ./.tools`를 실행하고 `./.tools/duxel-studio`를 여세요. 웹으로 내보내는 PC에는 Windows x64와 .NET SDK 11.0.101이 필요합니다. 이 SDK에서 `dotnet workload install wasm-tools`를 실행해 11.0.1 도구를 준비하세요. 게임 코드는 `net11.0`으로 빌드합니다. 웹 실행 파일을 만들 때만 Microsoft 개발 피드에서 .NET 12 NativeAOT 컴파일러와 런타임을 받아 사용합니다. 첫 빌드에는 인터넷 연결이 필요합니다.
 
