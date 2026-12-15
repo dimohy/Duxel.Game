@@ -68,7 +68,7 @@ internal sealed partial class StudioMcp
             {
                 if (action == "start")
                 {
-                    var build = await PlayerCompiler.BuildAsync(workspace, files, native, cancellationToken);
+                    var build = await PlayerCompiler.BuildTestAsync(workspace, files, native, cancellationToken);
                     _player = new(workspace, build, graphics);
                     _project = project;
                 }

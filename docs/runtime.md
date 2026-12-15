@@ -6,17 +6,17 @@
 
 Run `dotnet run --file samples/fba/LightTrail.cs` from the repository root with .NET 11. Use the arrow keys or WASD to collect five lights and **R** to start again. [LightTrail.cs](../samples/fba/LightTrail.cs) contains the simulation, an interactive camera view and the desktop entry point.
 
-For a project, reference `Duxel.Game` and the relevant desktop host (`Duxel.Windows.App`, `Duxel.Linux.App` or both). Use version 0.5.0 throughout. Add `Duxel.Game.Content` for scene files and glTF, or `Duxel.Scenes` to embed [Moonlake or Windpost](../src/Duxel.Scenes). The Duxel Gallery references the runtime and scenes directly. The game libraries depend on the UI host, so a normal Duxel app can omit all game packages.
+For a project, reference `Duxel.Game` and the relevant desktop host (`Duxel.Windows.App`, `Duxel.Linux.App` or both). Use version 0.5.2 throughout. Add `Duxel.Game.Content` for scene files and glTF, or `Duxel.Scenes` to embed [Moonlake or Windpost](../src/Duxel.Scenes). The Duxel Gallery references the runtime and scenes directly. The game libraries depend on the UI host, so a normal Duxel app can omit all game packages.
 
 ## Studio projects
 
-[Build a C# game with Studio and MCP](agent-games.md) for the full workflow. The [GameScript](../src/Duxel.Game.Content/Runtime/GameScript.cs) and [play-test](../src/Duxel.Game.Content/Runtime/GamePlayTest.cs) APIs ship in `Duxel.Game.Content` under the `Duxel.Game` namespace. A generated Studio player compiles these runtime sources directly. The game does not need the YAML, glTF, MCP or editor assemblies at startup. Use a custom .NET project if your own imports or packages need additional build steps.
+[Build a C# game with Studio and MCP](agent-games.md) for the full workflow. The [GameScript](../src/Duxel.Game.Content/Runtime/GameScript.cs) and [play-test](../src/Duxel.Game.Content/Runtime/GamePlayTest.cs) APIs ship in `Duxel.Game.Content` under the `Duxel.Game` namespace. Studio compiles only the required runtime sources into each player. The test driver is included solely in verification builds. The game does not need the YAML, glTF, MCP or editor assemblies at startup. Use a custom .NET project if your own imports or packages need additional build steps.
 
-In 0.5.0, `GameScript.ContinuousRendering` defaults to true. Return false while idle to wait for input or a scheduled update. In `Draw`, use `ui.RequestFrameAt(ui.GetTime() + 0.1)` for a deadline 100 ms away. Switch VSync with `ui.SetVSync`. Pass the intervals between successful presentations in seconds to `GameFrameHistory`. It reports mean FPS and separate 95th and 99th percentiles for FPS and frame times. Call `Reset()` when changing modes.
+In 0.5.2, `GameScript.ContinuousRendering` defaults to true. Return false while idle to wait for input or a scheduled update. In `Draw`, use `ui.RequestFrameAt(ui.GetTime() + 0.1)` for a deadline 100 ms away. Switch VSync with `ui.SetVSync`. Pass the intervals between successful presentations in seconds to `GameFrameHistory`. It reports mean FPS and separate 95th and 99th percentiles for FPS and frame times. Call `Reset()` when changing modes.
 
 ## Display settings
 
-In version 0.5.0, each `GameScript` owns a [GameDisplay](../src/Duxel.Game/Runtime/GameDisplay.cs). Set `Display.Mode` to `GameWindowMode.Windowed`, `FullWindow` (work area), or `Fullscreen` (entire current monitor). Bind `Display.CycleMode()` and `Display.VSync = !Display.VSync` to your own actions. The defaults are a window and VSync on. Switching does not change the monitor resolution or require exclusive GPU access. Windows restores the previous placement. On Linux, the X11 window manager handles maximization and fullscreen requests. In a custom screen, use `display.Bind(options)` before launch and call `display.Apply(ui)` on presentation passes. To collect performance data, enable `Display.CollectFrameMetrics` in `Start`.
+In version 0.5.2, each `GameScript` owns a [GameDisplay](../src/Duxel.Game/Runtime/GameDisplay.cs). Set `Display.Mode` to `GameWindowMode.Windowed`, `FullWindow` (work area), or `Fullscreen` (entire current monitor). Bind `Display.CycleMode()` and `Display.VSync = !Display.VSync` to your own actions. The defaults are a window and VSync on. Switching does not change the monitor resolution or require exclusive GPU access. Windows restores the previous placement. On Linux, the X11 window manager handles maximization and fullscreen requests. In a custom screen, use `display.Bind(options)` before launch and call `display.Apply(ui)` on presentation passes. To collect performance data, enable `Display.CollectFrameMetrics` in `Start`.
 
 ## Composing objects
 
@@ -39,7 +39,7 @@ Allocate buffers once and reset local transforms before each composition. Use th
 
 ## Animating a group of blocks
 
-Version 0.5.0 includes [MotionTrack](../src/Duxel.Game/Runtime/MotionTrack.cs). Keep the model at rest in its own coordinate space. Sample the track with the same clock as its state. A server can replicate only the start, phase and target. The client computes the transform locally, even when it joins late.
+Version 0.5.2 includes [MotionTrack](../src/Duxel.Game/Runtime/MotionTrack.cs). Keep the model at rest in its own coordinate space. Sample the track with the same clock as its state. A server can replicate only the start, phase and target. The client computes the transform locally, even when it joins late.
 
 ```csharp
 var hinge = new MotionTrack(MotionPlayback.Switch, 650,
@@ -66,7 +66,7 @@ Save this as `Replay.cs` in the repository root and run `dotnet run --file Repla
 ```csharp
 #:property TargetFramework=net11.0
 #:property PublishAot=false
-#:package Duxel.Game.Content@0.5.0
+#:package Duxel.Game.Content@0.5.2
 
 using System.Numerics;
 using Duxel.Game;

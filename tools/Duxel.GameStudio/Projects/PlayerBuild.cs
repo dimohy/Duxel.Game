@@ -23,6 +23,7 @@ internal sealed record PlayerBuild(string Revision, string Target, string Rid, s
     public string DirectoryPath => Path.GetDirectoryName(Executable)!;
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public bool? WebAot { get; init; }
+    public bool Verification { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? IndexHtml => Target == "web" ? Executable : null;
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -41,21 +42,21 @@ internal static partial class PlayerCompiler
 
     // Tool and engine module IDs are deterministic build inputs. A tool update or source change
     // gets a fresh staging directory, so an old executable cannot satisfy a new request.
-    private static string BuildKey(ProjectFiles files, PlayerTarget target, WebToolchain? toolchain)
+    private static string BuildKey(ProjectFiles files, PlayerTarget target, WebToolchain? toolchain, bool verification)
     {
         string seed = $"{files.Name}:{files.Revision}:{Tool.ManifestModule.ModuleVersionId}:" +
             $"{typeof(GameScript).Module.ModuleVersionId}:{typeof(GameScene).Module.ModuleVersionId}:" +
-            $"{RuntimeInformation.RuntimeIdentifier}:{RuntimeVersion}:{target}";
+            $"{RuntimeInformation.RuntimeIdentifier}:{RuntimeVersion}:{target}:{verification}";
         if (toolchain != null) seed += $":{toolchain.Sdk}:nativeaot-wasm";
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(seed)))[..24];
     }
 
-    public static Task<PlayerBuild> BuildAsync(StudioWorkspace workspace, ProjectFiles files, bool native,
+    public static Task<PlayerBuild> BuildTestAsync(StudioWorkspace workspace, ProjectFiles files, bool native,
         CancellationToken token, string? baseRevision = null) =>
-        BuildAsync(workspace, files, native ? PlayerTarget.Native : PlayerTarget.Managed, token, baseRevision);
+        BuildAsync(workspace, files, native ? PlayerTarget.Native : PlayerTarget.Managed, token, baseRevision, verification: true);
 
     public static async Task<PlayerBuild> BuildAsync(StudioWorkspace workspace, ProjectFiles files, PlayerTarget platform,
-        CancellationToken token, string? baseRevision = null)
+        CancellationToken token, string? baseRevision = null, bool verification = false)
     {
         if (!workspace.AllowCode) throw new InvalidOperationException("Start a trusted workspace with --allow-code.");
         var watch = Stopwatch.StartNew();
@@ -65,8 +66,8 @@ internal static partial class PlayerCompiler
         string parent = StudioWorkspace.Child(workspace.Output, files.Name);
         Directory.CreateDirectory(parent);
         var toolchain = web ? await WebToolchain.ResolveAsync(parent, token) : null;
-        string key = BuildKey(files, platform, toolchain);
-        string destination = StudioWorkspace.Child(parent, target + "-" + key);
+        string key = BuildKey(files, platform, toolchain, verification);
+        string destination = StudioWorkspace.Child(parent, target + (verification ? "-test-" : "-") + key);
         string exe = web ? "index.html" : files.Name + (OperatingSystem.IsWindows() ? ".exe" : "");
         string rid = web ? "browser-wasm" : RuntimeInformation.RuntimeIdentifier;
         string Output(string root) => web ? StudioWorkspace.Child(StudioWorkspace.Child(root, "out"), "wwwroot")
@@ -75,7 +76,7 @@ internal static partial class PlayerCompiler
         {
             var path = StudioWorkspace.Child(Output(destination), exe);
             return new(files.Revision, target, rid, Path.Combine(destination, "Game.csproj"),
-                path, Hash(path), cached, watch.ElapsedMilliseconds) { WebAot = web ? true : null };
+                path, Hash(path), cached, watch.ElapsedMilliseconds) { WebAot = web ? true : null, Verification = verification };
         }
 
         if (Directory.Exists(destination))
@@ -93,7 +94,7 @@ internal static partial class PlayerCompiler
         try
         {
             string dir = temp.FullName;
-            Prepare(dir, files, scene, web);
+            Prepare(dir, files, scene, web, verification);
             var args = new List<string> { native || web ? "publish" : "build", "Game.csproj", "-c", "Release", "-o", "out",
                 "--nologo", "-v:q", "-m:4", "-warnaserror", "-p:Utf8Output=true", "-clp:NoSummary;ForceNoAlign" };
             if (native) args.AddRange(["-r", rid, "--self-contained", "true", "-p:PublishAot=true"]);
@@ -133,7 +134,7 @@ internal static partial class PlayerCompiler
             File.WriteAllText(Path.Combine(dir, name), "<Project />");
     }
 
-    private static void Prepare(string dir, ProjectFiles files, SceneDocument scene, bool web)
+    private static void Prepare(string dir, ProjectFiles files, SceneDocument scene, bool web, bool verification)
     {
         files.WriteTo(dir);
         WriteBuildDefaults(dir);
@@ -141,9 +142,14 @@ internal static partial class PlayerCompiler
         File.Copy(typeof(GameScene).Assembly.Location, Path.Combine(dir, "lib", "Duxel.Game.dll"));
         string runtime = Directory.CreateDirectory(Path.Combine(dir, "Runtime")).FullName;
         foreach (string resource in Tool.GetManifestResourceNames())
-            if (resource.StartsWith("player/runtime/", StringComparison.Ordinal) &&
-                !(web && Path.GetFileName(resource) is "Control.cs" or "PlayProtocol.cs" or "Update.cs"))
-                File.WriteAllText(Path.Combine(runtime, Path.GetFileName(resource)), Starters.Resource(resource));
+        {
+            if (!resource.StartsWith("player/runtime/", StringComparison.Ordinal)) continue;
+            var file = Path.GetFileName(resource);
+            if (web && file == "Update.cs") continue;
+            if ((web || !verification) && file is "Control.cs" or "PlayProtocol.cs" or "GamePlayTest.cs" or "Verification.cs")
+                continue;
+            File.WriteAllText(Path.Combine(runtime, file), Starters.Resource(resource));
+        }
         foreach (string notice in new[] { "Duxel.Game.LICENSE.txt", "Duxel.Game.NOTICE.txt" })
             File.Copy(Path.Combine(AppContext.BaseDirectory, notice), Path.Combine(dir, notice));
         string thirdParty = Directory.CreateDirectory(Path.Combine(dir, "ThirdParty")).FullName;
@@ -154,6 +160,8 @@ internal static partial class PlayerCompiler
         string template = web ? "player/web/" : "player/";
         string project = Starters.Resource(template + "Game.csproj.txt")
             .Replace("__VERSION__", release?.Version ?? "1.0.0")
+            .Replace("__VERIFY__", verification
+                ? "<DefineConstants>$(DefineConstants);DUXEL_PLAYER_VERIFICATION</DefineConstants>" : "")
             .Replace("__RUNTIME__", RuntimeVersion).Replace("__PROJECT__", files.Name);
         File.WriteAllText(Path.Combine(dir, "Game.csproj"), project);
         File.WriteAllText(Path.Combine(dir, "Entry.cs"), Starters.Resource(template + "Entry.cs"));
@@ -164,7 +172,8 @@ internal static partial class PlayerCompiler
                 .Replace("__PROJECT__", files.Name)
                 .Replace("__ICON__", files.Files.ContainsKey("Assets/game.ico") ? "./game.ico" : "data:,")
                 .Replace("__TITLE__", System.Net.WebUtility.HtmlEncode(scene.Name)));
-            File.WriteAllText(Path.Combine(site, "game.js"), Starters.Resource(template + "game.js"));
+            File.WriteAllText(Path.Combine(site, "game.js"), Starters.Resource(template + "game.js")
+                .Replace("/*__VERIFY__*/", verification ? Starters.Resource(template + "verification.js") : ""));
         }
         File.WriteAllBytes(Path.Combine(dir, "game.scene"), CompiledScene.Encode(scene));
         var source = new StringBuilder("""
@@ -183,7 +192,7 @@ internal static partial class PlayerCompiler
         }
         source.AppendLine($"    private const bool HasGameIcon = {(files.Files.ContainsKey("Assets/game.ico") ? "true" : "false")};");
         source.AppendLine($"    private const string Project = \"{files.Name}\";");
-        source.AppendLine($"    private const string Revision = \"{files.Revision}\";");
+        if (verification) source.AppendLine($"    private const string Revision = \"{files.Revision}\";");
         source.AppendLine("    private static Dictionary<string, Func<SceneNode, GameBehavior>> Bindings() => new()");
         source.AppendLine("    {");
         foreach (var name in scene.Entities.Select(n => n.Behavior).OfType<string>().Distinct(StringComparer.Ordinal))
@@ -199,7 +208,7 @@ internal static partial class PlayerCompiler
         GameStep[] steps, bool capture, CancellationToken token, string? baseRevision = null)
     {
         GamePlayTest.Validate(steps);
-        var build = await BuildAsync(workspace, files, native, token, baseRevision);
+        var build = await BuildTestAsync(workspace, files, native, token, baseRevision);
         var watch = Stopwatch.StartNew();
         var run = ProjectIO.CreateTempSubdirectoryIn(workspace.Output, "test-");
         try

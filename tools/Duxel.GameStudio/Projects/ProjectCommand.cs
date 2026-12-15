@@ -12,6 +12,8 @@ internal static class ProjectCommand
           duxel-studio                                 Open the editor (Ctrl+N to create, Ctrl+O to open)
           duxel-studio --new <folder> [--starter blank|relay|voxel|survival]
           duxel-studio --project <folder> [--play|--build|--publish|--publish-web|--play-web]
+          duxel-studio --project <folder> --build-test [--native|--web]
+          duxel-studio --project <folder> --play-web --verify
           duxel-studio --project <folder> --test [--native] [--capture]
           duxel-studio --mcp-config --workspace <parent-folder> [--allow-code]
           duxel-studio --mcp --workspace <parent-folder> [--allow-code]
@@ -19,6 +21,7 @@ internal static class ProjectCommand
           duxel-studio --verify <output-folder>
           duxel-studio --init-update-key <game>         Show or create the Windows signing key's public part
           duxel-studio --update-feed <game> <game.zip> <output-folder>
+        --build-test includes test controls in an isolated build. Do not distribute this output.
         --publish builds a NativeAOT desktop player. Keep the entire output folder.
         --publish-web creates a WebAssembly player. Open previewHtml directly or serve directoryPath over HTTP.
         --play-web also serves the web player on loopback until you press Enter or Ctrl+C.
@@ -95,16 +98,18 @@ internal static class ProjectCommand
                 Console.WriteLine(JsonSerializer.Serialize(run, JsonSerializerOptions.Web));
                 return run.Report.Result.Passed ? 0 : 2;
             }
-            if (args is ["--project", _, "--play" or "--build" or "--publish" or "--publish-web" or "--play-web"])
+            bool verification = args is ["--project", _, "--build-test"] or
+                ["--project", _, "--build-test", "--native" or "--web"] or ["--project", _, "--play-web", "--verify"];
+            if (verification || args is ["--project", _, "--play" or "--build" or "--publish" or "--publish-web" or "--play-web"])
             {
                 var files = workspace.Read(project);
-                var target = args[2] switch
+                var target = args[^1] switch
                 {
-                    "--publish" => PlayerTarget.Native,
-                    "--publish-web" or "--play-web" => PlayerTarget.Web,
+                    "--publish" or "--native" => PlayerTarget.Native,
+                    "--publish-web" or "--play-web" or "--web" or "--verify" => PlayerTarget.Web,
                     _ => PlayerTarget.Managed
                 };
-                var build = await PlayerCompiler.BuildAsync(workspace, files, target, stop.Token);
+                var build = await PlayerCompiler.BuildAsync(workspace, files, target, stop.Token, verification: verification);
                 if (args[2] == "--play-web")
                 {
                     lease.Dispose();

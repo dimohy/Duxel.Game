@@ -32,7 +32,7 @@ async function verifyRenderer(page) {
 }
 
 async function standalone({ browser, output }, project, build) {
-    const file = path.join(output, project + " 한글.html");
+    const file = path.join(output, project + (build.verification ? "-test" : "") + " 한글.html");
     assert.equal(build.previewHtml, path.join(build.directoryPath, "preview.html"));
     fs.copyFileSync(build.previewHtml, file);
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, locale: "ko-KR", offline: true });
@@ -47,16 +47,23 @@ async function standalone({ browser, output }, project, build) {
         await page.waitForFunction(() => window.duxel?.stats?.frames >= 3 ||
             !document.querySelector("#status")?.children.length, null, options);
         assert.equal(await page.locator("#status").isVisible(), false, await page.locator("#status").textContent());
-        assert.equal(await page.evaluate(() => duxel.observe().revision), build.revision);
         await verifyRenderer(page);
-        if (project === "NewGame") {
-            await page.waitForFunction(() => duxel.observe().state.ticks > 10, null, options);
-        } else {
+        if (!build.verification) {
+            assert(await page.evaluate(() => !("observe" in duxel) && !("semantics" in duxel)));
+            const frame = await page.evaluate(() => duxel.stats.frames);
             await page.mouse.click(640, 420);
-            await page.waitForFunction(() => {
-                const { turns, supplies, edits } = duxel.observe().state;
-                return (turns ?? supplies ?? edits) === 1;
-            }, null, options);
+            await page.waitForFunction(frame => duxel.stats.frames > frame, frame, options);
+        } else {
+            assert.equal(await page.evaluate(() => duxel.observe().revision), build.revision);
+            if (project === "NewGame") {
+                await page.waitForFunction(() => duxel.observe().state.ticks > 10, null, options);
+            } else {
+                await page.mouse.click(640, 420);
+                await page.waitForFunction(() => {
+                    const { turns, supplies, edits } = duxel.observe().state;
+                    return (turns ?? supplies ?? edits) === 1;
+                }, null, options);
+            }
         }
         assert.equal(errors.length, 0, errors.slice(0, 4).join("\n"));
         console.log("PASS offline", project, fs.statSync(file).size, "bytes");
@@ -122,7 +129,18 @@ async function preview(suite, project, starter, play) {
     const { browser, output, reuse } = suite;
     const folder = path.join(workspace, project);
     if (!reuse) invoke("--new", folder, "--starter", starter);
-    const build = JSON.parse(invoke("--project", folder, "--publish-web"));
+    const release = JSON.parse(invoke("--project", folder, "--publish-web"));
+    assert.equal(release.verification, false);
+    assert.equal(release.cached, reuse);
+    const module = new WebAssembly.Module(fs.readFileSync(path.join(release.directoryPath, "_framework", "dotnet.native.wasm")));
+    assert(!WebAssembly.Module.exports(module).some(e => /_(Observe|Semantics)$/.test(e.name)));
+    assert.doesNotMatch(fs.readFileSync(path.join(release.directoryPath, "game.js"), "utf8"), /inspect|\.observe|\.Observe/);
+    await standalone(suite, project, release);
+    const build = JSON.parse(invoke("--project", folder, "--build-test", "--web"));
+    assert.equal(build.verification, true);
+    assert.equal(build.revision, release.revision);
+    assert.notEqual(build.directoryPath, release.directoryPath);
+    assert.equal(JSON.parse(invoke("--project", folder, "--publish-web")).directoryPath, release.directoryPath);
     assert.equal(build.target, "web");
     assert.equal(build.rid, "browser-wasm");
     assert.equal(build.cached, reuse);
@@ -149,7 +167,7 @@ async function preview(suite, project, starter, play) {
     // Subscribe to stdout synchronously after spawn. A cached preview can start before a browser opens a tab.
     const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: "ko-KR" });
     let page = await context.newPage();
-    const child = spawn("dotnet", [studio, "--project", folder, "--play-web"], { windowsHide: true });
+    const child = spawn("dotnet", [studio, "--project", folder, "--play-web", "--verify"], { windowsHide: true });
     const closed = once(child, "close");
     child.stderr.on("data", data => process.stderr.write(data));
     const reader = createInterface({ input: child.stdout });
@@ -183,7 +201,8 @@ async function preview(suite, project, starter, play) {
             closed.then(([code]) => { throw Error("Preview stopped, exit " + code); })
         ]);
         const preview = JSON.parse(line);
-        assert(preview.build.cached && preview.build.sha256 === build.sha256);
+        assert(preview.build.cached && preview.build.verification && preview.build.directoryPath === build.directoryPath &&
+            preview.build.sha256 === build.sha256);
         assert.equal(new URL(preview.url).hostname, "127.0.0.1");
         // Closing a tab before a large response ends must leave both the preview and shutdown usable.
         const pending = http.get(preview.url + "preview.html", { agent: false });

@@ -86,6 +86,17 @@ try {
     $project = Join-Path $out 'Studio workspace/Tidekeep'
     $managed = (& $studio --project $project --test) | ConvertFrom-Json
     Assert-DesktopExecutable $managed.build.executable
+    $release = (& $studio --project $project --build) | ConvertFrom-Json
+    if (!$managed.build.verification -or $release.verification -or $release.directoryPath -eq $managed.build.directoryPath) {
+        throw 'Managed production and verification output must be separate.'
+    }
+    foreach ($player in @($release, $managed.build)) {
+        $dll = [IO.Path]::ChangeExtension($player.executable, '.dll')
+        $assembly = [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes($dll))
+        foreach ($marker in 'GamePlayTest','RunVerification','TestReport','PlayRequest') {
+            if ($assembly.Contains($marker) -ne $player.verification) { throw "Unexpected $marker in $dll" }
+        }
+    }
     if (!$managed.report.dynamicCode -or !$managed.build.cached -or !$managed.report.result.passed -or
         $managed.report.result.observations.Count -ne 11) { throw 'Installed CLI did not replay the saved MCP test.' }
     foreach ($dll in 'Duxel.Game.Content','Duxel.GameStudio','ModelContextProtocol.Core','YamlDotNet','SharpGLTF.Core') {

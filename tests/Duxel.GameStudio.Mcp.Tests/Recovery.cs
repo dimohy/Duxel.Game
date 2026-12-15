@@ -8,7 +8,11 @@ internal static partial class Program
         const string project = "Drift";
         string revision = (await Call(client, "game_read", new { project })).Revision();
         var firstBuild = await Call(client, "game_build", new { project, revision });
-        Check(firstBuild.GetProperty("cached").GetBoolean(), "Tests and builds reuse the same verified output");
+        var repeat = await Call(client, "game_build", new { project, revision });
+        Check(!firstBuild.GetProperty("cached").GetBoolean() && !firstBuild.GetProperty("verification").GetBoolean() &&
+            repeat.GetProperty("cached").GetBoolean() &&
+            firstBuild.GetProperty("directoryPath").GetString() == repeat.GetProperty("directoryPath").GetString(),
+            "Only another production build can satisfy a production cache lookup");
 
         async Task Invalid(object[] edits) => await Call(client, "game_edit", new { project, revision, edits }, true);
         await Invalid([new { path = "scene.yaml", text = "scene: Missing\nentities: [{name: Pilot, behavior: Fly}]" }]);
@@ -57,8 +61,11 @@ internal static partial class Program
         {
             project, revision, steps = new[] { new { ticks = 2, expect = new { ticks = 2 } } }
         });
-        Check(passed.GetProperty("report").GetProperty("result").GetProperty("passed").GetBoolean(),
-            "Fresh player after a failed assertion");
+        var testBuild = passed.GetProperty("build");
+        Check(passed.GetProperty("report").GetProperty("result").GetProperty("passed").GetBoolean() &&
+            testBuild.GetProperty("verification").GetBoolean() && testBuild.GetProperty("cached").GetBoolean() &&
+            testBuild.GetProperty("directoryPath").GetString() != firstBuild.GetProperty("directoryPath").GetString(),
+            "Fresh verification session after a failed assertion uses the isolated test build");
         await Call(client, "game_test", new { project, revision, steps = new[] { new { buttons = "Rgith" } } }, true);
 
         var unicode = await Call(client, "game_apply", new

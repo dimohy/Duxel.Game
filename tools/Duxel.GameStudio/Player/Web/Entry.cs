@@ -1,8 +1,10 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.JavaScript;
+#if DUXEL_PLAYER_VERIFICATION
 using System.Text;
 using System.Text.Json;
+#endif
 using Duxel.Browser;
 using Duxel.Core;
 using Duxel.Game;
@@ -21,12 +23,14 @@ internal static partial class Entry
         catch (Exception error) { BrowserBridge.Report(error); }
     }
 
+#if DUXEL_PLAYER_VERIFICATION
     [UnmanagedCallersOnly(EntryPoint = "duxel_Game_Observe")]
     private static void NativeObserve()
     {
         try { BrowserBridge.ReturnText(Observe()); }
         catch (Exception error) { BrowserBridge.Report(error); }
     }
+#endif
 
     [UnmanagedCallersOnly(EntryPoint = "duxel_Game_Contact")]
     private static int NativeContact(int id, int phase, double x, double y, double milliseconds)
@@ -136,6 +140,7 @@ internal static partial class Entry
         return new(GamepadDevice.FilterStick(stick), (GameButtons)(pad & 0xffff));
     }
 
+#if DUXEL_PLAYER_VERIFICATION
     // Like Studio play tests, only expose the numeric observations volunteered by the game.
     internal static string Observe()
     {
@@ -155,6 +160,7 @@ internal static partial class Entry
         }
         return Encoding.UTF8.GetString(output.GetBuffer(), 0, (int)output.Length);
     }
+#endif
 
     [JSImport("globalThis.duxelPlayer.touchDevice")]
     private static partial bool TouchDevice();
