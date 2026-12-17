@@ -137,10 +137,12 @@ async function saves(project, korean) {
     };
 }
 
+/*__VOICE__*/
 export async function play(project, canvas, status, korean) {
     const displayChanged = () => entry.DisplayChanged(document.fullscreenElement === document.documentElement);
     globalThis.duxelPlayer = {
         ...await saves(project, korean), pad,
+        /*__VOICE_DEVICE__*/
         touchDevice: () => matchMedia("(pointer: coarse)").matches,
         async fullscreen(enabled) {
             try {

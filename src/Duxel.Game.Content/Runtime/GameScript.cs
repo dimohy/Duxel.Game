@@ -6,7 +6,7 @@ namespace Duxel.Game;
 
 /// <summary>Root C# script for a Studio game. One instance per play session.
 /// A project owns its rules, cameras, UI, and any additional worlds.</summary>
-public abstract class GameScript : IGameSimulation, IDisposable
+public abstract partial class GameScript : IGameSimulation, IDisposable
 {
     private GameScene? _scene;
 

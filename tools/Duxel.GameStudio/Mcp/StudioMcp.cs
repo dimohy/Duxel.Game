@@ -96,6 +96,8 @@ internal sealed partial class StudioMcp(StudioWorkspace workspace)
         (one exact match), delete=true, or base64 for an asset. Blocks are filled boxes in Assets/World.dxv, minimum
         corner x,y,z and material (0 clears). Dimensions default to 1. Supply palette to create or recolor a world.
         Palette entries start at ID 1. Use #RRGGBB top, optional side and bottom. Validate the scene and scripts together.
+        For proximity audio, add Assets/voice.json with command (1–255), fullVolume and range (0 <= fullVolume < range).
+        Use GameScript.OpenVoice after the first accepted pose. The server game must install GameVoiceRoom on that command.
         """)]
     private CallToolResult Edit(string project, string revision, FileEdit[]? edits = null, BlockEdit[]? blocks = null,
         PaletteEntry[]? palette = null) =>
@@ -202,6 +204,8 @@ internal sealed partial class StudioMcp(StudioWorkspace workspace)
         return Reply(new
         {
             project = files.Name, files.Revision, files = files.Manifest, sources, validationError = error,
+            voice = error == null && files.Files.TryGetValue(GameVoiceSettings.Asset, out var voice)
+                ? GameVoiceSettings.Parse(voice) : null,
             scene = scene == null ? null : new
             {
                 scene.Name, count = scene.Entities.Length,

@@ -1,8 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <DefineConstants>$(DefineConstants);DUXEL_VOICE</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/Duxel.Game.Content/Runtime/StudioVoiceCodec.cs" Link="StudioVoiceCodec.cs" />
+    <PackageReference Include="Concentus" Version="[2.2.3]" />
     <ProjectReference Include="../../src/Duxel.Game.Server/Duxel.Game.Server.csproj" />
     <ProjectReference Include="../../src/Duxel.Game/Duxel.Game.csproj" />
   </ItemGroup>

@@ -16,6 +16,7 @@
     <GenerateRuntimeConfigurationFiles>false</GenerateRuntimeConfigurationFiles>
     __VERIFY__
   </PropertyGroup>
+  __VOICE__
   <ItemGroup>
     <DuxelPreviewAsset Include="game.js" />
     <SupportedPlatform Include="browser" />

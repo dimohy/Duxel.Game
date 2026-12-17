@@ -159,6 +159,7 @@ internal static partial class PlayerCompiler
         var release = files.Files.TryGetValue(GameRelease.Asset, out var config) ? GameRelease.Parse(config) : null;
         string template = web ? "player/web/" : "player/";
         string project = Starters.Resource(template + "Game.csproj.txt")
+            .Replace("__VOICE__", VoiceBuild(files, dir, web))
             .Replace("__VERSION__", release?.Version ?? "1.0.0")
             .Replace("__VERIFY__", verification
                 ? "<DefineConstants>$(DefineConstants);DUXEL_PLAYER_VERIFICATION</DefineConstants>" : "")
@@ -172,7 +173,10 @@ internal static partial class PlayerCompiler
                 .Replace("__PROJECT__", files.Name)
                 .Replace("__ICON__", files.Files.ContainsKey("Assets/game.ico") ? "./game.ico" : "data:,")
                 .Replace("__TITLE__", System.Net.WebUtility.HtmlEncode(scene.Name)));
+            bool voice = files.Files.ContainsKey(GameVoiceSettings.Asset);
             File.WriteAllText(Path.Combine(site, "game.js"), Starters.Resource(template + "game.js")
+                .Replace("/*__VOICE__*/", voice ? Starters.Resource(template + "voice.js") : "")
+                .Replace("/*__VOICE_DEVICE__*/", voice ? "voice: voiceDevice()," : "")
                 .Replace("/*__VERIFY__*/", verification ? Starters.Resource(template + "verification.js") : ""));
         }
         File.WriteAllBytes(Path.Combine(dir, "game.scene"), CompiledScene.Encode(scene));
