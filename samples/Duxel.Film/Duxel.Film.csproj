@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Duxel.Game.Content/Duxel.Game.Content.csproj" />
+    <None Update="Assets/**/*" CopyToOutputDirectory="PreserveNewest" />
+    <PackageReference Include="Duxel.Windows.App" Version="$(DuxelRuntimeVersion)" />
+    <PackageReference Include="Duxel.Linux.App" Version="$(DuxelRuntimeVersion)" />
+  </ItemGroup>
+</Project>

@@ -8,3 +8,9 @@ https://github.com/dimohy/Duxel
 
 Duxel includes third-party components. Their copyright and license
 notices are provided separately with the corresponding components.
+
+The Studio film samples include an original skinned model animated with
+an adaptation of the CMU Graphics Lab motion capture trial 07_04.
+The data used in this project was obtained from mocap.cs.cmu.edu.
+The database was created with funding from NSF EIA-0196217.
+See https://mocap.cs.cmu.edu/ and the sample's Wayfarer.txt.

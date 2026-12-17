@@ -10,6 +10,7 @@ public sealed partial class StudioScreen
     private int _fileStart;
     public bool EditingCode => _code != null;
     public bool ScriptModified => EditingCode && _source != _originalSource;
+    private static string SourceLabel(string file) => file.StartsWith("Film/", StringComparison.Ordinal) ? file : "Scripts/" + file;
 
     private void ProjectFilesPanel(UiRect area, IStudioProject project)
     {
@@ -70,15 +71,21 @@ public sealed partial class StudioScreen
         try
         {
             var snapshot = project.ReadScript(file);
-            if (snapshot.Text.Length > 1_048_576) throw new InvalidDataException("This script exceeds the editor's text limit.");
+            bool plain = file.StartsWith("Film/", StringComparison.Ordinal) && !file.EndsWith(".cs", StringComparison.Ordinal);
+            bool json = plain && file.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
+            var options = new UiCodeEditorOptions(plain ? UiCodeLanguage.PlainText : UiCodeLanguage.CSharp, Wrap: plain && !json);
+            if (!json && snapshot.Text.Length > options.MaxLength)
+                throw new InvalidDataException("This script exceeds the editor's text limit.");
             string text = snapshot.Text.ReplaceLineEndings("\n").Replace("\t", "    ");
-            if (text.Length > 1_048_576) throw new InvalidDataException("This script exceeds the editor's text limit.");
+            // The editable view includes indentation that is not part of the stored film.
+            if (json) options = options with { MaxLength = checked(text.Length + options.MaxLength) };
+            if (text.Length > options.MaxLength) throw new InvalidDataException("This script exceeds the editor's text limit.");
             CloseScript();
             _script = file;
             _source = _originalSource = text;
             _sourceRevision = snapshot.Revision;
-            _code = new("Scripts/" + file, new(() => _source, changed => _source = changed));
-            Report("Opened Scripts/" + file);
+            _code = new(SourceLabel(file), new(() => _source, changed => _source = changed), options);
+            Report("Opened " + SourceLabel(file));
         }
         catch (Exception error) when (Recoverable(error)) { Report(error.Message, true); }
     }
@@ -94,20 +101,20 @@ public sealed partial class StudioScreen
     {
         void Continue() { CloseScript(); next(); }
         if (!ScriptModified) { Continue(); return; }
-        Choose("Unsaved C# changes", ["Keep editing", "Save and continue", "Discard and continue"], i =>
+        Choose("Unsaved source changes", ["Keep editing", "Save and continue", "Discard and continue"], i =>
         {
             if (i == 2 || (i == 1 && SaveScript())) Continue();
         });
     }
 
-    private bool SaveScript()
+    public bool SaveScript()
     {
         if (!ScriptModified) return true;
         try
         {
             _sourceRevision = ActiveProject!.SaveScript(_script, _sourceRevision, _source);
             _originalSource = _source;
-            Report("Saved Scripts/" + _script);
+            Report("Saved " + SourceLabel(_script));
             return true;
         }
         catch (Exception error) when (Recoverable(error))

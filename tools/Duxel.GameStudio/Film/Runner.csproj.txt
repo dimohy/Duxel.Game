@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <UseAppHost>false</UseAppHost>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <RestoreSources>$(MSBuildThisFileDirectory)lib</RestoreSources>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Entry.cs;Film/Scripts/**/*.cs" />
+    <Reference Include="lib/*.dll" />
+  </ItemGroup>
+</Project>

@@ -4,7 +4,9 @@
 
 Duxel.Game is a C# engine for 2D and 3D games on Windows and Linux. Use **Duxel Studio** to edit a scene, write C# gameplay and run the game. An AI agent can use the same projects through MCP. Try a voxel island or a circuit puzzle, then export a NativeAOT player.
 
-**[Play in a browser](docs/web.md)** · Open a project in [Studio 0.5.2](https://github.com/dimohy/Duxel.Game/releases/download/v0.5.2/Duxel.Studio-0.5.2.zip) and choose **Web**. Web export requires Windows x64 and the .NET 11 wasm-tools workload. Players use native WebAssembly with WebGPU or WebGL 2. Join Windows players in the same world in [Moatteul](https://moa.slogs.dev/play/).
+**[Make a film with Blender and MCP](docs/film.md)** · Use Studio 0.5.3. Inspect a walk from any angle, render a short clip and replace the audio without redrawing the film.
+
+**[Play in a browser](docs/web.md)** · Open a project in [Studio 0.5.3](https://www.nuget.org/packages/Duxel.GameStudio/0.5.3) and choose **Web**. Web export requires Windows x64 and the .NET 11 wasm-tools workload. Players use native WebAssembly with WebGPU or WebGL 2. Join Windows players in the same world in [Moatteul](https://moa.slogs.dev/play/).
 
 ![Duxel.Game cover illustration of a Windpost glider carrying mail through a golden ring toward a floating island](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/duxel-game.png)
 
@@ -17,7 +19,7 @@ Duxel.Game is a C# engine for 2D and 3D games on Windows and Linux. Use **Duxel 
 Install the .NET 11 SDK and a Vulkan driver. On Linux, use X11 or Xwayland, DejaVu fonts and, for sound, the PulseAudio client library (`libpulse0` on Ubuntu) and a compatible audio server. Install Game Studio once in a writable folder. The tool includes the editable scenes and C# starter projects.
 
 ```sh
-dotnet tool install Duxel.GameStudio --version 0.5.2 --tool-path ./.tools
+dotnet tool install Duxel.GameStudio --version 0.5.3 --tool-path ./.tools
 ./.tools/duxel-studio
 ```
 
@@ -94,7 +96,7 @@ For a blank 2D scene, select **Untitled** in **New scene** or use `Canvas` on th
 
 ## Run from this repository
 
-Install the .NET 11 SDK specified in `global.json` and open PowerShell at the root of your [checkout](https://github.com/dimohy/Duxel.Game). The examples restore Duxel 0.5.2 from NuGet.
+Install the .NET 11 SDK specified in `global.json` and open PowerShell at the root of your [checkout](https://github.com/dimohy/Duxel.Game). This branch uses Duxel 0.5.10. Follow the [local package setup](docs/film.md#prepare-the-source-build) if your feed does not have that version.
 
 ```powershell
 dotnet run --project tools/Duxel.GameStudio -c Release
@@ -132,6 +134,10 @@ Move the mint green gem with **WASD** or the arrow keys. Collect the gem marked 
 | --- | --- |
 | ![An overhead chart on the left and a view from behind the boat on the right](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/moonlake-split.png) | ![The mint green gem at the center of the grid and the first target at the top left](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/light-trail.png) |
 
+### [Mountain pass](samples/Duxel.Film) · Film
+
+Run `dotnet run --project samples/Duxel.Film -c Release -- preview artifacts/first-still 86` to render the walker at frame 86 in a fresh output directory. Follow the [film guide](docs/film.md) to change the camera, export a clip or remix its audio. The included GLB works without Blender.
+
 ## Explore the Duxel Gallery
 
 [Run Gallery on Windows or Linux](https://github.com/dimohy/Duxel/blob/main/README.md#run-the-gallery). NuGet restores both `Duxel.Game` and `Duxel.Scenes` with Gallery.
@@ -148,12 +154,12 @@ See the [Gallery guide](https://github.com/dimohy/Duxel/blob/main/docs/game.md#p
 
 | NuGet | Use it for |
 | --- | --- |
-| [Duxel.Game](https://www.nuget.org/packages/Duxel.Game/0.5.2) | Fixed-step simulation, recording and replay, gamepads, 2D physics, sound, sprites, cameras, 3D meshes and voxel worlds |
-| [Duxel.Game.Content](https://www.nuget.org/packages/Duxel.Game.Content/0.5.2) | C# scripts, play tests, editable YAML scenes, glTF 2.0 meshes and skeletal animation |
-| [Duxel.Scenes](https://www.nuget.org/packages/Duxel.Scenes/0.5.2) | Reusable scenes including the Moonlake race and the Windpost islands |
-| [Duxel.GameStudio](https://www.nuget.org/packages/Duxel.GameStudio/0.5.2) | .NET 11 editor, MCP server, player and NativeAOT export |
-| [Duxel.Game.Server](https://www.nuget.org/packages/Duxel.Game.Server/0.5.2) | A QUIC server per game, browser connections and persistent storage |
-| [Duxel.GameHost](https://www.nuget.org/packages/Duxel.GameHost/0.5.2) | Run a game module in the .NET 11 server host |
+| [Duxel.Game](https://www.nuget.org/packages/Duxel.Game/0.5.3) | Fixed-step simulation, recording and replay, gamepads, 2D physics, sound, sprites, cameras, 3D meshes and voxel worlds |
+| [Duxel.Game.Content](https://www.nuget.org/packages/Duxel.Game.Content/0.5.3) | C# scripts, play tests, editable YAML scenes, glTF 2.0 meshes and skeletal animation |
+| [Duxel.Scenes](https://www.nuget.org/packages/Duxel.Scenes/0.5.3) | Reusable scenes including the Moonlake race and the Windpost islands |
+| [Duxel.GameStudio](https://www.nuget.org/packages/Duxel.GameStudio/0.5.3) | .NET 11 editor, MCP server, player and NativeAOT export |
+| [Duxel.Game.Server](https://www.nuget.org/packages/Duxel.Game.Server/0.5.3) | A QUIC server per game, browser connections and persistent storage |
+| [Duxel.GameHost](https://www.nuget.org/packages/Duxel.GameHost/0.5.3) | Run a game module in the .NET 11 server host |
 
 Duxel.Game, Studio, GameHost and the samples require .NET 11 and use the net11.0 assets from Duxel. Reference `Duxel.Windows.App`, `Duxel.Linux.App` or both in a desktop game. The solution builds the game libraries under `src` and restores the Duxel hosts from NuGet. Light Trail uses the package versions pinned at the top of its file.
 
@@ -165,6 +171,9 @@ dotnet run --project tests/Duxel.Game.Tests -c Release
 See the [C# guide](https://github.com/dimohy/Duxel.Game/blob/main/docs/runtime.md) for a [record and replay example](https://github.com/dimohy/Duxel.Game/blob/main/docs/runtime.md#record-and-replay) that runs without a window and for [graphics and audio checks](https://github.com/dimohy/Duxel.Game/blob/main/docs/runtime.md#verification).
 
 ## Version history
+
+- 0.5.3 uses Duxel 0.5.10. Add [proximity voice, microphone selection, effects and music](docs/voice.md) to Studio games. Silent playtests release completed sounds on the simulation clock.
+- Studio 0.5.3 adds [film editing and export](docs/film.md) to Studio. Inspect rigged GLB models, verify Blender frames, preview smaller images with full-size type and replace sound through MCP. Export checks for original-size images. The samples include a rigged walk and three looping landscapes.
 
 - [0.5.2](https://github.com/dimohy/Duxel.Game/releases/tag/v0.5.2) updates Studio and the runtime to Duxel 0.5.2. With VSync off, web players can submit frames between screen refreshes. Only test builds expose playtest commands and state inspection.
 - 0.5.0 moved to .NET 11. Studio can export native WebAssembly players with WebGPU and WebGL 2. GameHost connects browser and desktop players to the same game.

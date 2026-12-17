@@ -11,28 +11,48 @@ internal sealed class StudioVerification
     public DuxelFrameCapture Capture { get; } = new();
     public bool Complete { get; private set; }
 
-    public StudioVerification(string output)
+    private readonly StudioFilmVerification? _filmCheck;
+
+    public StudioVerification(string output, string? filmPlan = null)
     {
         if (Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any())
             throw new IOException("Use a new verification directory.");
         _folder = Directory.CreateDirectory(output).FullName;
+        if (filmPlan != null) _filmCheck = new(filmPlan, _folder, Capture);
     }
 
     public void Advance(StudioScreen screen)
     {
         if (Complete) return;
         if (screen.Error != null) throw new InvalidOperationException(screen.Error);
+        if (_filmCheck != null)
+        {
+            if (_filmCheck.Advance(screen))
+            {
+                Complete = true;
+                DuxelApp.Exit();
+            }
+            else DuxelApp.RequestFrame();
+            return;
+        }
         if (screen.Project != null)
         {
             _frames++;
+            var film = screen.Project as IStudioFilmProject;
             if (_frames == 8)
             {
-                if (screen.Project.Frame != null && !screen.ShowingProjectFrame)
+                if (film?.HasFilm == true && (!screen.InFilmEditor || film.LastFilm != null && !screen.HasFilmPoster))
+                    throw new InvalidDataException("The editor did not display the project film.");
+                if (film?.HasFilm != true && screen.Project.Frame != null && !screen.ShowingProjectFrame)
                     throw new InvalidDataException("The editor did not display the saved MCP capture.");
                 if (!Capture.Request(image => DuxelFrameCapture.SavePng(Path.Combine(_folder, "Project.png"), image)))
                     throw new InvalidOperationException("Pending editor capture.");
             }
-            if (_frames == 11) screen.EditScript("Game.cs");
+            if (_frames == 11)
+            {
+                if (film?.HasFilm == true) screen.EditFilmSource(film.FilmSources[0]);
+                else screen.EditScript("Game.cs");
+            }
             if (_frames == 15 && (!screen.EditingCode || screen.ScriptModified ||
                 !Capture.Request(image => DuxelFrameCapture.SavePng(Path.Combine(_folder, "Code.png"), image))))
                 throw new InvalidOperationException("The script editor did not present the clean source.");

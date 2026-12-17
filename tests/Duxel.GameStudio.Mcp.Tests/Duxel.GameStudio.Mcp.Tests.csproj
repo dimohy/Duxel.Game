@@ -4,5 +4,6 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="ModelContextProtocol.Core" Version="$(StudioMcpVersion)" />
+    <Compile Include="../../tools/Duxel.GameStudio/Projects/DirectoryPublication.cs" Link="DirectoryPublication.cs" />
   </ItemGroup>
 </Project>

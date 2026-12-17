@@ -1,0 +1,22 @@
+Wayfarer
+=========
+
+The character, clothing, lantern and landscape belong to the mountain pass
+sample. The walk uses a fitted Blender Rigify human metarig with 25 deform
+bones. The glTF contains one translating clip, two tracking cameras and an
+underlying body for checking the gait. The sample adds the painted face,
+hair, hands, outer clothing and props at run time.
+
+Open Wayfarer.blend in Blender (tested with 4.5.9 LTS). Frame 174 closes
+the step at frame 1 after a full stride. The baked armature, base clothing
+and cameras are editable. See the film guide for GLB export with Studio.
+The model in Wayfarer.glb is ready to use without starting Blender.
+
+The walk adapts trial 07_04 (slow walk) from the CMU Graphics Lab.
+https://mocap.cs.cmu.edu/search.php?subjectnumber=7
+
+The data used in this project was obtained from mocap.cs.cmu.edu.
+The database was created with funding from NSF EIA-0196217.
+
+Do not resell the original or converted motion data directly.
+See https://mocap.cs.cmu.edu/ for the database terms.

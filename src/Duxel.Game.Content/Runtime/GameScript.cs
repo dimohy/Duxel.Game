@@ -85,6 +85,9 @@ public abstract partial class GameScript : IGameSimulation, IDisposable
     {
         Scene.Update(tick, input);
         bool running = Update(tick, input);
+#if DUXEL_PLAYER_VERIFICATION && !DUXEL_BROWSER
+        GameEffects.AdvanceAudio(tick);
+#endif
         // A host with asynchronous storage must see the save before presenting this tick.
         if (input.WasPressed(GameButtons.Save)) FlushSaves?.Invoke();
         return running;

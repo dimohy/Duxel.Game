@@ -99,13 +99,7 @@ internal static partial class PlayerCompiler
                 "--nologo", "-v:q", "-m:4", "-warnaserror", "-p:Utf8Output=true", "-clp:NoSummary;ForceNoAlign" };
             if (native) args.AddRange(["-r", rid, "--self-contained", "true", "-p:PublishAot=true"]);
             var result = await ChildProcess.RunAsync("dotnet", args, dir, native || web ? 900 : 180, token);
-            if (result.Code != 0)
-            {
-                string log = result.Output.Replace(dir + Path.DirectorySeparatorChar, "", StringComparison.OrdinalIgnoreCase);
-                var diagnostics = Diagnostics(log);
-                throw new BuildFailure(diagnostics, diagnostics.Length == 0 ? log.Trim() :
-                    string.Join("\n", diagnostics.Select(d => $"{d.File}({d.Line},{d.Column}): {d.Code} {d.Message}")));
-            }
+            CheckBuild(dir, result);
             string output = Output(dir);
             if (web) WebPreview.Validate(output);
             foreach (var file in new[] { exe, "Duxel.Game.NOTICE.txt", "Duxel.Game.LICENSE.txt" })
@@ -121,22 +115,32 @@ internal static partial class PlayerCompiler
                 string path = Path.Combine(dir, folder);
                 if (Directory.Exists(path)) Directory.Delete(path, true);
             }
-            Directory.Move(dir, destination);
+            ProjectIO.PublishDirectory(dir, destination, token, () => workspace.Read(files.Name, baseRevision ?? files.Revision));
             return Result(false);
         }
         finally { if (Directory.Exists(temp.FullName)) temp.Delete(true); }
     }
 
+    private static void CheckBuild(string dir, (int Code, string Output) result)
+    {
+        if (result.Code == 0) return;
+        string log = result.Output.Replace(dir + Path.DirectorySeparatorChar, "", StringComparison.OrdinalIgnoreCase);
+        var diagnostics = Diagnostics(log);
+        throw new BuildFailure(diagnostics, diagnostics.Length == 0 ? log.Trim() :
+            string.Join("\n", diagnostics.Select(d => $"{d.File}({d.Line},{d.Column}): {d.Code} {d.Message}")));
+    }
+
     private static void WriteBuildDefaults(string dir)
     {
-        // Keep a generated game independent of build defaults inherited from a containing repository.
+        // The SDK resolver runs before MSBuild. A parent repository may pin a different major SDK.
+        File.WriteAllText(Path.Combine(dir, "global.json"), Starters.Resource("build/global.json"));
         foreach (string name in new[] { "Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props" })
             File.WriteAllText(Path.Combine(dir, name), "<Project />");
     }
 
     private static void Prepare(string dir, ProjectFiles files, SceneDocument scene, bool web, bool verification)
     {
-        files.WriteTo(dir);
+        files.WriteTo(dir, path => !ProjectPath.IsFilm(path));
         WriteBuildDefaults(dir);
         Directory.CreateDirectory(Path.Combine(dir, "lib"));
         File.Copy(typeof(GameScene).Assembly.Location, Path.Combine(dir, "lib", "Duxel.Game.dll"));

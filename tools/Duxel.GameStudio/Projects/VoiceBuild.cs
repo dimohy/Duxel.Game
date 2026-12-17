@@ -4,15 +4,18 @@ namespace Duxel.GameStudio.Projects;
 
 internal static partial class PlayerCompiler
 {
-    // Keep the Opus dependency, microphone code and worklet out of non-voice games.
+    // Opt in to music and microphone independently. Only voice needs a worklet.
     private static string VoiceBuild(ProjectFiles files, string dir, bool web)
     {
-        if (!files.Files.TryGetValue(GameVoiceSettings.Asset, out var bytes)) return "";
-        _ = GameVoiceSettings.Parse(bytes);
+        bool voice = files.Files.TryGetValue(GameVoiceSettings.Asset, out var bytes);
+        bool music = files.Files.ContainsKey(OpusTrack.Asset);
+        if (!voice && !music) return "";
+        if (voice) _ = GameVoiceSettings.Parse(bytes);
+        string symbols = (voice ? ";DUXEL_VOICE" : "") + (music ? ";DUXEL_MUSIC" : "");
         const string notice = "ThirdParty/Concentus-LICENSE.txt";
         File.Copy(Path.Combine(AppContext.BaseDirectory, notice), Path.Combine(dir, notice));
         string asset = "";
-        if (web)
+        if (web && voice)
         {
             const string worker = "wwwroot/duxel/voice-worklet.js";
             Directory.CreateDirectory(Path.Combine(dir, "wwwroot/duxel"));
@@ -21,10 +24,10 @@ internal static partial class PlayerCompiler
         }
         return $$"""
             <PropertyGroup>
-              <DefineConstants>$(DefineConstants);DUXEL_VOICE</DefineConstants>
+              <DefineConstants>$(DefineConstants){{symbols}}</DefineConstants>
             </PropertyGroup>
             <ItemGroup>
-              <PackageReference Include="Concentus" Version="[2.2.3]" />
+              {{(voice || !web ? "<PackageReference Include=\"Concentus\" Version=\"[2.2.3]\" />" : "")}}
               {{asset}}
             </ItemGroup>
             """;

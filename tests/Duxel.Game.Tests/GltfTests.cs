@@ -67,6 +67,7 @@ internal static partial class Program
         Check(packed.Parts[0].Geometry.Vertices.SequenceEqual(model.Parts[0].Geometry.Vertices) &&
             packed.Parts[0].Geometry.Indices.SequenceEqual(model.Parts[0].Geometry.Indices), "GLB and embedded glTF import identical geometry");
         GltfTextureTests();
+        GltfShapeTests();
     }
 
     private static void GltfTextureTests()
@@ -109,6 +110,11 @@ internal static partial class Program
             "One external PNG can supply both opaque and masked materials");
         Check(mask.Geometry.Vertices[2].UV == Vector2.UnitY && mask.Geometry.Vertices[1].Normal == Vector3.UnitZ,
             "Import UVs and generate missing triangle normals");
+        using var mapped = new MemoryStream(Encoding.UTF8.GetBytes(triangle.Replace("\"pbrMetallicRoughness\":",
+            "\"normalTexture\":{\"index\":0,\"scale\":0.65},\"pbrMetallicRoughness\":")));
+        var film = GltfModel.Read(mapped, Resolve, displayColors: true);
+        Check(film.Parts[1].NormalImage == film.Parts[0].Image && film.Parts[1].Material.NormalScale == .65f,
+            "Reuse opaque normal pixels and preserve the glTF relief scale.");
         using var broken = new MemoryStream(Encoding.UTF8.GetBytes("{ invalid glTF"));
         Throws<InvalidDataException>(() => GltfModel.Read(broken), "Report malformed models as a content error");
         using var blend = new MemoryStream(Encoding.UTF8.GetBytes(triangle.Replace("\"MASK\",\"alphaCutoff\":0.75", "\"BLEND\"")));

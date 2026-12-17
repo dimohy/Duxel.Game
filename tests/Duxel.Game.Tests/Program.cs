@@ -6,6 +6,25 @@ internal static partial class Program
 
     public static int Main(string[] args)
     {
+        if (args is ["--film-mp4", var folder] && OperatingSystem.IsWindowsVersionAtLeast(6, 2))
+        {
+            FilmMp4Tests(folder);
+            Console.WriteLine($"PASS {_passes} MP4 checks.");
+            return 0;
+        }
+        if (args is ["--film-gpu"])
+        {
+            FilmGpuTests();
+            Console.WriteLine($"PASS {_passes} GPU checks.");
+            return 0;
+        }
+        if (args is ["--film", var output, var font])
+        {
+            FilmTests();
+            FilmTextTests(output, font);
+            Console.WriteLine($"PASS {_passes} film checks.");
+            return 0;
+        }
         if (args is ["--updates", var root])
         {
             UpdateTests(Path.GetFullPath(root)).GetAwaiter().GetResult();
@@ -23,6 +42,7 @@ internal static partial class Program
         TouchTests();
         GraphicsTests();
         MeshTests();
+        FilmTests();
         VoxelTests();
         TerrainTests();
         MotionTests();
@@ -53,6 +73,7 @@ internal static partial class Program
         frames.Record(.02);
         Check(frames.Read() is { Count: 1, Fps: 50, P95Milliseconds: 20 }, "Reset frame history after pacing changes");
         GltfTests();
+        MeshRayTests();
         PhysicsTests();
         ContentTests();
         GroveTests();

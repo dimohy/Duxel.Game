@@ -8,10 +8,16 @@ namespace Duxel.GameStudio.Mcp;
 internal static class ApiReference
 {
     private static readonly Type[] Types = [.. typeof(GameScene).Assembly.GetExportedTypes(),
-        typeof(GameScript), typeof(GameStep), typeof(GameObservation), typeof(GameMismatch), typeof(GamePlayResult),
+        typeof(GameScript), typeof(GameEffects), typeof(GameStep), typeof(GameObservation), typeof(GameMismatch), typeof(GamePlayResult),
         typeof(GamePlayTest), typeof(SceneDocument), typeof(SceneNode), typeof(CompiledScene), typeof(Pose), typeof(PoseKey),
         typeof(UiImmediateContext), typeof(UiDrawListBuilder), typeof(UiColor), typeof(UiVector2),
-        typeof(UiRect), typeof(UiMeshGeometry), typeof(UiMeshVertex), typeof(UiKey)];
+        typeof(UiRect), typeof(UiMeshGeometry), typeof(UiMeshVertex), typeof(UiKey),
+        typeof(UiOffscreenSurface), typeof(UiSurfaceView), typeof(UiSurfacePass), typeof(UiImageData),
+        typeof(UiMeshFragment), typeof(UiMeshView), typeof(UiMeshInstance),
+        typeof(FilmProject), typeof(FilmDocument), typeof(FilmScene), typeof(FilmCamera), typeof(FilmSound),
+        typeof(IFilmScript), typeof(FilmAction), typeof(FilmRequest), typeof(FilmResult), typeof(FilmExport),
+        typeof(GltfModel), typeof(GltfPose), typeof(GltfMotion), typeof(GltfModel.Part), typeof(GltfModel.Clip),
+        typeof(GltfModel.Camera), typeof(GltfModel.SkeletonJoint)];
 
     public static object Describe(string? type, string? member)
     {

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <IsPackable>true</IsPackable>
-    <Description>C# game scripts, repeatable play tests, editable YAML scenes and asset import for Duxel.Game.</Description>
+    <Description>C# game scripts, play tests, YAML scenes, film timelines, glTF animation and image sequences for Duxel.Game.</Description>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Duxel.Game/Duxel.Game.csproj" />

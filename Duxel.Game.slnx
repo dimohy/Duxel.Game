@@ -6,6 +6,7 @@
     <Project Path="src/Duxel.Scenes/Duxel.Scenes.csproj" />
   </Folder>
   <Folder Name="/samples/">
+    <Project Path="samples/Duxel.Film/Duxel.Film.csproj" />
     <Project Path="samples/Duxel.Moonlake/Duxel.Moonlake.csproj" />
   </Folder>
   <Folder Name="/tools/">

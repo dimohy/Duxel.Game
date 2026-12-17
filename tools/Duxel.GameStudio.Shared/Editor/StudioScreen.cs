@@ -115,6 +115,7 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
     {
         Stop();
         CloseScript();
+        ResetFilm();
         Editor = editor;
         _unsaved = editor.Modified;
         _collapsed.Clear();
@@ -224,6 +225,18 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
         var screen = new UiRect(0, 0, size.X, size.Y);
         Box(screen, Base);
         PollProject();
+        if (!_playerOnly && !Playing && ActiveProject is IStudioFilmProject { HasFilm: true } film &&
+            FilmVisible(film))
+        {
+            DrawFilm(screen, film);
+            if (_dialog != null) Dialog(screen);
+            _unsaved = Editor.Modified || ScriptModified;
+            if (!ui.IsPresentationPass) return;
+            PresentedFrames++;
+            if (_click || _down || _dialog != null) ui.RequestFrameAt(now + 1d / 60);
+            AfterFrame?.Invoke(this);
+            return;
+        }
         Refresh();
         if (!_modal) Keys();
         bool narrow = size.X < 920 || size.Y < 595;

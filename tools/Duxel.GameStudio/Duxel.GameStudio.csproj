@@ -9,11 +9,16 @@
     <ToolCommandName>duxel-studio</ToolCommandName>
     <ApplicationIcon>Assets/Studio.ico</ApplicationIcon>
     <PackageIcon>Studio.png</PackageIcon>
-    <Description>Duxel Studio with a C# game editor, MCP server, voxel and puzzle projects, play tests, WebAssembly and NativeAOT export.</Description>
+    <Description>Duxel Studio with a C# game editor, play tests, WebAssembly and NativeAOT export, and MCP tools for game and film projects including Blender import.</Description>
   </PropertyGroup>
   <ItemGroup>
     <AssemblyMetadata Include="DuxelRuntime" Value="$(DuxelRuntimeVersion)" />
-    <Compile Remove="Player/Entry.cs;Player/Control.cs;Player/Update.cs;Player/Verification.cs;Player/Web/Entry.cs" />
+    <EmbeddedResource Include="../../global.json" LogicalName="build/global.json" />
+    <Compile Remove="Player/Entry.cs;Player/Control.cs;Player/Update.cs;Player/Verification.cs;Player/Web/Entry.cs;Film/Entry.cs" />
+    <EmbeddedResource Include="Film/Entry.cs;Film/Runner.csproj.txt;Film/Blender.py;Film/BlenderMaterials.py" LogicalName="film/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../samples/Duxel.Film/Scenes/*.cs" LogicalName="film/scripts/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../samples/Duxel.Film/Assets/film.json;../../samples/Duxel.Film/Assets/Wayfarer.glb;../../samples/Duxel.Film/Assets/Wayfarer.blend;../../samples/Duxel.Film/Assets/Wayfarer.txt"
+                      LogicalName="film/assets/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Player/Web/Entry.cs;Player/Web/Game.csproj.txt;Player/Web/index.html;Player/Web/game.js;Player/Web/voice.js;Player/Web/voice-worklet.js;Player/Web/verification.js"
                       LogicalName="player/web/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Player/Control.cs;Player/PlayProtocol.cs;Player/Update.cs;Player/Verification.cs" LogicalName="player/runtime/%(Filename)%(Extension)" />

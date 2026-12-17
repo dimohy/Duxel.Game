@@ -83,6 +83,10 @@ internal static partial class Program
             await InvalidInput(client, "game_publish", new { project, revision, target = "unknown" });
             var web = await Call(client, "game_publish", new { project, revision, target = "web" });
             var root = web.GetProperty("directoryPath").GetString()!;
+            Check(File.ReadAllText(Path.Join(_workspace, "global.json")).Contains("1.0.100", StringComparison.Ordinal) &&
+                !new FileInfo(web.GetProperty("projectFile").GetString()!).Directory!.Parent!
+                    .EnumerateDirectories("web-sdk-*").Any(),
+                "Resolve the web SDK independently and leave the workspace SDK untouched");
             var index = web.GetProperty("indexHtml").GetString();
             var preview = web.GetProperty("previewHtml").GetString();
             Check(preview == Path.Combine(root, "preview.html") && File.Exists(preview) &&

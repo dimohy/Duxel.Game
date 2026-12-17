@@ -6,7 +6,7 @@ namespace Duxel.GameStudio.Projects;
 
 /// <summary>Bridge between the editor and the MCP server. Only the latest captured frame is
 /// shared. Compiling and running a C# game always requires a separate, explicit action.</summary>
-internal sealed class ProjectSession : IStudioProject
+internal sealed partial class ProjectSession : IStudioFilmProject
 {
     private readonly StudioWorkspace _workspace;
     private readonly string _project;
@@ -73,7 +73,16 @@ internal sealed class ProjectSession : IStudioProject
             if (_action is { IsCompleted: true } finished)
             {
                 _action = null;
-                _message = (finished.GetAwaiter().GetResult(), false);
+                bool wasFilm = _filmCancel != null;
+                if (wasFilm)
+                {
+                    _filmCancel!.Dispose();
+                    _filmCancel = null;
+                    _progress = null;
+                    Interlocked.Exchange(ref _changed, 1);
+                }
+                _message = finished.IsCanceled && wasFilm ? ("Film operation cancelled.", false) :
+                    (finished.GetAwaiter().GetResult(), false);
             }
             if (Interlocked.Exchange(ref _changed, 0) != 0)
             {
@@ -81,12 +90,14 @@ internal sealed class ProjectSession : IStudioProject
                 if (Revision != "" && Revision != current.Revision)
                     _message = ("Project changed. Reload to update scene nodes from disk.", false);
                 Revision = current.Revision;
+                InspectFilm(current);
                 HasTest = current.Files.ContainsKey(ProjectFiles.TestPath);
                 Assets = current.Files.Keys.Where(p => p.StartsWith("Assets/", StringComparison.Ordinal))
                     .Order(StringComparer.Ordinal).ToArray();
                 Scripts = current.Files.Keys.Where(p => p.StartsWith("Scripts/", StringComparison.Ordinal))
                     .Select(p => p["Scripts/".Length..]).Order(StringComparer.Ordinal).ToArray();
             }
+            RefreshFilmOutput();
             string path = FramePath(_workspace, _project);
             if (!File.Exists(path)) { Frame = null; _last = default; return; }
             var stamp = File.GetLastWriteTimeUtc(path);
@@ -117,9 +128,15 @@ internal sealed class ProjectSession : IStudioProject
 
     public (string Text, string Revision) ReadScript(string file)
     {
+        if (ProjectPath.IsFilm(file))
+        {
+            var bytes = _filmText[SourcePath(file)];
+            return (FilmJsonText.IsAsset(file) ? FilmJsonText.ForEditor(bytes) :
+                ProjectFiles.Utf8.GetString(bytes).TrimStart('\uFEFF'), Revision);
+        }
         using var lease = _workspace.Lock(_project);
         var files = _workspace.Read(_project);
-        return (files.ReadText("Scripts/" + file), files.Revision);
+        return (files.ReadText(SourcePath(file)), files.Revision);
     }
 
     public string SaveScript(string file, string revision, string text)
@@ -127,8 +144,13 @@ internal sealed class ProjectSession : IStudioProject
         using var lease = _workspace.Lock(_project);
         try
         {
-            var files = _workspace.Edit(_project, revision, [new("Scripts/" + file, text)], null);
+            string path = SourcePath(file);
+            if (FilmJsonText.IsAsset(path))
+                text = ProjectFiles.Utf8.GetString(FilmJsonText.Compact(ProjectFiles.Utf8.GetBytes(text)));
+            if (path == FilmStarters.Document) ValidateTimeline(text);
+            var files = _workspace.Edit(_project, revision, [new(path, text)], null);
             Revision = files.Revision;
+            InspectFilm(files);
             return Revision;
         }
         catch (RevisionConflict e)
@@ -186,6 +208,6 @@ internal sealed class ProjectSession : IStudioProject
         _stop.Cancel();
         try { _action?.GetAwaiter().GetResult(); }
         catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
-        finally { _preview?.Dispose(); _stop.Dispose(); }
+        finally { _preview?.Dispose(); _filmCancel?.Dispose(); _stop.Dispose(); }
     }
 }

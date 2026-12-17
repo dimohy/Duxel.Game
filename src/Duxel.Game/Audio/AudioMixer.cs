@@ -11,7 +11,8 @@ public sealed class AudioMixer
         internal VoiceHandle Handle;
         internal SoundClip? Clip;
         internal double Position, Step;
-        internal float Left, Right;
+        internal float Left, Right, TargetLeft, TargetRight;
+        internal int Ramp;
         internal bool Loop;
         internal AudioBus Bus;
     }
@@ -77,6 +78,24 @@ public sealed class AudioMixer
         }
     }
 
+    /// <summary>Change an active source without restarting its loop. Ramp over 20 ms to avoid clicks.</summary>
+    public bool SetMix(VoiceHandle handle, float gain, float pan = 0)
+    {
+        Gain(gain);
+        if (pan is not (>= -1 and <= 1)) throw new ArgumentOutOfRangeException(nameof(pan));
+        if (handle == default) return false;
+        lock (_gate)
+            foreach (ref var v in _voices.AsSpan())
+                if (v.Handle == handle)
+                {
+                    v.TargetLeft = gain * (1 - MathF.Max(0, pan));
+                    v.TargetRight = gain * (1 + MathF.Min(0, pan));
+                    v.Ramp = SampleRate / 50;
+                    return true;
+                }
+        return false;
+    }
+
     public bool Stop(VoiceHandle handle)
     {
         if (handle == default) return false;
@@ -110,6 +129,12 @@ public sealed class AudioMixer
                 float gain = _master * (v.Bus == AudioBus.Music ? _music : _effects);
                 for (int i = 0; i < destination.Length; i += 2)
                 {
+                    if (v.Ramp > 0)
+                    {
+                        v.Left += (v.TargetLeft - v.Left) / v.Ramp;
+                        v.Right += (v.TargetRight - v.Right) / v.Ramp;
+                        --v.Ramp;
+                    }
                     int frame = (int)v.Position;
                     int next = frame + 1 == frames ? v.Loop ? 0 : frame : frame + 1;
                     int a = frame * channels, b = next * channels, r = channels - 1;

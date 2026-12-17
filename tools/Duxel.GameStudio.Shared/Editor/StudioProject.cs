@@ -138,7 +138,12 @@ public sealed partial class StudioScreen
                 try { Open(SceneEditor.Open(project.ScenePath)); }
                 catch (Exception e) when (Recoverable(e)) { Report(e.Message, true); }
             });
-        if (r.Width >= 672)
+        if (project is IStudioFilmProject { HasFilm: true })
+        {
+            if (r.Width >= 590 && Button(new(x + 193, y, 56, 30), "Film", hint: "Open the film workspace"))
+                ShowFilm();
+        }
+        else if (r.Width >= 672)
         {
             Dot(x + 208, y + 15, 3.5f, project.Busy ? Gold : Mint);
             Label(new(x + 220, y, r.Width - 556, 30), project.Busy ? "Working…" : "C#   /   " +
