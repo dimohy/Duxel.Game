@@ -16,6 +16,14 @@ internal static class VoiceCodecTests
         }
         using var device = GameAudioDevice.CreateVoiceDevice();
         if (device.Microphone != MicrophoneState.Off) throw new Exception("Voice cannot start unmuted.");
+        var options = device.GetMicrophonesAsync().GetAwaiter().GetResult();
+        if (options.Devices.Select(d=>d.Id).Distinct().Count()!=options.Devices.Length ||
+            options.Devices.Any(d=>string.IsNullOrWhiteSpace(d.Id)) || device.Microphone != MicrophoneState.Off)
+            throw new Exception("Enumerating inputs must be passive and unambiguous.");
+        // Impossible identifier. No capture device should be opened.
+        device.StartMicrophone("absent-input");
+        if (!SpinWait.SpinUntil(()=>device.Microphone == MicrophoneState.Unavailable,TimeSpan.FromSeconds(2)))
+            throw new Exception("An absent microphone must not fall back to the default.");
         device.SetMicrophone(false);
         using var codec = new StudioVoiceCodec();
         var samples = new short[GameVoiceChat.FrameSamples];

@@ -31,11 +31,24 @@ public sealed record GameVoiceSettings(byte Command, double FullVolume, double R
 
 public enum MicrophoneState { Off, Requesting, On, Denied, Unavailable, Interrupted }
 
+/// <summary>Opaque, local input identifier. Never include it in a game packet or log.</summary>
+public sealed record GameMicrophone(string Id, string Label);
+
+/// <summary>Selectable inputs in addition to the system default (empty ID).
+/// Enumeration is an explicit user action and never enables transmission.</summary>
+public sealed record GameMicrophoneList(GameMicrophone[] Devices, MicrophoneState? Error = null);
+
 /// <summary>Game-thread audio bridge. Capture and play 40 ms of mono signed PCM at 16 kHz.
 /// Starting playback must never request a microphone. Stop must release a pending request too.</summary>
 public interface IGameVoiceDevice : IDisposable
 {
     MicrophoneState Microphone { get; }
+    Task<GameMicrophoneList> GetMicrophonesAsync() => Task.FromResult(new GameMicrophoneList([]));
+    void StartMicrophone(string deviceId)
+    {
+        if (!string.IsNullOrEmpty(deviceId)) throw new NotSupportedException("Device selection unavailable");
+        SetMicrophone(true);
+    }
     void SetMicrophone(bool enabled);
     bool Read(short[] samples);
     void Play(int speaker, short[] samples);

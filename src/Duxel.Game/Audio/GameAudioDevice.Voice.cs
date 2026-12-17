@@ -17,13 +17,21 @@ public sealed unsafe partial class GameAudioDevice
         private MicrophoneState _state;
         public MicrophoneState Microphone => _capture?.State ?? _state;
 
+        public Task<GameMicrophoneList> GetMicrophonesAsync() =>
+            Task.FromResult(OperatingSystem.IsWindows() ? InputDevices() : new GameMicrophoneList([],MicrophoneState.Unavailable));
+
         public void SetMicrophone(bool enabled)
         {
+            if (enabled) { StartMicrophone(""); return; }
             _capture?.Dispose();
             _capture = null;
             _state = MicrophoneState.Off;
-            if (!enabled) return;
-            if (OperatingSystem.IsWindows()) _capture = new();
+        }
+
+        public void StartMicrophone(string deviceId)
+        {
+            SetMicrophone(false);
+            if (OperatingSystem.IsWindows()) _capture = new(deviceId);
             else _state = MicrophoneState.Unavailable;
         }
 
@@ -106,14 +114,16 @@ public sealed unsafe partial class GameAudioDevice
 
     private sealed class Capture : IDisposable
     {
+        private readonly string _deviceId;
         private readonly Thread _thread;
         private readonly AutoResetEvent _ready = new(false);
         private readonly Queue<short[]> _frames = new();
         private volatile bool _stop;
         internal volatile MicrophoneState State = MicrophoneState.Requesting;
 
-        internal Capture()
+        internal Capture(string deviceId)
         {
+            _deviceId = deviceId;
             _thread = new Thread(Record) { IsBackground = true, Name = "Duxel microphone" };
             _thread.Start();
         }
@@ -150,7 +160,8 @@ public sealed unsafe partial class GameAudioDevice
             int prepared = 0;
             var headers = stackalloc WaveHeader[buffers];
             var data = stackalloc short[samples * buffers];
-            uint result = OpenInput(out nint device, uint.MaxValue, &format,
+            if (!TryInputIndex(_deviceId,out uint index)) { State = MicrophoneState.Unavailable; return; }
+            uint result = OpenInput(out nint device, index, &format,
                 _ready.SafeWaitHandle.DangerousGetHandle(), 0, eventCallback);
             if (result == 3) { State = MicrophoneState.Denied; return; } // MMSYSERR_NOTENABLED
             Check(result);
