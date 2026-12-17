@@ -1,43 +1,65 @@
-# Studio 게임에 근거리 음성 대화 붙이기
+# Studio 게임에 근거리 음성 대화와 소리 넣기
 
-Studio 프로젝트의 `Assets/voice.json` 한 파일을 클라이언트와 서버가 공유한다. 이 파일을 추가하면 Studio가 Windows와 웹 플레이어에 관리형 Opus 코덱과 라이선스를 넣는다. 웹 배포에는 `duxel/voice-worklet.js`도 포함한다. 음성을 사용하지 않는 프로젝트에는 이 의존성이 없다.
+[English](voice.md) · [런타임](runtime.ko.md) · [Studio MCP](agent-games.ko.md)
+
+## 가까운 사람과 대화하기
+
+Studio 프로젝트와 서버에서 같은 `Assets/voice.json`을 사용하세요. `command`에는 1~255 중 다른 요청과 겹치지 않는 번호를 지정합니다. 거리 단위는 게임 속 좌표와 같습니다.
 
 ```json
 { "command": 54, "fullVolume": 12, "range": 24 }
 ```
 
-* `command`에 게임의 다른 요청과 겹치지 않는 번호(1~255)를 지정한다. 두 거리의 단위는 게임 좌표 단위와 같다. 예시에서는 1이 1m이다.
-* Studio MCP에서 `game_edit`으로 파일을 추가하고 `game_read`의 `voice`와 `revision`을 확인한다. `game_reference`에 `GameScript`와 `OpenVoice`를 지정하면 설치된 API를 볼 수 있다. `game_build`로 컴파일한 뒤 `game_publish`로 배포한다. 잘못된 범위와 번호는 빌드 전에 거부한다.
-* 웹에서는 HTTPS 또는 로컬 개발 주소를 사용한다. 새 탭에서는 먼저 화면을 눌러 소리 재생을 허용한다. 마이크를 켤 때만 접근 권한을 요청한다. 탭을 숨기거나 입력 장치가 끊기면 마이크를 해제한다. Windows에서는 기본 녹음 장치와 재생 장치를 사용한다. 스피커 소리가 되돌아오는 환경에서는 헤드셋을 권장한다.
+Studio MCP의 `game_edit`으로 파일을 추가하고 `game_read`로 `voice`와 `revision`을 확인하세요. `game_reference`에서 `GameScript.OpenVoice`의 매개변수를 확인할 수 있습니다. Studio가 Opus 코덱과 라이선스를 포함하고, 웹판에는 음성 처리용 `duxel/voice-worklet.js`도 넣습니다. 음성 대화와 배경음악은 각각 따로 켤 수 있습니다.
 
-## 서버
-
-게임 모듈에서 같은 설정 파일을 읽어 월드별로 `GameVoiceRoom`을 하나씩 만든다. 게임의 위치 검증을 통과한 플레이어만 등록한다. 입장·이동·순간 이동·좌석 변경을 반영한 뒤 `Move`를 호출하고, 정지 중에도 2.5초 안에 위치를 갱신한다. 연결 종료와 세션 만료 때 모두 `Leave`를 호출한다.
+[서버 모듈](server.ko.md)에서 월드마다 `GameVoiceRoom`을 하나씩 만드세요. 이동하거나 순간 이동할 때, 의자에 앉을 때 서버가 확인한 위치를 반영합니다. 가만히 있어도 2.5초 안에 위치를 갱신하세요.
 
 ```csharp
 var settings = GameVoiceSettings.Parse(File.ReadAllBytes(GameVoiceSettings.Asset));
 var voice = new GameVoiceRoom(settings.FullVolume, settings.Range);
 voice.Move(player, x, y, z);
-// IServerGame.HandleAsync에서 게임의 잠금을 잡기 전에 분기한다.
+// IServerGame.HandleAsync에서 게임의 잠금을 잡기 전에 분기합니다.
 if (command == settings.Command) return voice.HandleAsync(player, body, ct);
-// IServerGame.Disconnected 또는 만료 처리에서 실행한다.
+// 접속이 끊기거나 세션이 만료되면 방에서 내보냅니다.
 voice.Leave(player);
 ```
 
-서버는 기존 QUIC 또는 WebSocket 세션으로 참여자를 구분한다. 별도 인증 키나 클라이언트가 보낸 음성용 좌표를 사용하지 않는다. 서버가 소리를 보낼 때와 수신자가 가져갈 때 모두 3차원 거리를 확인한다. 같은 월드의 다른 접속자 중 12m 안에서는 원래 음량으로 들리고 24m에 이르면 패킷을 받지 않는다. 거리별 음량은 서버가 지정하고 플레이어에서 적용한다. 서버는 200ms가 지난 음성을 전달하지 않으며 파일이나 데이터베이스에 기록하지 않는다. 전송 구간은 기존 암호화 연결을 사용한다. 서버는 압축된 패킷을 처리하며 종단 간 암호화는 제공하지 않는다.
+서버는 음성을 보낼 때와 받을 때 모두 세 축의 좌표로 거리를 계산합니다. 한 칸이 1m인 예제라면 12m까지는 원래 음량으로 들리고, 그 너머부터 점점 작아지다가 24m에 이르면 들리지 않습니다. 기존 QUIC 또는 WebSocket 연결로 사용자를 구분하고 200ms가 지난 음성은 버립니다. 서버는 음성을 녹음하지 않습니다. 연결 구간은 암호화하지만 종단 간 암호화는 지원하지 않습니다. 소리가 울릴 때는 헤드셋을 권합니다.
 
-## 게임 스크립트
-
-첫 위치를 서버가 받아들인 뒤 기존 `GameConnection`으로 `OpenVoice`를 호출한다. `GameVoiceChat`을 게임 스레드에서 사용하고 네트워크를 다시 연결할 때는 새 세션을 연다.
+서버가 첫 위치를 확인한 뒤 기존 `GameConnection`으로 음성 세션을 여세요. 웹에서는 HTTPS나 로컬 개발 주소를 사용합니다. 먼저 화면을 눌러 재생을 허용하세요. 브라우저가 장치 이름을 보여 주려면 마이크 권한이 필요할 수 있습니다. 사용자가 마이크를 쓰겠다고 했을 때 선택 창을 여세요.
 
 ```csharp
-_voice = OpenVoice(connection);                 // 마이크는 꺼져 있다.
-_voice.Pump();                                  // 매 틱 호출한다.
-_voice.SetMicrophone(true);                     // 사용자가 켜기를 눌렀을 때만 호출한다.
-_voice.SetMicrophone(false);                    // 끈 뒤에도 주변 목소리는 들린다.
-await _voice.DisposeAsync();                    // 게임 연결을 닫기 전에 실행한다.
+_voice = OpenVoice(connection);                  // 처음에는 마이크가 꺼져 있습니다.
+_voice.Pump();                                   // 매 틱 호출합니다.
+var inputs = await _voice.GetMicrophonesAsync();  // 선택 창을 열 때 호출합니다.
+// inputs.Error를 확인한 뒤 inputs.Devices에서 선택한 Id를 전달합니다.
+_voice.SetMicrophone(true, selectedId);
+_voice.SetMicrophone(false);                     // 주변 목소리는 계속 들립니다.
+await _voice.DisposeAsync();                     // 접속을 끊거나 다시 연결하기 전에 호출합니다.
 ```
 
-화면에는 `Microphone`의 상태와 `Speaking`, `Hearing`을 표시한다. 권한을 기다리는 동안 다시 누르면 취소할 수 있게 한다. `Denied`, `Unavailable`, `Interrupted`는 각각 권한 차단, 장치 사용 불가, 입력 중단을 뜻한다. `Fault`가 생기면 기존 세션을 닫고 마이크를 끈 상태로 다시 연결한다.
+장치를 바꿀 때는 먼저 마이크를 끄세요. ID가 빈 문자열이면 시스템 기본 장치를 씁니다. 켜고 끌 때는 선택한 ID를 유지하고 장치가 사라지면 다시 선택할 수 있게 하세요. `Microphone`, `Speaking`, `Hearing`을 구분해서 보여 주세요. `Denied`, `Unavailable`, `Interrupted`는 각각 권한 차단, 장치 사용 불가, 입력 중단을 뜻합니다. 이때 임의로 마이크를 다시 켜지 마세요. `Fault`가 발생하면 기존 세션을 닫고 마이크를 끈 상태로 다시 연결합니다.
 
-입력은 16kHz 모노로 40ms씩 나누며 무음 전송을 줄인다. 수신 채널은 음성이 없을 때 최대 1.5초 동안 기다린다. 송신과 위치 갱신은 서로 독립적이다. 테스트에서는 `IGameVoiceDevice`를 주입해 실제 장치를 열지 않고 입력과 출력을 확인할 수 있다. 음성 압축에는 [Concentus 2.2.3](https://www.nuget.org/packages/Concentus/2.2.3)을 사용한다.
+입력은 16kHz 모노로 40ms씩 나눠 무음 전송을 줄입니다. 수신 채널은 음성이 없을 때 최대 1.5초 동안 기다립니다. 테스트에서는 `IGameVoiceDevice`를 전달하면 실제 장치를 열지 않고 입출력을 확인할 수 있습니다.
+
+## 효과음과 배경음악
+
+PCM 효과음은 세션마다 `GameEffects`를 한 번 만들어 사용합니다. 배경음악을 재생하려면 Studio 프로젝트의 `Assets/music.json`에 `{"opus":true}`만 넣고 플레이어를 다시 빌드하세요. MCP의 `game_read`로 `music.opus`와 새 `revision`을 확인하고, `game_reference`에서 `GameEffects.RegisterMusicAsync`를 찾아보세요.
+
+```csharp
+var output = new GameEffects(capacity: 16);
+output.Register(1, SoundClip.DecodeWave(wavBytes));
+var step = output.Play(1, gain: 0.25f, pan: -0.2f);
+if (output.SupportsMusic)
+{
+    await output.RegisterMusicAsync(2, oggBytes);
+    var song = output.Play(2, gain: 0.2f, loop: true);
+    if (song != default) output.SetMix(song, 0.35f);
+}
+```
+
+한 곡을 모노 또는 스테레오 Ogg Opus 스트림 하나로 준비하세요. 패킷 길이는 20ms, 헤더의 게인은 0으로 설정합니다. 패킷이 여러 페이지에 걸치지 않아야 합니다. [OpusTrack](../src/Duxel.Game/Audio/OpusTrack.cs)은 페이지 순서와 체크섬, 파일 크기와 재생 시간을 확인합니다. 최대 크기는 4,000,000바이트이고 길이는 240초입니다. Windows에서는 [Concentus 2.2.3](https://www.nuget.org/packages/Concentus/2.2.3), 웹에서는 Web Audio로 소리를 재생합니다.
+
+등록이 끝난 뒤 번호를 사용하세요. 곡을 바꿀 때 쓸 채널을 하나 남겨 두고, 다음 곡을 별도 번호로 재생합니다. 매 프레임 `SetMix`로 두 곡의 음량을 조절하다가 이전 곡의 음량이 0에 이르면 멈추세요. 빈 채널이 없으면 `Play`가 기본값을 돌려줍니다. 다 쓴 버퍼는 `Unregister`로 해제하고 세션을 끝낼 때 `Dispose`를 호출합니다.
+
+Studio에서 소리를 내지 않고 PC 게임을 검사할 때도 게임 시간에 맞춰 소리를 처리합니다. 한 프레임짜리 소리를 재생하면 같은 틱에는 해당 채널이 차 있고 다음 틱에 비워집니다. [MCP 검사](../tests/Duxel.GameStudio.Mcp.Tests/Program.cs)에서 연속 입력 다섯 번으로 이 동작을 확인합니다. 실제 음량과 어울림은 게임을 실행해서 들어 보세요.

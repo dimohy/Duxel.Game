@@ -7,6 +7,12 @@ namespace Duxel.Game;
 public readonly record struct Material3D(Vector4 Color, UiTextureId Texture = default, float Roughness = .75f,
     float Metallic = 0, float AlphaCutoff = .01f, UiMeshShader Shader = UiMeshShader.Lit)
 {
+    /// <summary>Optional tangent-space relief for offline model frames, resolved by the same texture provider.</summary>
+    public UiTextureId NormalTexture { get; init; }
+    public float NormalScale { get; init; } = 1;
+    public UiMeshFaces Faces { get; init; }
+    public int SurfaceIndex { get; init; }
+
     public static Material3D Solid(UiColor color, UiMeshShader shader = UiMeshShader.Lit) =>
         new(ToVector(color), Shader: shader);
 
@@ -57,9 +63,10 @@ public readonly record struct Lighting3D(Vector3 ToLight, Vector3 LightColor, fl
 }
 
 /// <summary>Collects opaque and alpha-tested objects, culls their bounds and groups shared geometry into indexed draws.</summary>
-public sealed class MeshBatch
+public sealed partial class MeshBatch
 {
-    private readonly record struct Group(UiMeshGeometry Mesh, UiTextureId Texture, Matrix4x4[]? Pose);
+    private readonly record struct Group(UiMeshGeometry Mesh, UiTextureId Texture, Matrix4x4[]? Pose,
+        UiTextureId NormalTexture, float NormalScale, UiMeshFaces Faces, int SurfaceIndex);
     private readonly Dictionary<Group, int> _groups = [];
     private readonly List<UiMeshInstanceBuffer> _instances = [];
     private UiMeshView _view;
@@ -108,7 +115,8 @@ public sealed class MeshBatch
             Culled++;
             return false;
         }
-        var key = new Group(mesh, material.Texture, palette);
+        var key = new Group(mesh, material.Texture, palette, material.NormalTexture, material.NormalScale,
+            material.Faces, material.SurfaceIndex);
         if (!_groups.TryGetValue(key, out int index))
         {
             index = _groups.Count;
@@ -165,11 +173,13 @@ public sealed class MeshBatch
             }
             finally { ui.EndLayer(); }
         }
-        finally
-        {
-            for (int i = 0; i < _groups.Count; i++) _instances[i].Clear();
-            _groups.Clear();
-            _begun = false;
-        }
+        finally { Finish(); }
+    }
+
+    private void Finish()
+    {
+        for (int i = 0; i < _groups.Count; i++) _instances[i].Clear();
+        _groups.Clear();
+        _begun = false;
     }
 }

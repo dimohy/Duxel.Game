@@ -1,6 +1,6 @@
 # Build a C# game with Studio and MCP
 
-[한국어](agent-games.ko.md) · [Editor controls](studio.md) · [C# runtime](runtime.md) · [All examples](../README.md)
+[한국어](agent-games.ko.md) · [Editor controls](studio.md) · [C# runtime](runtime.md) · [Film and Blender](film.md) · [All examples](../README.md)
 
 Start from an empty game, a circuit puzzle or a voxel island. Your C# code defines the rules, the cameras, the UI and what counts as a win. Duxel Studio and an AI agent can work on the same files and replay the same inputs.
 
@@ -9,7 +9,7 @@ Start from an empty game, a circuit puzzle or a voxel island. Your C# code defin
 Install the .NET 11 SDK and a Vulkan driver. On Linux, see the [desktop requirements](../README.md#try-the-editor). From a writable folder, run the following commands once to install Studio, create the island and open its editor.
 
 ```sh
-dotnet tool install Duxel.GameStudio --version 0.5.2 --tool-path ./.tools
+dotnet tool install Duxel.GameStudio --version 0.5.3 --tool-path ./.tools
 ./.tools/duxel-studio --new Games/Tidekeep --starter voxel
 ./.tools/duxel-studio --project Games/Tidekeep
 ```
@@ -28,7 +28,7 @@ dotnet tool install Duxel.GameStudio --version 0.5.2 --tool-path ./.tools
 | [`blank`](../samples/Studio/blank) | `./.tools/duxel-studio --new Games/Drift`. The player displays the project name. After 60 ticks the test expects `ticks = 60`. Replace the rules and the test together. |
 | [`relay`](../samples/Studio/relay) | `./.tools/duxel-studio --new Games/SignalGarden --starter relay`. Connect the sun to the lamp. Click a tile or use the arrows and **Space** to rotate it. **R** resets the puzzle. [Selector.cs](../samples/Studio/relay/Scripts/Selector.cs) moves the selection. [The saved solution](../samples/Studio/relay/playtest.json) powers seven tiles in five turns. |
 | [`voxel`](../samples/Studio/voxel) | **WASD** or arrows move, right drag turns, wheel zooms in build mode. Select a material with **Q/E** or a swatch. Left-click removes a block, right-click places one. **Z/Y** undo and redo. **X** switches between building and walking. **Space** jumps, **R** resets the camera. In the player, **F5/F9** save and load the island. |
-| [`survival`](../samples/Studio/survival) | In 0.5.2 gather six blocks, place three and keep three for fuel. Press **P** to skip to dusk. |
+| [`survival`](../samples/Studio/survival) | In 0.5.3 gather six blocks, place three and keep three for fuel. Press **P** to skip to dusk. |
 
 Studio generates the island once from [Island.cs](../samples/Studio/voxel/Island.cs) when you create the project. Changes made during play go to `Duxel/Games/<project>/Harbor.dxv` under the current user's local application data. The starter asset stays in `Assets/World.dxv`. Automated play tests get their own temporary save directory.
 
@@ -43,21 +43,21 @@ In the **Game** tab, press **MCP** to copy settings for a client that accepts `m
 
 Copy the desired entry into your client's MCP settings. Clients that use another format need the same `command` and individual `args`. Regenerate the settings if the installation moves or its version changes. The client starts Studio over standard input and output. The graphical editor can be open or closed.
 
-The workspace is the **parent** of the project directories. Choose a dedicated folder. The command `./.tools/duxel-studio --mcp --workspace ./Games` exposes six editing tools. Add `--allow-code` only for trusted workspaces. **Scripts run with the local user's permissions.** Building can restore NuGet packages. The test save directory and project lock do not isolate user code from the machine.
+The workspace is the **parent** of the project directories. Choose a dedicated folder. The command `./.tools/duxel-studio --mcp --workspace ./Games` exposes nine tools, including [three film tools](film.md#work-through-studio-mcp). A trusted server with code execution exposes twenty. Add `--allow-code` only for trusted workspaces. **Scripts run with the local user's permissions.** Building can restore NuGet packages. The test save directory and project lock do not isolate user code from the machine.
 
 | Tool | Inputs and result |
 | --- | --- |
 | `game_workspace` | List projects, starters, permitted operations, actions and default keys. |
 | `game_reference` | Omit `type` to list installed types. Try `{"type":"VoxelWorld","member":"Raycast"}` to see the actual C# signature. |
 | `game_create` | Create a new `project` with an optional `starter`. Returns a file list and `revision`. |
-| `game_read` | Read the scene summary and revision. Supply `paths` for UTF-8 source text. |
+| `game_read` | Read the scene summary and revision. Supply `paths` for UTF-8 source text. Check `voice` and `music` after changing the [audio settings](voice.md). |
 | `game_edit` | Save a revision-checked batch of file edits, palette colors and blocks. This can save a C# draft before it compiles. |
 | `game_voxels` | Read the palette and up to 4,096 cells, with X varying first, then Y and Z. |
 | `game_apply` | With code execution enabled, build and test a candidate. Save the edited files only if the expectations pass. |
 | `game_build` | Build a managed player. Returns `executable`, `directoryPath`, `projectFile`, SHA-256, cache status and elapsed time. |
 | `game_test` | Run a fresh player and compare observations. Set `capture` to receive the final PNG. |
-| `game_play`, `game_replay` | Control a running game or compare checkpoints and rendered frames in 0.5.2. |
-| `game_publish` | Publish the selected revision for NativeAOT by default. Studio 0.5.2 also accepts [`target: "web"`](web.md#cli-and-mcp) and returns `previewHtml`, `indexHtml` and `directoryPath`. |
+| `game_play`, `game_replay` | Control a running game or compare checkpoints and rendered frames in 0.5.3. |
+| `game_publish` | Publish the selected revision for NativeAOT by default. Studio 0.5.3 also accepts [`target: "web"`](web.md#cli-and-mcp) and returns `previewHtml`, `indexHtml` and `directoryPath`. |
 
 ### Check an edit before saving
 

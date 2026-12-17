@@ -3,7 +3,8 @@ namespace Duxel.GameStudio.Projects;
 /// <summary>Turn the editor's folder selection into the same project the CLI and MCP server see.</summary>
 internal sealed class ProjectBrowser : IStudioProjects
 {
-    public IReadOnlyList<StudioStarter> Starters => Projects.Starters.Catalog;
+    public IReadOnlyList<StudioStarter> Starters { get; } =
+        [.. Projects.Starters.Catalog, new("film", "Film   /   Blank timeline")];
 
     public IStudioProject? Open(string path, string? starter)
     {
@@ -20,7 +21,8 @@ internal sealed class ProjectBrowser : IStudioProjects
         {
             var workspace = new StudioWorkspace(Path.GetDirectoryName(folder)!, true);
             using var lease = workspace.Lock(project);
-            workspace.Create(project, starter);
+            if (starter == "film") workspace.Create(FilmStarters.Create(project, "blank"));
+            else workspace.Create(project, starter);
         }
         else if (!File.Exists(Path.Combine(folder, ProjectFiles.ScenePath)) ||
             !File.Exists(Path.Combine(folder, ProjectFiles.MainPath)))

@@ -12,7 +12,10 @@ if (args is ["--help" or "-h"])
     return;
 }
 
-bool projectEditor = args is ["--project", _] or ["--project", _, "--verify", _];
+// Plain --verify stays read-only. Running film commands also requires a plan and explicit trust.
+string? filmCheck = args is ["--project", _, "--verify", _, "--film-check", var plan, "--allow-code"]
+    ? Path.GetFullPath(plan) : null;
+bool projectEditor = filmCheck != null || args is ["--project", _] or ["--project", _, "--verify", _];
 if (!projectEditor && args is ["--new" or "--project" or "--mcp" or "--mcp-config" or "--update-feed" or "--init-update-key", ..])
 {
     if (args is ["--project", _, "--play"])
@@ -28,7 +31,7 @@ var project = projectEditor ? projects.Open(args[1], null) ?? throw new Argument
 string? scene = project?.ScenePath, output = null;
 bool play = false;
 int? frames = null;
-for (int i = projectEditor ? 2 : 0; i < args.Length; i++)
+for (int i = projectEditor ? 2 : 0; i < (filmCheck == null ? args.Length : 4); i++)
 {
     switch (args[i])
     {
@@ -47,7 +50,7 @@ if (output == null && frames == null)
 if (frames != null) scene ??= "City";
 var editor = scene == null || StudioScenes.Templates.Contains(scene)
     ? new SceneEditor(StudioScenes.New(scene ?? "Grove")) : SceneEditor.Open(scene);
-var check = output == null ? null : new StudioVerification(output);
+var check = output == null ? null : new StudioVerification(output, filmCheck);
 using var benchmark = frames is { } n ? new StudioBenchmark(editor, n) : null;
 using var gamepad = new GamepadDevice();
 using var screen = new StudioScreen(editor, output, play, check == null)
@@ -61,18 +64,27 @@ using var screen = new StudioScreen(editor, output, play, check == null)
 };
 var options = GameWindow.Options(benchmark != null ? benchmark : screen,
     play ? editor.Document.Name : "Duxel Studio", 1440, 900);
-DuxelApp.Run(options with
+try
 {
-    Renderer = options.Renderer with { CollectFrameMetrics = !play },
-    Window = options.Window with
+    DuxelApp.Run(options with
     {
-        IconData = LoadStudioIcon(),
-        WindowCreated = benchmark == null ? null : benchmark.WindowCreated,
-        CanClose = play || check != null || benchmark != null ? null : screen.CanClose
-    },
-    Frame = options.Frame with { Capture = check?.Capture }
-});
-if (check != null && !check.Complete) throw new InvalidOperationException("Studio verification did not finish.");
+        Renderer = options.Renderer with { CollectFrameMetrics = !play },
+        Window = options.Window with
+        {
+            IconData = LoadStudioIcon(),
+            WindowCreated = benchmark == null ? null : benchmark.WindowCreated,
+            CanClose = play || check != null || benchmark != null ? null : screen.CanClose
+        },
+        Frame = options.Frame with { Capture = check?.Capture }
+    });
+    if (check != null && !check.Complete) throw new InvalidOperationException("Studio verification did not finish.");
+}
+catch (Exception error) when (filmCheck != null && error is ArgumentException or InvalidOperationException or InvalidDataException or IOException)
+{
+    Console.Error.WriteLine(error.Message);
+    Environment.ExitCode = 1;
+    return;
+}
 if (benchmark != null && !benchmark.Complete) throw new InvalidOperationException("Benchmark interrupted.");
 
 static void ReleaseToolConsole()

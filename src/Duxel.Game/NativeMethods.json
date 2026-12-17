@@ -1,0 +1,5 @@
+{
+  "allowMarshaling": false,
+  "friendlyOverloads": { "enabled": false },
+  "public": false
+}

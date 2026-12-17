@@ -2,7 +2,7 @@
 
 [English](server.md) · [Studio 게임 제작](agent-games.ko.md) · [저장소](../README.ko.md)
 
-.NET 11용 [Duxel.GameHost](../tools/Duxel.GameHost/Program.cs)는 프로세스마다 게임 모듈 하나를 실행합니다. 서버가 QUIC와 선택 사항인 WebSocket 연결, 플레이어 식별, 저장과 백업을 맡습니다. [게임 모듈](../src/Duxel.Game.Server/GameHost.cs)은 게임 규칙과 데이터 형식, 필요한 HTTP 서비스를 정의합니다. 이 예제는 0.5.2 소스에서 실행합니다.
+.NET 11용 [Duxel.GameHost](../tools/Duxel.GameHost/Program.cs)는 프로세스마다 게임 모듈 하나를 실행합니다. 서버가 QUIC와 선택 사항인 WebSocket 연결, 플레이어 식별, 저장과 백업을 맡습니다. [게임 모듈](../src/Duxel.Game.Server/GameHost.cs)은 게임 규칙과 데이터 형식, 필요한 HTTP 서비스를 정의합니다. 이 예제는 0.5.3 소스에서 실행합니다.
 
 ## 첫 경기 시작하기
 
@@ -21,11 +21,11 @@ stone_host --data ./artifacts/one --bind 127.0.0.1 --port 32781 --services 32782
   --cert /path/to/server.pem --key /path/to/private.key
 ```
 
-`dotnet tool install Duxel.GameHost --version 0.5.2 --tool-path ./.tools`로 설치한 경우 `./.tools/duxel-gamehost`에 같은 옵션을 전달하세요. ID는 영문 소문자, 숫자, 하이픈으로 1~40자까지 쓸 수 있습니다. 모듈과 의존 파일, .deps.json을 함께 배치하고 운영체제와 CPU에 맞는 네이티브 라이브러리를 사용하세요. 모듈은 서버 프로세스의 권한으로 실행되므로 신뢰하는 코드만 등록합니다.
+`dotnet tool install Duxel.GameHost --version 0.5.3 --tool-path ./.tools`로 설치한 경우 `./.tools/duxel-gamehost`에 같은 옵션을 전달하세요. ID는 영문 소문자, 숫자, 하이픈으로 1~40자까지 쓸 수 있습니다. 모듈과 의존 파일, .deps.json을 함께 배치하고 운영체제와 CPU에 맞는 네이티브 라이브러리를 사용하세요. 모듈은 서버 프로세스의 권한으로 실행되므로 신뢰하는 코드만 등록합니다.
 
 ### 게임 모듈 등록하기
 
-.NET 11 프로젝트에서 `Duxel.Game.Server` 0.5.2를 참조하고 `IServerGame`을 구현하세요. 0.5.0부터 호스트가 실행할 게임은 [모듈 초기화 메서드](../src/Duxel.Game.Server/ServerGameModule.cs)에서 한 번만 등록합니다. 이전 모듈은 아래 예제의 `MyGame`을 실제 구현 클래스로 바꿔 추가한 뒤 다시 빌드하세요. 호스트는 등록한 함수로 인스턴스를 만들고, 등록이 없거나 중복되면 시작을 중단합니다.
+.NET 11 프로젝트에서 `Duxel.Game.Server` 0.5.3을 참조하고 `IServerGame`을 구현하세요. 0.5.0부터 호스트가 실행할 게임은 [모듈 초기화 메서드](../src/Duxel.Game.Server/ServerGameModule.cs)에서 한 번만 등록합니다. 이전 모듈은 아래 예제의 `MyGame`을 실제 구현 클래스로 바꿔 추가한 뒤 다시 빌드하세요. 호스트는 등록한 함수로 인스턴스를 만들고, 등록이 없거나 중복되면 시작을 중단합니다.
 
 ```csharp
 using Duxel.Game.Server;

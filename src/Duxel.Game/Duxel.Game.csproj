@@ -2,10 +2,11 @@
   <PropertyGroup>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsPackable>true</IsPackable>
-    <Description>Fixed-step games, input, 2D worlds, audio, 3D meshes and voxel terrain for Duxel.</Description>
+    <Description>Fixed-step games, input, 2D worlds, audio, 3D meshes, voxel terrain and offline film rendering for Duxel.</Description>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Duxel.App" Version="$(DuxelRuntimeVersion)" />
+    <PackageReference Include="Microsoft.Windows.CsWin32" Version="0.3.257" PrivateAssets="all" />
     <None Include="buildTransitive/Duxel.Game.targets" Pack="true" PackagePath="buildTransitive/" />
     <None Include="Runtime/FixedStepClock.cs;Runtime/InputTape.cs;Runtime/GameInput.cs;Runtime/GameTouchControls*.cs" Pack="true" PackagePath="game-sources/" />
     <None Include="Graphics3D/*.cs" Pack="true" PackagePath="game-sources/" />

@@ -1,6 +1,6 @@
 # Duxel Studio와 MCP로 C# 게임 만들기
 
-[English](agent-games.md) · [에디터 사용법](studio.ko.md) · [C# 개발 안내](runtime.ko.md) · [전체 예제](../README.ko.md)
+[English](agent-games.md) · [에디터 사용법](studio.ko.md) · [C# 개발 안내](runtime.ko.md) · [영상과 Blender](film.ko.md) · [전체 예제](../README.ko.md)
 
 빈 프로젝트에서 시작하거나 회로 퍼즐과 복셀 섬을 고쳐 보세요. 게임 규칙부터 카메라, 화면 구성, 승리 조건까지 C#으로 직접 정할 수 있습니다. 개발자와 AI 에이전트는 같은 프로젝트에서 작업하고 같은 입력으로 게임을 검사합니다.
 
@@ -9,7 +9,7 @@
 .NET 11 SDK와 Vulkan 드라이버를 설치하세요. Linux에서는 [데스크톱 실행 환경](../README.ko.md#에디터-실행)도 확인하세요. 쓰기 권한이 있는 폴더에서 아래 명령을 실행하면 Studio를 설치하고 복셀 섬 프로젝트를 만들어 에디터에서 엽니다.
 
 ```sh
-dotnet tool install Duxel.GameStudio --version 0.5.2 --tool-path ./.tools
+dotnet tool install Duxel.GameStudio --version 0.5.3 --tool-path ./.tools
 ./.tools/duxel-studio --new Games/Tidekeep --starter voxel
 ./.tools/duxel-studio --project Games/Tidekeep
 ```
@@ -28,7 +28,7 @@ dotnet tool install Duxel.GameStudio --version 0.5.2 --tool-path ./.tools
 | [`blank`](../samples/Studio/blank) | `./.tools/duxel-studio --new Games/Drift`로 만듭니다. 화면에 프로젝트 이름이 나타납니다. 기본 테스트는 60틱이 지났을 때 `ticks`가 60인지 확인합니다. 원하는 규칙에 맞게 코드와 테스트를 함께 바꿔 보세요. |
 | [`relay`](../samples/Studio/relay) | `./.tools/duxel-studio --new Games/SignalGarden --starter relay`로 만듭니다. 해와 전구 사이의 전선을 연결하세요. 타일을 클릭하거나 방향키로 고른 뒤 **Space**를 누르면 타일이 돌아갑니다. **R**로 처음부터 다시 풀 수 있습니다. [Selector.cs](../samples/Studio/relay/Scripts/Selector.cs)에 선택을 옮기는 코드가 있습니다. [저장된 풀이](../samples/Studio/relay/playtest.json)는 타일을 다섯 번 돌려 일곱 칸에 전원을 연결합니다. |
 | [`voxel`](../samples/Studio/voxel) | **WASD**나 방향키로 이동하고 마우스 오른쪽 버튼을 누른 채 끌어 시점을 바꿉니다. 건설 모드에서는 휠로 거리를 조절하세요. **Q/E**나 화면 아래 견본으로 재료를 고릅니다. 왼쪽 클릭으로 블록을 지우고 오른쪽 클릭으로 놓습니다. **Z/Y**로 실행 취소와 다시 실행, **X**로 건설과 걷기 모드 전환, **Space**로 점프, **R**로 시점 초기화를 할 수 있습니다. 게임 창에서는 **F5**로 저장하고 **F9**로 불러옵니다. |
-| [`survival`](../samples/Studio/survival) | 0.5.2에서 블록 여섯 개를 모아 세 개를 쌓고 세 개를 연료로 남기세요. **P**로 해 질 무렵까지 시간을 보냅니다. |
+| [`survival`](../samples/Studio/survival) | 0.5.3에서 블록 여섯 개를 모아 세 개를 쌓고 세 개를 연료로 남기세요. **P**로 해 질 무렵까지 시간을 보냅니다. |
 
 Studio는 프로젝트를 만들 때 [Island.cs](../samples/Studio/voxel/Island.cs)로 섬을 한 번 생성합니다. 게임 중 저장한 섬은 사용자별 로컬 앱 데이터 폴더의 `Duxel/Games/<프로젝트 이름>/Harbor.dxv`에 있습니다. 처음 섬은 `Assets/World.dxv`에 그대로 남습니다. 자동 검사 때는 매번 별도의 임시 폴더에 저장합니다.
 
@@ -43,21 +43,21 @@ Studio는 프로젝트를 만들 때 [Island.cs](../samples/Studio/voxel/Island.
 
 사용할 항목을 클라이언트의 MCP 설정에 넣으세요. 형식이 다른 클라이언트에서는 `command`와 `args`의 각 인수를 그대로 옮기면 됩니다. 설치 위치나 버전이 바뀌면 설정을 다시 복사하세요. 클라이언트가 표준 입출력으로 Studio 서버를 시작하므로 에디터 창을 닫아도 에이전트가 작업할 수 있습니다.
 
-작업 폴더는 각 프로젝트를 담는 **상위 폴더**입니다. 게임 작업 전용 폴더를 지정하세요. `./.tools/duxel-studio --mcp --workspace ./Games`로 시작하면 앞의 여섯 도구를 사용할 수 있습니다. 신뢰하는 폴더에서만 `--allow-code`를 추가하세요. **스크립트는 현재 사용자의 권한으로 실행됩니다.** 빌드 중 NuGet 패키지를 내려받을 수 있습니다. 테스트용 저장 폴더와 편집 잠금 기능은 스크립트가 내 컴퓨터에 접근하는 것을 막아 주지 않습니다.
+작업 폴더는 각 프로젝트를 담는 **상위 폴더**입니다. 게임 작업 전용 폴더를 지정하세요. `./.tools/duxel-studio --mcp --workspace ./Games`로 시작하면 [영상 도구](film.ko.md#studio-mcp로-만들기) 세 개를 포함해 기본으로 도구 아홉 개를 사용할 수 있습니다. 코드 실행을 허용하면 총 20개를 쓸 수 있습니다. 신뢰하는 폴더에서만 `--allow-code`를 추가하세요. **스크립트는 현재 사용자의 권한으로 실행됩니다.** 빌드 중 NuGet 패키지를 내려받을 수 있습니다. 테스트용 저장 폴더와 편집 잠금 기능은 스크립트가 내 컴퓨터에 접근하는 것을 막아 주지 않습니다.
 
 | 도구 | 사용 방법 |
 | --- | --- |
 | `game_workspace` | 프로젝트와 예제 목록, 실행 허용 여부, 입력 동작과 기본 키를 확인합니다. |
 | `game_reference` | `type`을 생략하면 설치된 형식 목록이 나옵니다. `{"type":"VoxelWorld","member":"Raycast"}`를 보내면 실제 C# 메서드의 매개변수와 반환 형식을 확인할 수 있습니다. |
 | `game_create` | `project`에 새 이름을 지정하고 필요하면 `starter`를 선택합니다. 파일 목록과 현재 버전을 나타내는 `revision`을 받습니다. |
-| `game_read` | 장면 요약과 `revision`을 읽습니다. `paths`에 파일 경로를 지정하면 UTF-8 원문도 받습니다. |
+| `game_read` | 장면 요약과 `revision`을 읽습니다. `paths`에 파일 경로를 지정하면 UTF-8 원문도 받습니다. [소리 설정](voice.ko.md)을 바꾼 뒤에는 `voice`와 `music`을 확인하세요. |
 | `game_edit` | 파일, 팔레트, 블록 변경을 한 번에 저장합니다. 컴파일하기 전의 C# 초안도 저장할 수 있습니다. |
 | `game_voxels` | 팔레트와 최대 4,096칸의 블록을 읽습니다. 배열에서 X가 가장 빨리 바뀌고 그다음은 Y, Z 순입니다. |
 | `game_apply` | 코드 실행을 허용하면 수정안을 빌드하고 조작해 봅니다. 결과가 기대값과 일치할 때만 프로젝트 파일을 바꿉니다. |
 | `game_build` | 일반 .NET 게임을 빌드합니다. `executable`, `directoryPath`, `projectFile`, SHA-256, 빌드 재사용 여부와 소요 시간을 받습니다. |
 | `game_test` | 새 게임을 시작해 상태를 비교합니다. `capture`를 켜면 마지막 화면도 PNG로 받습니다. |
-| `game_play`, `game_replay` | 0.5.2에서 게임을 직접 조작하거나 단계별 관측값과 화면을 비교합니다. |
-| `game_publish` | 기본값은 현재 운영체제에 맞는 NativeAOT 빌드입니다. Studio 0.5.2에서 [`target: "web"`](web.ko.md#명령줄과-mcp)을 보내면 `previewHtml`, `indexHtml`, `directoryPath`를 돌려줍니다. |
+| `game_play`, `game_replay` | 0.5.3에서 게임을 직접 조작하거나 단계별 관측값과 화면을 비교합니다. |
+| `game_publish` | 기본값은 현재 운영체제에 맞는 NativeAOT 빌드입니다. Studio 0.5.3에서 [`target: "web"`](web.ko.md#명령줄과-mcp)을 보내면 `previewHtml`, `indexHtml`, `directoryPath`를 돌려줍니다. |
 
 ### 수정안을 검사하고 저장하기
 

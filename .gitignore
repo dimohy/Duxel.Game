@@ -16,5 +16,7 @@ nupkgs/
 *.pfx
 *.key
 *.tmp
+__pycache__/
+*.pyc
 .DS_Store
 Thumbs.db

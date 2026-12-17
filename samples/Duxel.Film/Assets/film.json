@@ -1,0 +1,21 @@
+{
+  "width": 1080, "height": 1920, "frameRate": 24, "frames": 240,
+  "encoding": { "videoBitrate": 22000000, "keyFrameInterval": 24 },
+  "oilPaint": { "radius": 4.2, "strength": 0.89, "grain": 1.17 },
+  "scenes": [
+    {
+      "name": "Pass", "start": 0, "end": 240,
+      "parameters": {
+        "actor": "Wayfarer.glb",
+        "lantern": 1, "wind": 1, "walk": 1, "fox": true, "foley": 1,
+        "scarf": "#cc432a", "coat": "#16706e", "seed": 405
+      }
+    }
+  ],
+  "fontSize": 56, "centerY": 394, "baselineSpacing": 80,
+  "captions": [
+    { "start": 12, "end": 113, "text": "길이 다 보이지 않아도", "fadeOutFrames": 9 },
+    { "start": 121, "end": 231, "text": "작은 불빛 하나가\n다음 걸음을 비춰 줍니다", "fadeOutFrames": 12 }
+  ],
+  "audio": []
+}

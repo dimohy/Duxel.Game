@@ -137,11 +137,112 @@ async function saves(project, korean) {
     };
 }
 
+// Prepared PCM buffers stay in Web Audio. Only gain, pan and playback commands cross per frame.
+function effectDevices() {
+    const devices = new Map();
+    let serial = 0, next = 0, context, events;
+    function activate() {
+        if (context && !document.hidden && context.state !== "running")
+            context.resume().catch(e => console.warn("Game audio resume:", e));
+    }
+    function open(capacity) {
+        if (!globalThis.AudioContext) return 0;
+        if (!context) {
+            try { context = new AudioContext({ latencyHint: "interactive" }); }
+            catch (e) { console.warn("Game audio output:", e); return 0; }
+            events = new AbortController();
+            for (const type of ["pointerdown", "keydown", "touchend"])
+                window.addEventListener(type, activate, { capture: true, passive: true, signal: events.signal });
+            document.addEventListener("visibilitychange", () => {
+                if (document.hidden) context.suspend().catch(e => console.warn("Game audio suspend:", e));
+                else activate();
+            }, { signal: events.signal });
+            if (navigator.userActivation?.hasBeenActive) activate();
+        }
+        devices.set(++serial, { capacity, buffers: new Map(), voices: new Map() });
+        return serial;
+    }
+    function buffer(device, key, rate, channels, bytes) {
+        const pcm = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
+        const clip = context.createBuffer(channels, pcm.length / channels, rate);
+        for (let channel = 0; channel < channels; ++channel) {
+            const samples = clip.getChannelData(channel);
+            for (let i = 0; i < samples.length; ++i) samples[i] = pcm[i * channels + channel];
+        }
+        devices.get(device).buffers.set(key, clip);
+    }
+    async function decode(device, key, bytes) {
+        const owner = devices.get(device);
+        if (!owner) return;
+        // The decoder takes ownership of its input. Keep WebAssembly memory attached.
+        const clip = await context.decodeAudioData(new Uint8Array(bytes).buffer);
+        if (devices.has(device)) owner.buffers.set(key, clip);
+    }
+    function remove(device, key) {
+        devices.get(device)?.buffers.delete(key);
+    }
+    function start(device, key, gain, pan, pitch, loop) {
+        const { buffers, voices, capacity } = devices.get(device);
+        const clip = buffers.get(key);
+        if (!clip || voices.size >= capacity || (!loop && (context.state !== "running" || document.hidden))) return 0;
+        const source = context.createBufferSource(), left = context.createGain(), right = context.createGain();
+        source.buffer = clip;
+        source.playbackRate.value = pitch;
+        source.loop = loop;
+        left.gain.value = gain * (1 - Math.max(0, pan));
+        right.gain.value = gain * (1 + Math.min(0, pan));
+        const merge = context.createChannelMerger(2);
+        if (clip.numberOfChannels === 1) {
+            source.connect(left);
+            source.connect(right);
+        } else {
+            const split = context.createChannelSplitter(2);
+            source.connect(split);
+            split.connect(left, 0);
+            split.connect(right, 1);
+        }
+        left.connect(merge, 0, 0);
+        right.connect(merge, 0, 1);
+        merge.connect(context.destination);
+        const handle = ++next;
+        voices.set(handle, { source, left, right, merge });
+        source.onended = () => { merge.disconnect(); voices.delete(handle); };
+        source.start();
+        return handle;
+    }
+    function mix(device, handle, gain, pan) {
+        const voice = devices.get(device).voices.get(handle);
+        if (!voice) return false;
+        const now = context.currentTime;
+        voice.left.gain.setTargetAtTime(gain * (1 - Math.max(0, pan)), now, .006);
+        voice.right.gain.setTargetAtTime(gain * (1 + Math.min(0, pan)), now, .006);
+        return true;
+    }
+    function halt(device, handle) {
+        const voices = devices.get(device).voices;
+        const voice = voices.get(handle);
+        if (!voice) return false;
+        voice.source.stop();
+        voice.merge.disconnect();
+        return voices.delete(handle);
+    }
+    function close(device) {
+        for (const key of devices.get(device).voices.keys()) halt(device, key);
+        devices.delete(device);
+        if (!devices.size) {
+            events.abort();
+            context.close().catch(e => console.warn("Game audio close:", e));
+            context = undefined;
+        }
+    }
+    return { open, buffer, decode, remove, start, mix, halt, close };
+}
+
 /*__VOICE__*/
 export async function play(project, canvas, status, korean) {
     const displayChanged = () => entry.DisplayChanged(document.fullscreenElement === document.documentElement);
     globalThis.duxelPlayer = {
-        ...await saves(project, korean), pad,
+        ...await saves(project, korean), pad, effects: effectDevices(),
         /*__VOICE_DEVICE__*/
         touchDevice: () => matchMedia("(pointer: coarse)").matches,
         async fullscreen(enabled) {

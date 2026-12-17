@@ -42,6 +42,8 @@ internal sealed class StudioWorkspace
 
     public string Folder(string project) => Child(Root, ProjectPath.Project(project));
 
+    public string PlateRoot(string project) => Child(Child(Output, "plates"), ProjectPath.Project(project));
+
     public string[] List()
     {
         var names = new List<string>();
@@ -74,6 +76,7 @@ internal sealed class StudioWorkspace
         }
         Scan("Scripts");
         Scan("Assets");
+        Scan("Film");
         if (files.Count == 0) throw new InvalidDataException($"No Studio files in '{project}'.");
         var result = new ProjectFiles(project, files);
         if (revision != null && revision != result.Revision) throw new RevisionConflict(result.Revision);
@@ -92,7 +95,7 @@ internal sealed class StudioWorkspace
                     if (key.Count(c => c == '/') > 10) throw new InvalidDataException("Project nesting limit exceeded.");
                     Scan(key);
                 }
-                else if (key.StartsWith("Assets/", StringComparison.Ordinal) || key.EndsWith(".cs", StringComparison.Ordinal))
+                else if (ProjectPath.IsAsset(key) || key.EndsWith(".cs", StringComparison.Ordinal))
                     ReadFile(entry.FullName, key);
             }
         }
@@ -110,17 +113,19 @@ internal sealed class StudioWorkspace
         }
     }
 
-    public ProjectFiles Create(string project, string starter)
+    public ProjectFiles Create(string project, string starter) => Create(Starters.Create(project, starter));
+
+    public ProjectFiles Create(ProjectFiles files)
     {
+        string project = files.Name;
         string folder = Folder(project);
         if (Directory.Exists(folder) || File.Exists(folder)) throw new IOException($"'{project}' already exists.");
-        var files = Starters.Create(project, starter);
         files.Validate();
         var temp = ProjectIO.CreateTempSubdirectoryIn(Output, "create-");
         try
         {
             files.WriteTo(temp.FullName);
-            Directory.Move(temp.FullName, folder);
+            ProjectIO.PublishDirectory(temp.FullName, folder);
         }
         finally { if (Directory.Exists(temp.FullName)) temp.Delete(recursive: true); }
         return files;
@@ -195,15 +200,16 @@ internal sealed class StudioWorkspace
     }
 }
 
-internal static class ProjectIO
+internal static partial class ProjectIO
 {
     public static DirectoryInfo CreateTempSubdirectoryIn(string root, string prefix) =>
         Directory.CreateDirectory(Path.Combine(root, prefix + Guid.NewGuid().ToString("N")));
 
-    public static void WriteTo(this ProjectFiles files, string folder)
+    public static void WriteTo(this ProjectFiles files, string folder, Func<string, bool>? include = null)
     {
         foreach (var (path, data) in files.Files)
         {
+            if (include != null && !include(path)) continue;
             string full = Path.Combine(folder, path);
             Directory.CreateDirectory(Path.GetDirectoryName(full)!);
             File.WriteAllBytes(full, data);

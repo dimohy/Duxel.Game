@@ -40,6 +40,16 @@ internal static partial class Program
         Throws<InvalidDataException>(() => SoundClip.DecodeWave(Wave(3, 32, [0, 0, 192, 127])), "Reject non-finite WAV");
         Throws<InvalidDataException>(() => SoundClip.DecodeWave(Wave(7, 8, [0, 0])), "Reject unsupported audio codecs");
 
+        // Two 20 ms Opus silence packets, 312 frames of pre-skip and a trimmed final packet.
+        byte[] opus = Convert.FromBase64String("T2dnUwACAAAAAAAAAAAHAAAAAAAAAIELNS8BE09wdXNIZWFkAQE4AYC7AAAAAABPZ2dTAAAAAAAAAAAAAAcAAAABAAAAGMARqAEQT3B1c1RhZ3MAAAAAAAAAAE9nZ1MABPgEAAAAAAAABwAAAAIAAADhU+qAAgMD+P/++P/+");
+        var song = OpusTrack.Read(opus);
+        Check(song is { Channels: 1, Frames: 960, PreSkip: 312, Packets.Count: 2 } && song.Duration == .02,
+            "Read mono Opus with gapless playback bounds");
+        Throws<InvalidDataException>(() => OpusTrack.Read(opus.AsMemory(0, opus.Length - 1)), "Reject truncated Opus");
+        Throws<InvalidDataException>(() => OpusTrack.Read(opus.Concat(opus).ToArray()), "Reject chained music");
+        opus[^1] ^= 1;
+        Throws<InvalidDataException>(() => OpusTrack.Read(opus), "Verify Ogg page CRC");
+
         var mixer = new AudioMixer(capacity: 2);
         var handle = mixer.Play(clip, pan: -1);
         float[] block = new float[12];
@@ -71,6 +81,15 @@ internal static partial class Program
         for (int i = 0; i < 1000; i++) mixer.Mix(block);
         Check(GC.GetAllocatedBytesForCurrentThread() == before, "No managed allocations in steady state mixer");
         mixer.StopAll();
+
+        var steady = new SoundClip(24000, 1, [1f, 1f]);
+        var moving = mixer.Play(steady, .25f, -1, loop: true);
+        Check(mixer.SetMix(moving, .5f, 1) && !mixer.SetMix(handle, .8f), "Move only a live loop");
+        var ramp = new float[2 * (mixer.SampleRate / 50 + 1)];
+        mixer.Mix(ramp);
+        Check(ramp[0] > .24f && ramp[1] is > 0 and < .01f && ramp[^2] == 0 && ramp[^1] == .5f &&
+            mixer.Stop(moving) && !mixer.SetMix(moving, 1), "Ramp across both channels without restarting");
+        Throws<ArgumentOutOfRangeException>(() => mixer.SetMix(default, float.NaN), "Reject invalid mix targets");
 
         string wav = Path.Combine(folder, "pickup.wav"), ppm = Path.Combine(folder, "flag.ppm");
         try

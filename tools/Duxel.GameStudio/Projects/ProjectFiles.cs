@@ -74,7 +74,7 @@ internal sealed class ProjectFiles
         {
             ProjectPath.Validate(path);
             if (!names.Add(path)) throw new InvalidDataException($"Paths must be unique across platforms: {path}");
-            if (path is ScenePath or TestPath || path.StartsWith("Scripts/", StringComparison.Ordinal))
+            if (!ProjectPath.IsAsset(path) || path == "Film/Assets/film.json")
                 _ = Utf8.GetCharCount(data);
             byte[] digest = SHA256.HashData(data);
             manifest.Add(new(path, data.Length, Convert.ToHexStringLower(digest)));
@@ -97,6 +97,24 @@ internal sealed class ProjectFiles
         if (!Files.ContainsKey(MainPath)) throw new InvalidDataException($"Supply {MainPath} with a class Game : GameScript.");
         if (Files.ContainsKey(TestPath)) _ = PlayTest();
         if (Files.TryGetValue(GameVoiceSettings.Asset, out var voice)) _ = GameVoiceSettings.Parse(voice);
+        if (Files.TryGetValue(OpusTrack.Asset, out var music))
+        {
+            if (music.Length > 1024) throw new InvalidDataException("music.json must be at most 1 KiB.");
+            ReadOnlyMemory<byte> json = music;
+            if (json.Span.StartsWith("\uFEFF"u8)) json = json[3..];
+            try
+            {
+                using var options = JsonDocument.Parse(json);
+                var root = options.RootElement;
+                if (root.ValueKind != JsonValueKind.Object || root.EnumerateObject().Count() != 1 ||
+                    !root.TryGetProperty("opus", out var opus) || opus.ValueKind != JsonValueKind.True)
+                    throw new InvalidDataException("Assets/music.json expects a single boolean property opus set to true.");
+            }
+            catch (JsonException ex)
+            {
+                throw new InvalidDataException("Invalid JSON in Assets/music.json.", ex);
+            }
+        }
         if (Files.TryGetValue(GameRelease.Asset, out var config))
         {
             if (config.Length > 16384) throw new InvalidDataException("release.json must be at most 16 KiB.");
@@ -168,7 +186,7 @@ internal sealed class ProjectFiles
             }
             if (edit.Base64 != null)
             {
-                if (edit.Text != null || edit.Find != null || !path.StartsWith("Assets/", StringComparison.Ordinal))
+                if (edit.Text != null || edit.Find != null || !ProjectPath.IsAsset(path))
                     throw new ArgumentException("Base64 is only for replacing a binary asset.");
                 files[path] = Convert.FromBase64String(edit.Base64);
                 continue;
@@ -222,6 +240,10 @@ internal sealed class ProjectFiles
 
 internal static class ProjectPath
 {
+    public static bool IsFilm(string path) => path.StartsWith("Film/", StringComparison.Ordinal);
+    public static bool IsAsset(string path) => path.StartsWith("Assets/", StringComparison.Ordinal) ||
+        path.StartsWith("Film/Assets/", StringComparison.Ordinal);
+
     public static bool Identifier(string name) => name.Length is > 0 and <= 128 &&
         (char.IsLetter(name[0]) || name[0] == '_') && name.All(c => char.IsLetterOrDigit(c) || c == '_');
 
@@ -245,9 +267,10 @@ internal static class ProjectPath
     {
         if (path is ProjectFiles.ScenePath or ProjectFiles.TestPath) return;
         if (string.IsNullOrEmpty(path) || path.Length > 240 ||
-            !(path.StartsWith("Scripts/", StringComparison.Ordinal) && path.EndsWith(".cs", StringComparison.Ordinal) ||
-              path.StartsWith("Assets/", StringComparison.Ordinal)))
-            throw new ArgumentException("Use scene.yaml, playtest.json, Scripts/*.cs or Assets/* with forward slashes.");
+            !(IsAsset(path) || path.EndsWith(".cs", StringComparison.Ordinal) &&
+                (path.StartsWith("Scripts/", StringComparison.Ordinal) ||
+                 path.StartsWith("Film/Scripts/", StringComparison.Ordinal))))
+            throw new ArgumentException("Use scene.yaml, playtest.json, Scripts/*.cs, Assets/*, Film/Scripts/*.cs or Film/Assets/*.");
         var parts = path.Split('/');
         if (parts.Length > 12 || parts.Any(p => p.Length == 0 || p[0] is '.' or ' ' || p[^1] is '.' or ' ' ||
             Reserved(p) || !p.All(c => char.IsLetterOrDigit(c) || c is '.' or '_' or '-' or ' ')))

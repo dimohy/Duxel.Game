@@ -39,7 +39,7 @@ internal static class ChildProcess
     }
 
     public static async Task<(int Code, string Output)> RunAsync(string file, IEnumerable<string> args,
-        string directory, int seconds, CancellationToken token)
+        string directory, int seconds, CancellationToken token, Action<string>? onOutput = null)
     {
         var start = Redirected(file, args, directory);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -47,7 +47,7 @@ internal static class ChildProcess
         token.ThrowIfCancellationRequested();
         using var process = Process.Start(start) ?? throw new IOException($"Cannot launch {Path.GetFileName(file)}.");
         process.StandardInput.Close();
-        var output = ReadAsync(process.StandardOutput, timeout.Token);
+        var output = ReadAsync(process.StandardOutput, timeout.Token, onOutput);
         var error = ReadAsync(process.StandardError, timeout.Token);
         try
         {
@@ -63,13 +63,26 @@ internal static class ChildProcess
         }
     }
 
-    internal static async Task<string> ReadAsync(StreamReader input, CancellationToken token)
+    internal static async Task<string> ReadAsync(StreamReader input, CancellationToken token, Action<string>? onOutput = null)
     {
         var text = new StringBuilder();
+        var line = onOutput == null ? null : new StringBuilder();
         var buffer = new char[4096];
         int count;
         while ((count = await input.ReadAsync(buffer, token)) != 0)
+        {
             if (text.Length < 32768) text.Append(buffer, 0, Math.Min(count, 32768 - text.Length));
+            if (line == null) continue;
+            for (int i = 0; i < count; i++)
+            {
+                if (buffer[i] == '\n')
+                {
+                    if (line.Length < 256) onOutput!(line.ToString().TrimEnd('\r'));
+                    line.Clear();
+                }
+                else if (line.Length < 256) line.Append(buffer[i]);
+            }
+        }
         return text.ToString();
     }
 }

@@ -6,17 +6,17 @@
 
 .NET 11을 설치한 뒤 저장소 루트에서 `dotnet run --file samples/fba/LightTrail.cs`를 실행합니다. 방향키나 WASD로 불빛 다섯 개를 모으세요. **R**로 다시 시작할 수 있습니다. [LightTrail.cs](../samples/fba/LightTrail.cs) 파일 하나에서 게임 규칙과 카메라, 데스크톱 앱을 시작하는 코드를 함께 살펴볼 수 있습니다.
 
-프로젝트에서 사용하려면 `Duxel.Game`과 운영체제에 맞는 호스트를 참조하세요. `Duxel.Windows.App`과 `Duxel.Linux.App`을 함께 참조할 수도 있습니다. 모두 0.5.2 버전을 사용하세요. 장면 파일과 glTF 모델을 불러올 때는 `Duxel.Game.Content`가 필요합니다. [Moonlake와 윈드포스트](../src/Duxel.Scenes)를 넣으려면 `Duxel.Scenes`를 추가하세요. Duxel 갤러리는 게임 런타임과 장면 라이브러리를 직접 참조합니다. 게임을 쓰지 않는 Duxel 앱은 게임 패키지를 설치할 필요가 없습니다.
+프로젝트에서 사용하려면 `Duxel.Game`과 운영체제에 맞는 호스트를 참조하세요. `Duxel.Windows.App`과 `Duxel.Linux.App`을 함께 참조할 수도 있습니다. 게임 패키지는 0.5.3, 호스트 패키지는 0.5.10을 사용하세요. 장면 파일과 glTF 모델을 불러올 때는 `Duxel.Game.Content`가 필요합니다. [Moonlake와 윈드포스트](../src/Duxel.Scenes)를 넣으려면 `Duxel.Scenes`를 추가하세요. Duxel 갤러리는 게임 런타임과 장면 라이브러리를 직접 참조합니다. 게임을 쓰지 않는 Duxel 앱은 게임 패키지를 설치할 필요가 없습니다.
 
 ## Studio 프로젝트
 
 [Studio와 MCP로 C# 게임 만들기](agent-games.ko.md)에서 프로젝트를 만들고 검사하는 과정을 살펴보세요. 일반 .NET 프로젝트에서는 `Duxel.Game.Content` 패키지를 참조하면 `Duxel.Game` 네임스페이스에서 [GameScript](../src/Duxel.Game.Content/Runtime/GameScript.cs)와 [게임 동작 검사 API](../src/Duxel.Game.Content/Runtime/GamePlayTest.cs)를 쓸 수 있습니다. Studio는 게임 실행에 필요한 코드만 플레이어에 넣습니다. 테스트 실행 코드는 검증용 빌드에만 들어갑니다. 실행할 때 YAML, glTF, MCP, 에디터 어셈블리가 필요하지 않습니다. 별도 패키지나 자원 변환 과정이 필요한 게임은 직접 구성한 .NET 프로젝트에서 빌드하세요.
 
-이 저장소의 0.5.2에서 `GameScript.ContinuousRendering`은 기본적으로 참입니다. 화면이 가만히 있을 때 거짓을 반환하면 입력이나 다음 갱신 시점까지 기다릴 수 있습니다. `Draw`에서 `ui.RequestFrameAt(ui.GetTime() + 0.1)`을 호출하면 0.1초 뒤 갱신을 예약합니다. `ui.SetVSync`로 수직 동기화를 바꿀 수 있습니다. `GameFrameHistory`는 실제 표시 요청 사이의 시간(초)을 받아 평균 FPS와 FPS·프레임 시간의 95·99백분위수를 각각 계산합니다. 실행 설정을 바꿀 때는 `Reset()`으로 이전 표본을 비우세요.
+이 저장소의 0.5.3에서 `GameScript.ContinuousRendering`은 기본적으로 참입니다. 화면이 가만히 있을 때 거짓을 반환하면 입력이나 다음 갱신 시점까지 기다릴 수 있습니다. `Draw`에서 `ui.RequestFrameAt(ui.GetTime() + 0.1)`을 호출하면 0.1초 뒤 갱신을 예약합니다. `ui.SetVSync`로 수직 동기화를 바꿀 수 있습니다. `GameFrameHistory`는 실제 표시 요청 사이의 시간(초)을 받아 평균 FPS와 FPS·프레임 시간의 95·99백분위수를 각각 계산합니다. 실행 설정을 바꿀 때는 `Reset()`으로 이전 표본을 비우세요.
 
 ## 화면 모드와 수직 동기화
 
-저장소의 0.5.2에서 각 `GameScript`는 [GameDisplay](../src/Duxel.Game/Runtime/GameDisplay.cs)를 하나씩 갖습니다. `Display.Mode`에 `GameWindowMode.Windowed`(창), `FullWindow`(작업 표시줄이 보이는 전체 창), `Fullscreen`(현재 모니터를 채우는 전체 화면)을 지정합니다. 원하는 키를 눌렀을 때 `Display.CycleMode()`를 호출하면 세 가지 모드를 차례로 바꿉니다. `Display.VSync = !Display.VSync`로 수직 동기화를 켜거나 끕니다. 기본은 창 모드이며 수직 동기화가 켜져 있습니다. 모니터 해상도를 바꾸거나 그래픽 장치를 독점하지 않습니다. Windows에서는 원래 창 위치와 크기를 복원합니다. Linux에서는 X11 창 관리자가 최대화와 전체 화면 요청을 처리합니다. 직접 만든 화면에서는 실행 전에 `display.Bind(options)`를 사용하고 화면을 표시할 때 `display.Apply(ui)`를 호출합니다. 프레임 정보를 수집하려면 `Start`에서 `Display.CollectFrameMetrics`를 켜세요.
+저장소의 0.5.3에서 각 `GameScript`는 [GameDisplay](../src/Duxel.Game/Runtime/GameDisplay.cs)를 하나씩 갖습니다. `Display.Mode`에 `GameWindowMode.Windowed`(창), `FullWindow`(작업 표시줄이 보이는 전체 창), `Fullscreen`(현재 모니터를 채우는 전체 화면)을 지정합니다. 원하는 키를 눌렀을 때 `Display.CycleMode()`를 호출하면 세 가지 모드를 차례로 바꿉니다. `Display.VSync = !Display.VSync`로 수직 동기화를 켜거나 끕니다. 기본은 창 모드이며 수직 동기화가 켜져 있습니다. 모니터 해상도를 바꾸거나 그래픽 장치를 독점하지 않습니다. Windows에서는 원래 창 위치와 크기를 복원합니다. Linux에서는 X11 창 관리자가 최대화와 전체 화면 요청을 처리합니다. 직접 만든 화면에서는 실행 전에 `display.Bind(options)`를 사용하고 화면을 표시할 때 `display.Apply(ui)`를 호출합니다. 프레임 정보를 수집하려면 `Start`에서 `Display.CollectFrameMetrics`를 켜세요.
 
 ## 부품을 묶어 물체 만들기
 
@@ -39,7 +39,7 @@ tree.Compose(poses, poses);
 
 ## 여러 블록을 함께 움직이기
 
-저장소의 0.5.2에는 [MotionTrack](../src/Duxel.Game/Runtime/MotionTrack.cs)이 포함됩니다. 움직일 물체를 자체 좌표계에 그대로 두고, 동작 상태와 같은 기준으로 시간을 잽니다. 서버는 동작을 시작한 시각과 진행 위치, 작동 여부를 보냅니다. 뒤늦게 접속한 클라이언트도 이 정보로 현재 위치와 각도를 계산합니다.
+저장소의 0.5.3에는 [MotionTrack](../src/Duxel.Game/Runtime/MotionTrack.cs)이 포함됩니다. 움직일 물체를 자체 좌표계에 그대로 두고, 동작 상태와 같은 기준으로 시간을 잽니다. 서버는 동작을 시작한 시각과 진행 위치, 작동 여부를 보냅니다. 뒤늦게 접속한 클라이언트도 이 정보로 현재 위치와 각도를 계산합니다.
 
 ```csharp
 var hinge = new MotionTrack(MotionPlayback.Switch, 650,
@@ -66,7 +66,7 @@ movingBlocks.Draw(batch, transform * world);
 ```csharp
 #:property TargetFramework=net11.0
 #:property PublishAot=false
-#:package Duxel.Game.Content@0.5.2
+#:package Duxel.Game.Content@0.5.3
 
 using System.Numerics;
 using Duxel.Game;
@@ -137,6 +137,8 @@ Console.WriteLine($"{world.BlockCount} blocks, {mesh.Faces} faces, {mesh.Quads} 
 [Tidekeep의 게임 규칙](../samples/Studio/voxel/Scripts/Game.cs)과 [MCP로 지형을 편집하는 방법](agent-games.ko.md#복셀-지형-만들기)을 참고하세요.
 
 ## 그래픽과 소리
+
+[근거리 음성 대화와 게임 소리](voice.ko.md)에서 마이크 선택, 거리별 음량 조절, 효과음 재생과 배경음악 전환 방법을 살펴보세요.
 
 | 구성 요소 | 사용 방법 |
 | --- | --- |

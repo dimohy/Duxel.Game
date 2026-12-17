@@ -19,6 +19,8 @@ internal static class ProjectCommand
           duxel-studio --mcp --workspace <parent-folder> [--allow-code]
           duxel-studio --scene <template-or-yaml> [--play]
           duxel-studio --verify <output-folder>
+          duxel-studio --project <folder> --verify <output-folder> [--film-check <plan.json> --allow-code]
+        --film-check runs trusted editor actions and saves any requested source edits in the project.
           duxel-studio --init-update-key <game>         Show or create the Windows signing key's public part
           duxel-studio --update-feed <game> <game.zip> <output-folder>
         --build-test includes test controls in an isolated build. Do not distribute this output.
