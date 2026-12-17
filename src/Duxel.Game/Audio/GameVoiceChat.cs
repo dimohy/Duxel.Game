@@ -32,12 +32,25 @@ public sealed class GameVoiceChat : IDisposable, IAsyncDisposable
         _link = new(connection, command);
     }
 
-    public void SetMicrophone(bool enabled)
+    /// <summary>Call only from an explicit selection gesture. The browser
+    /// may ask for permission in order to return labels.</summary>
+    public Task<GameMicrophoneList> GetMicrophonesAsync()
+    {
+        ObjectDisposedException.ThrowIf(_closed != null, this);
+        return _audio.GetMicrophonesAsync();
+    }
+
+    public void SetMicrophone(bool enabled) => SetMicrophone(enabled, "");
+
+    /// <summary>Start on the selected input, or the current system default
+    /// for an empty id. Mute before changing a running device.</summary>
+    public void SetMicrophone(bool enabled, string deviceId)
     {
         ObjectDisposedException.ThrowIf(_closed != null, this);
         if (enabled && Fault != null) throw new InvalidOperationException("Voice connection unavailable.", Fault);
         if (enabled && Microphone is MicrophoneState.Requesting or MicrophoneState.On) return;
-        _audio.SetMicrophone(enabled);
+        if (enabled) _audio.StartMicrophone(deviceId);
+        else _audio.SetMicrophone(false);
         _requested = enabled;
         if (!enabled) Reset();
     }

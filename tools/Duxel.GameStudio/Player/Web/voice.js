@@ -38,7 +38,36 @@ function voiceDevice() {
         const url = globalThis.duxelPreview ? (await globalThis.duxelPreview)(path) : new URL(path, import.meta.url);
         await audio.audioWorklet.addModule(url);
     }
-    async function enable(enabled) {
+    async function inputs() {
+        const media = navigator.mediaDevices;
+        if (!media?.enumerateDevices || !media?.getUserMedia || document.hidden)
+            return JSON.stringify({ error: unavailable });
+        const id = generation;
+        let probe;
+        try {
+            let items = (await media.enumerateDevices()).filter(d => d.kind === "audioinput");
+            if (generation !== id || document.hidden) return JSON.stringify({ error: interrupted });
+            // On the first explicit selection, some browsers hide all names
+            // until permission is granted. The probe never enters the graph.
+            if (!stream && !items.some(d => d.deviceId && d.label)) {
+                probe = await media.getUserMedia({ audio: true, video: false });
+                if (generation !== id || document.hidden) return JSON.stringify({ error: interrupted });
+                items = (await media.enumerateDevices()).filter(d => d.kind === "audioinput");
+            }
+            if (generation !== id || document.hidden) return JSON.stringify({ error: interrupted });
+            if (!items.length) return JSON.stringify({ error: unavailable });
+            const devices = items.filter(d => d.deviceId && d.deviceId !== "default")
+                .map(d => ({ id: d.deviceId, label: d.label }));
+            return JSON.stringify({ devices });
+        } catch (error) {
+            return JSON.stringify({ error: error.name === "NotAllowedError" ||
+                error.name === "SecurityError" ? denied : unavailable });
+        } finally {
+            probe?.getTracks().forEach(t => t.stop());
+        }
+    }
+
+    async function enable(enabled, deviceId = "") {
         if (!enabled) { release(off); return; }
         if (state === requesting || state === on) return;
         if (!navigator.mediaDevices?.getUserMedia || document.hidden) { release(unavailable); return; }
@@ -48,6 +77,7 @@ function voiceDevice() {
             activate();
             if (!context?.audioWorklet) { release(unavailable); return; }
             const input = await navigator.mediaDevices.getUserMedia({ audio: {
+                ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
                 channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true
             }, video: false });
             // Permission can resolve after a second tap, leaving the game or hiding the page.
@@ -117,5 +147,5 @@ function voiceDevice() {
         context?.close().catch(() => {});
         context = module = undefined;
     }
-    return { status: () => state, enable, capture, output, close };
+    return { status: () => state, inputs, enable, capture, output, close };
 }
