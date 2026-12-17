@@ -96,6 +96,7 @@ internal sealed class ProjectFiles
     {
         if (!Files.ContainsKey(MainPath)) throw new InvalidDataException($"Supply {MainPath} with a class Game : GameScript.");
         if (Files.ContainsKey(TestPath)) _ = PlayTest();
+        if (Files.TryGetValue(GameVoiceSettings.Asset, out var voice)) _ = GameVoiceSettings.Parse(voice);
         if (Files.TryGetValue(GameRelease.Asset, out var config))
         {
             if (config.Length > 16384) throw new InvalidDataException("release.json must be at most 16 KiB.");

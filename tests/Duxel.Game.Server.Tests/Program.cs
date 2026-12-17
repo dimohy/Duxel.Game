@@ -12,6 +12,8 @@ if (args is ["--persist", var path])
 }
 if (args is not [var testRoot] || string.IsNullOrWhiteSpace(testRoot))
     throw new ArgumentException("Specify a fresh directory for the server tests.");
+VoiceCodecTests.Verify();
+await VoiceRoomTests.Verify();
 var modulePath = typeof(Stones).Assembly.Location;
 var firstGame = ServerGameModule.Load(modulePath);
 var secondGame = ServerGameModule.Load(modulePath);

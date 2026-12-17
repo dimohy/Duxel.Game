@@ -15,8 +15,11 @@ public sealed unsafe partial class GameAudioDevice : IDisposable
     public Exception? Fault => _fault;
     public bool Running => !_stopping && _fault == null && SubmittedFrames > 0;
 
-    public GameAudioDevice(AudioMixer mixer)
+    public GameAudioDevice(AudioMixer mixer) : this(mixer, null) { }
+
+    private GameAudioDevice(AudioMixer mixer, VoiceOutput? voice)
     {
+        _voice = voice;
         _mixer = mixer ?? throw new ArgumentNullException(nameof(mixer));
         _block = new float[mixer.SampleRate / 100 * 2];
         _thread = new Thread(Run) { IsBackground = true, Name = "Duxel audio" };
@@ -36,7 +39,8 @@ public sealed unsafe partial class GameAudioDevice : IDisposable
 
     private void Fill(short* buffer)
     {
-        _mixer.Mix(_block);
+        if (_voice != null) _voice.Fill(_block);
+        else _mixer.Mix(_block);
         for (int i = 0; i < _block.Length; ++i) buffer[i] = (short)MathF.Round(_block[i] * short.MaxValue);
     }
 

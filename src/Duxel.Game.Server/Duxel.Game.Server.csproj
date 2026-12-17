@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Duxel.Game/Network/GameWire.cs" Link="GameWire.cs" />
+    <Compile Include="../Duxel.Game/Network/VoiceWire.cs" Link="VoiceWire.cs" />
     <Compile Include="../Duxel.Game/Network/SocketWire.cs" Link="SocketWire.cs" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="System.IO.Hashing" Version="10.0.13" />
