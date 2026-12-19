@@ -84,7 +84,7 @@ public sealed partial class GameVoiceChat : IDisposable, IAsyncDisposable
         if (_requested && Microphone is not (MicrophoneState.On or MicrophoneState.Requesting)) Reset();
         if (_requested && Microphone == MicrophoneState.On)
         {
-            if (Mode == GameVoiceMode.Text) PumpSpeech();
+            if (Mode != GameVoiceMode.Voice) PumpSpeech();
             for (int i = 0; _requested && i < VoiceWire.UploadLimit && _audio.Read(_frame); ++i)
             {
                 // Hysteresis keeps word endings intact. Do not transmit a silent open mic.
@@ -92,7 +92,7 @@ public sealed partial class GameVoiceChat : IDisposable, IAsyncDisposable
                 foreach (short value in _frame) power += value * value;
                 // Fail closed. Text capture, including during loading and idle
                 // recovery, cannot fall through to the voice codec or outbox.
-                if (Mode == GameVoiceMode.Text)
+                if (Mode != GameVoiceMode.Voice)
                 {
                     if (_speech?.Capture(_frame, power) == true) _speaking = Environment.TickCount64 + 240;
                     continue;

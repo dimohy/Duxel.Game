@@ -15,6 +15,7 @@ public sealed partial class GameVoiceChat
     public GameSpeechState SpeechState => SpeechError != null ? GameSpeechState.Failed :
         _speech?.State ?? GameSpeechState.Off;
     public string? SpeechBackend => _speech?.Backend;
+    public bool SpeechPending => _speech?.Pending == true;
     public Exception? SpeechError { get; private set; }
 
     /// <summary>Attach an on-device recognizer before enabling the microphone. No microphone or model is opened.</summary>
@@ -36,7 +37,7 @@ public sealed partial class GameVoiceChat
         ObjectDisposedException.ThrowIf(_closed != null, this);
         if (!Enum.IsDefined(mode)) throw new ArgumentOutOfRangeException(nameof(mode));
         if (!Enum.IsDefined(language)) throw new ArgumentOutOfRangeException(nameof(language));
-        if (mode == GameVoiceMode.Text && !SupportsSpeech) throw new InvalidOperationException("Speech is not configured.");
+        if (mode != GameVoiceMode.Voice && !SupportsSpeech) throw new InvalidOperationException("Speech is not configured.");
         if (Mode == mode && Language == language) return;
         bool resume = _requested && Microphone == MicrophoneState.On;
         if (_requested) SetMicrophone(false);
@@ -50,9 +51,14 @@ public sealed partial class GameVoiceChat
     public string? ReadTranscript() => _requested && Mode == GameVoiceMode.Text &&
         Microphone == MicrophoneState.On ? _speech?.Read() : null;
 
+    /// <summary>Consume only private dictation. Never returns general chat.</summary>
+    public string? ReadDraft() => _requested && Mode == GameVoiceMode.Draft &&
+        Microphone == MicrophoneState.On ? _speech?.Read() : null;
+
     private void PumpSpeech()
     {
-        _speech ??= new GameSpeechCapture(_loadSpeech!, Language, _idle, _clock, _speechClosed);
+        _speech ??= new GameSpeechCapture(_loadSpeech!, Language, _idle, _clock, _speechClosed,
+            Mode == GameVoiceMode.Draft);
         try { _speech.Pump(); }
         catch (Exception error)
         {

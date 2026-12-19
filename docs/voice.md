@@ -63,7 +63,9 @@ chat.Pump();
 if (chat.ReadTranscript() is { } text) draft = text;
 ```
 
-Use `GameSpeechLanguage.English` for English. `GameVoiceMode.Voice` restores audio. Changing modes discards pending samples. In text mode the device still plays incoming voice. Outgoing samples stay local, including on recognition failure. Check `SpeechState` and `SpeechError`. After the idle interval the selected model is released. New speech reloads it with a short pre-roll. Mute when leaving a private editor and require a new gesture to transmit.
+Use `GameSpeechLanguage.English` for English. `GameVoiceMode.Voice` restores audio. Changing modes discards pending samples. In text mode the device still plays incoming voice. Outgoing samples stay local, including on recognition failure. Check `SpeechState` and `SpeechError`. After the idle interval the selected model is released. New speech reloads it with a short pre-roll.
+
+For a private editor, mute first, select `GameVoiceMode.Draft` and call `ReadDraft()`. This input never reaches `ReadTranscript()`. Wait until `SpeechPending` is false and the author approves before posting. Drafts allow 90 seconds for the first model download. Public captions expire after 12 seconds. Mute on exit and require a new gesture to transmit.
 
 Use `GameVoiceRoom.CaptureAudience(player)` when receiving a caption. Check `audience.Contains(id, connectionId)` on delivery, including chat history. Discard the snapshot with its message. The audience includes nearby players without microphones. For ordinary audio the speaker uploads each Opus frame once. The server shares the encoded buffer and sends a reply per listening connection. The bounded 48-frame queue drops the oldest data on overflow.
 
