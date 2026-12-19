@@ -2,11 +2,11 @@
 
 [한국어](film.ko.md) · [Studio and MCP](agent-games.md) · [Film sample](../samples/Duxel.Film)
 
-Studio 0.5.3 includes an editable ten-second walk, a Blender character and three looping landscapes. Install `Duxel.GameStudio` 0.5.3 for the MCP commands. The examples below also use the assets in this checkout.
+Studio 0.5.4 includes an editable ten-second walk, a Blender character and three looping landscapes. Install `Duxel.GameStudio` 0.5.4 for the MCP commands. The examples below also use the assets in this checkout.
 
 ## Prepare the source build
 
-Use the .NET 11 SDK selected by `global.json`. Run PowerShell from the Duxel.Game root. If Duxel 0.5.10 is unavailable from your package sources, set `$duxel` to the existing Duxel 0.5.10 source folder and build the local packages once. Keep this shell open for the commands below. Use a fresh package cache when testing different local builds with the same version.
+Use the .NET 11 SDK selected by `global.json`. Run PowerShell from the Duxel.Game root. If Duxel 0.5.11 is unavailable from your package sources, set `$duxel` to the existing Duxel 0.5.11 source folder and build the local packages once. Keep this shell open for the commands below. Use a fresh package cache when testing different local builds with the same version.
 
 ```powershell
 $duxel = (Resolve-Path ../Duxel).Path

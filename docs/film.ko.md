@@ -2,11 +2,11 @@
 
 [English](film.md) · [Studio와 MCP](agent-games.ko.md) · [영상 예제](../samples/Duxel.Film)
 
-Studio 0.5.3에는 걸음을 편집할 수 있는 10초짜리 영상과 Blender 인물 모델, 반복 재생할 수 있는 풍경 세 편이 들어 있습니다. MCP로 편집하려면 `Duxel.GameStudio` 0.5.3을 설치하세요. 아래 예제는 저장소에 포함된 자료를 사용합니다.
+Studio 0.5.4에는 걸음을 편집할 수 있는 10초짜리 영상과 Blender 인물 모델, 반복 재생할 수 있는 풍경 세 편이 들어 있습니다. MCP로 편집하려면 `Duxel.GameStudio` 0.5.4을 설치하세요. 아래 예제는 저장소에 포함된 자료를 사용합니다.
 
 ## 소스 빌드 준비하기
 
-`global.json`에 맞는 .NET 11 SDK를 준비하고 Duxel.Game 루트에서 PowerShell을 여세요. 패키지 원본에 Duxel 0.5.10이 없으면 `$duxel`에 기존 Duxel 0.5.10 소스 폴더를 지정하고 로컬 패키지를 한 번 만드세요. 아래 명령은 같은 PowerShell 창에서 이어서 실행합니다. 버전이 같은 여러 빌드를 비교할 때는 빌드마다 빈 패키지 캐시를 사용하세요.
+`global.json`에 맞는 .NET 11 SDK를 준비하고 Duxel.Game 루트에서 PowerShell을 여세요. 패키지 원본에 Duxel 0.5.11이 없으면 `$duxel`에 기존 Duxel 0.5.11 소스 폴더를 지정하고 로컬 패키지를 한 번 만드세요. 아래 명령은 같은 PowerShell 창에서 이어서 실행합니다. 버전이 같은 여러 빌드를 비교할 때는 빌드마다 빈 패키지 캐시를 사용하세요.
 
 ```powershell
 $duxel = (Resolve-Path ../Duxel).Path
