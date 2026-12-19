@@ -97,6 +97,11 @@ internal sealed class ProjectFiles
         if (!Files.ContainsKey(MainPath)) throw new InvalidDataException($"Supply {MainPath} with a class Game : GameScript.");
         if (Files.ContainsKey(TestPath)) _ = PlayTest();
         if (Files.TryGetValue(GameVoiceSettings.Asset, out var voice)) _ = GameVoiceSettings.Parse(voice);
+        if (Files.TryGetValue(GameSpeechSettings.Asset, out var speech))
+        {
+            if (voice == null) throw new InvalidDataException("Assets/speech.json requires Assets/voice.json.");
+            _ = GameSpeechSettings.Parse(speech);
+        }
         if (Files.TryGetValue(OpusTrack.Asset, out var music))
         {
             if (music.Length > 1024) throw new InvalidDataException("music.json must be at most 1 KiB.");

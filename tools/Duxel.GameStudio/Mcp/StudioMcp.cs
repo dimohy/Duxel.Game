@@ -116,6 +116,9 @@ internal sealed partial class StudioMcp(StudioWorkspace workspace)
         Use GameEffects.RegisterMusicAsync for a single Ogg Opus track and Play with loop=true. PCM effects need no music setting.
         For proximity audio, add Assets/voice.json with command (1–255), fullVolume and range (0 <= fullVolume < range).
         Use GameScript.OpenVoice after the first accepted pose. The server game must install GameVoiceRoom on that command.
+        For local dictation, also supply Assets/speech.json with desktop (HTTPS model folder), web (relative folder),
+        idleSeconds, mobileIdleSeconds and words [{term,aliases,phonetic}]. Studio adds Duxel.Speech only on opt-in.
+        Serve the licensed ko/en packs separately. Only a local player gesture may start or switch a microphone.
         """)]
     private CallToolResult Edit(string project, string revision, FileEdit[]? edits = null, BlockEdit[]? blocks = null,
         PaletteEntry[]? palette = null) =>

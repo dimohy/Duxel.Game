@@ -40,6 +40,33 @@ await _voice.DisposeAsync();                       // Before leaving or reconnec
 
 Mute before switching devices. An empty ID selects the system default. Keep the chosen ID while toggling, and offer another choice if the device disappears. Show `Microphone`, `Speaking` and `Hearing` separately. Handle `Denied`, `Unavailable` and `Interrupted` without turning the microphone on again. Tests can supply an `IGameVoiceDevice` instead of opening hardware.
 
+## Local dictation
+
+Add `Assets/speech.json` alongside `Assets/voice.json`. Prepare the two language folders with [Duxel.Speech](https://github.com/dimohy/Duxel/blob/main/docs/speech.md) and serve them with their notices. Models are separate downloads. Review the Korean model terms before use. **Powered by Moonshine AI**.
+
+```json
+{
+  "desktop": "https://example.org/play/speech/v1/",
+  "web": "speech/v1/",
+  "idleSeconds": 180,
+  "mobileIdleSeconds": 60,
+  "words": [{"term": "모아뜰", "aliases": ["모아들"], "phonetic": true}]
+}
+```
+
+Select the mode only on a local gesture. Keep the language explicit. The selection does not enable a muted microphone.
+
+```csharp
+if (chat.SupportsSpeech)
+    chat.SetMode(GameVoiceMode.Text, GameSpeechLanguage.Korean);
+chat.Pump();
+if (chat.ReadTranscript() is { } text) draft = text;
+```
+
+Use `GameSpeechLanguage.English` for English. `GameVoiceMode.Voice` restores audio. Changing modes discards pending samples. In text mode the device still plays incoming voice. Outgoing samples stay local, including on recognition failure. Check `SpeechState` and `SpeechError`. After the idle interval the selected model is released. New speech reloads it with a short pre-roll. Mute when leaving a private editor and require a new gesture to transmit.
+
+Use `GameVoiceRoom.CaptureAudience(player)` when receiving a caption. Check `audience.Contains(id, connectionId)` on delivery, including chat history. Discard the snapshot with its message. The audience includes nearby players without microphones. For ordinary audio the speaker uploads each Opus frame once. The server shares the encoded buffer and sends a reply per listening connection. The bounded 48-frame queue drops the oldest data on overflow.
+
 ## Effects and background music
 
 For PCM effects, create a `GameEffects` instance once per session. For background music, add `Assets/music.json` containing only `{"opus":true}` to the Studio project, then rebuild the player. Verify `music.opus` and the new revision through `game_read`. Look up `GameEffects.RegisterMusicAsync` with `game_reference`.

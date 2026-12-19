@@ -21,7 +21,15 @@ public abstract partial class GameScript
 #else
         device ??= GameAudioDevice.CreateVoiceDevice();
 #endif
-        return new GameVoiceChat(connection, settings.Command, device, new StudioVoiceCodec());
+#if DUXEL_SPEECH
+        var speech = GameSpeechSettings.Parse(File.ReadAllBytes(Path.Combine(AssetDirectory, "speech.json")));
+#endif
+        var chat = new GameVoiceChat(connection, settings.Command, device, new StudioVoiceCodec());
+#if DUXEL_SPEECH
+        chat.ConfigureSpeech((language, token) => StudioSpeech.Open(speech, SaveDirectory, language, token),
+            Input.Touch.Enabled ? speech.MobileIdle : speech.Idle);
+#endif
+        return chat;
 #else
         throw new InvalidOperationException("Enable voice in Studio with " + GameVoiceSettings.Asset);
 #endif

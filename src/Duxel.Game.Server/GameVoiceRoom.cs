@@ -26,7 +26,7 @@ public sealed class GameVoiceRoom
     }
 
     private long Now => (long)_clock.GetElapsedTime(_start).TotalMilliseconds;
-    private readonly record struct Point(double X, double Y, double Z)
+    internal readonly record struct Point(double X, double Y, double Z)
     {
         internal double Distance(Point b) => Math.Sqrt((X-b.X)*(X-b.X) + (Y-b.Y)*(Y-b.Y) + (Z-b.Z)*(Z-b.Z));
     }
@@ -39,7 +39,7 @@ public sealed class GameVoiceRoom
         internal (long X, long Z) Cell;
         internal long Seen, Listening = -ListenTimeout, BudgetAt;
         internal int Budget = VoiceWire.Duration * 6;
-        internal uint Sequence, Generation;
+        internal uint Sequence, Generation, Visit;
         internal readonly Queue<Frame> Inbox = new();
         internal TaskCompletionSource? Waiting;
         internal bool Polling;
@@ -64,6 +64,7 @@ public sealed class GameVoiceRoom
             {
                 p.Inbox.Clear();
                 p.Generation++;
+                p.Visit++;
             }
             if (!found || p.Cell != cell)
             {
@@ -82,6 +83,53 @@ public sealed class GameVoiceRoom
         var group = _cells[p.Cell];
         group.Remove(p);
         if (group.Count == 0) _cells.Remove(p.Cell);
+    }
+
+    /// <summary>Snapshot of who could hear an utterance. Delayed captions may be read
+    /// only by the original nearby sessions, while both endpoints are still in range.</summary>
+    public sealed class Audience
+    {
+        internal readonly Dictionary<Guid, uint> Visits = [];
+        private readonly GameVoiceRoom _room;
+        private readonly GamePlayer _from;
+        private readonly Point _origin;
+
+        internal Audience(GameVoiceRoom room, GamePlayer from, Point origin)
+            => (_room, _from, _origin) = (room, from, origin);
+
+        public bool Contains(string id, Guid connection)
+        {
+            if (!Visits.TryGetValue(connection, out var visit)) return false;
+            lock (_room._gate)
+            {
+                long now = _room.Now;
+                return _room._players.TryGetValue(id, out var ear) && ear.Player.ConnectionId == connection &&
+                    ear.Visit == visit && now - ear.Seen <= PoseTimeout &&
+                    _room._players.TryGetValue(_from.Id, out var speaker) && speaker.Player == _from &&
+                    speaker.Visit == Visits[_from.ConnectionId] && now - speaker.Seen <= PoseTimeout &&
+                    ear.At.Distance(_origin) < _room.Range && ear.At.Distance(speaker.At) < _room.Range;
+            }
+        }
+    }
+
+    /// <summary>Use the voice radius for local text, including users without an audio device.
+    /// Keep this on the server. No microphone permission or audio subscription is needed.</summary>
+    public Audience CaptureAudience(GamePlayer speaker)
+    {
+        lock (_gate)
+        {
+            long now = Now;
+            if (!_players.TryGetValue(speaker.Id, out var p) || p.Player != speaker || now - p.Seen > PoseTimeout)
+                throw new GameError(409, "voice_session");
+            var audience = new Audience(this, speaker, p.At);
+            for (int i = -1; i <= 1; i++)
+            for (int j = -1; j <= 1; j++)
+                if (_cells.TryGetValue((p.Cell.X + i, p.Cell.Z + j), out var group))
+                    foreach (var ear in group)
+                        if (now - ear.Seen <= PoseTimeout && ear.At.Distance(p.At) < Range)
+                            audience.Visits.Add(ear.Player.ConnectionId, ear.Visit);
+            return audience;
+        }
     }
 
     public void Leave(GamePlayer player)

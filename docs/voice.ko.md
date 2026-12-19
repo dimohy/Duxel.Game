@@ -42,6 +42,33 @@ await _voice.DisposeAsync();                     // 접속을 끊거나 다시 �
 
 입력은 16kHz 모노로 40ms씩 나눠 무음 전송을 줄입니다. 수신 채널은 음성이 없을 때 최대 1.5초 동안 기다립니다. 테스트에서는 `IGameVoiceDevice`를 전달하면 실제 장치를 열지 않고 입출력을 확인할 수 있습니다.
 
+## 기기에서 받아쓰기
+
+`Assets/voice.json`과 함께 `Assets/speech.json`을 추가하세요. [Duxel.Speech 안내](https://github.com/dimohy/Duxel/blob/main/docs/speech.ko.md)에 따라 언어별 모델과 이용 조건을 서버에 올립니다. 게임은 선택한 언어의 모델만 별도로 내려받습니다. 한국어 모델의 이용 조건도 확인하세요. **Powered by Moonshine AI**.
+
+```json
+{
+  "desktop": "https://example.org/play/speech/v1/",
+  "web": "speech/v1/",
+  "idleSeconds": 180,
+  "mobileIdleSeconds": 60,
+  "words": [{"term": "모아뜰", "aliases": ["모아들"], "phonetic": true}]
+}
+```
+
+플레이어가 직접 모드와 언어를 선택할 때 `SetMode`를 호출하세요. 꺼진 마이크는 그대로 유지됩니다.
+
+```csharp
+if (chat.SupportsSpeech)
+    chat.SetMode(GameVoiceMode.Text, GameSpeechLanguage.Korean);
+chat.Pump();
+if (chat.ReadTranscript() is { } text) draft = text;
+```
+
+영어는 `GameSpeechLanguage.English`를 선택합니다. `GameVoiceMode.Voice`로 바꾸면 목소리를 보냅니다. 모드를 바꾸면 이전 입력을 비웁니다. 받아쓰는 동안 상대방의 목소리는 들리지만 내 음성은 기기에서만 처리합니다. 인식에 실패해도 목소리를 전송하지 않습니다. `SpeechState`와 `SpeechError`를 확인하세요. 일정 시간 말이 없으면 모델을 해제하고 다음에 말할 때 첫소리를 잠시 보관하면서 모델을 다시 불러옵니다. 비공개 글쓰기 화면을 나갈 때는 마이크를 끄고 사용자가 다시 켤 때까지 기다리세요.
+
+서버가 받아쓴 문장을 받으면 `GameVoiceRoom.CaptureAudience(player)`로 그때 근처에 있던 사람을 확인합니다. 대화 기록을 포함해 글을 보낼 때마다 `audience.Contains(id, connectionId)`로 다시 확인하세요. 글을 지울 때 이 정보도 함께 버립니다. 마이크가 없는 사람도 근처에 있으면 글을 받을 수 있습니다. 목소리를 전할 때는 화자가 Opus로 압축한 음성을 한 번만 올립니다. 서버는 압축한 데이터를 공유하고 청자별로 응답을 보냅니다. 한 청자의 대기열이 48프레임을 넘으면 가장 오래된 소리부터 버립니다.
+
 ## 효과음과 배경음악
 
 PCM 효과음은 세션마다 `GameEffects`를 한 번 만들어 사용합니다. 배경음악을 재생하려면 Studio 프로젝트의 `Assets/music.json`에 `{"opus":true}`만 넣고 플레이어를 다시 빌드하세요. MCP의 `game_read`로 `music.opus`와 새 `revision`을 확인하고, `game_reference`에서 `GameEffects.RegisterMusicAsync`를 찾아보세요.
