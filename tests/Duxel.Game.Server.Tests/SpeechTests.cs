@@ -113,6 +113,22 @@ internal static class SpeechTests
             for (int i = 0; i < 20 && models.Count < 3; i++) { chat.Pump(); await Task.Delay(1); }
             Check(models[1].Closed && chat.ReadTranscript() == null && audio.Device == "chosen", "Late result or wrong input.");
             Check(chat.SentFrames == 0 && server.VoicePackets == baseline, "Text mode uploaded audio.");
+            chat.SetMode(GameVoiceMode.Draft, GameSpeechLanguage.Korean);
+            Speak();
+            clock.Milliseconds += 16000;
+            Check(chat.SpeechPending && chat.ReadTranscript() == null && chat.ReadDraft() == "hello" &&
+                !chat.SpeechPending && chat.SentFrames == 0, "Private draft was lost or reached public text.");
+            var hold = models[^1].Hold = new();
+            Speak();
+            Check(chat.SpeechPending, "Allowing post before final recognition.");
+            chat.SetMode(GameVoiceMode.Text, GameSpeechLanguage.English);
+            hold.SetResult("private");
+            for (int i = 0; i < 20 && chat.SpeechState != GameSpeechState.Ready; i++) { chat.Pump(); await Task.Delay(1); }
+            Check(chat.ReadDraft() == null && chat.ReadTranscript() == null && chat.SentFrames == 0 &&
+                server.VoicePackets == baseline, "Late draft escaped into public chat or audio.");
+            Speak();
+            clock.Milliseconds += 16000;
+            Check(chat.ReadDraft() == null && chat.ReadTranscript() == null, "Stale public caption replayed.");
             chat.SetMode(GameVoiceMode.Voice, GameSpeechLanguage.English);
             Speak();
             for (int i = 0; i < 50 && server.VoicePackets == baseline; i++) await Task.Delay(5);
@@ -124,7 +140,7 @@ internal static class SpeechTests
             Check(chat.SpeechError is IOException && chat.Microphone == MicrophoneState.Off && chat.SentFrames == sent,
                 "A failed model turned on audio.");
         }
-        Console.WriteLine("PASS microphone source separation on QUIC, desktop/mobile expiry, first utterance, late replies, offline mute");
+        Console.WriteLine("PASS microphone source separation on QUIC, isolated drafts, desktop/mobile expiry, first utterance, late replies, offline mute");
     }
 
     private static void CheckAudience()

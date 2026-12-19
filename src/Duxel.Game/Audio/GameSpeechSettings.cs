@@ -2,7 +2,9 @@ using System.Text.Json;
 
 namespace Duxel.Game;
 
-public enum GameVoiceMode { Voice, Text }
+/// <summary>Voice sends Opus. Text and Draft are local only. Draft results have
+/// a separate reader and can wait for a slow first model download.</summary>
+public enum GameVoiceMode { Voice, Text, Draft }
 public enum GameSpeechLanguage { Korean, English }
 public enum GameSpeechState { Off, Loading, Ready, Transcribing, Sleeping, Failed }
 

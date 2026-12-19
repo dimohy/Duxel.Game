@@ -3,16 +3,19 @@ namespace Duxel.Game;
 // All state is advanced by the existing game loop. No timer or recognition
 // thread runs during silence. A detached capture can never produce a new line.
 internal sealed class GameSpeechCapture(GameSpeechLoader load, GameSpeechLanguage language,
-    TimeSpan idle, TimeProvider clock, Task previous)
+    TimeSpan idle, TimeProvider clock, Task previous, bool draft)
 {
     private const int Frame = GameVoiceChat.FrameSamples;
-    private const int Before = 5, After = 12, MaxFrames = 200;
-    private readonly short[] _history = new short[Before * Frame];
+    private const int After = 12, MaxFrames = 200;
+    // Keep enough context for initial consonants and soft endings. Do not
+    // include the whole 480 ms of silence used to detect the utterance end.
+    private readonly int _padding = language == GameSpeechLanguage.Korean ? 3 : 4;
+    private readonly short[] _history = new short[4 * Frame];
     private readonly short[] _clip = new short[MaxFrames * Frame];
     private readonly CancellationTokenSource _stop = new();
     private readonly Queue<(short[] Pcm, long At)> _waiting = new(2);
     private readonly Queue<(string Text, long At)> _lines = new(2);
-    private readonly TimeSpan _stale = TimeSpan.FromSeconds(12);
+    private readonly TimeSpan _stale = TimeSpan.FromSeconds(draft ? 90 : 12);
     private Task<IGameSpeechModel>? _load;
     private IGameSpeechModel? _model;
     private Task<string>? _recognition;
@@ -22,6 +25,8 @@ internal sealed class GameSpeechCapture(GameSpeechLoader load, GameSpeechLanguag
     private double _noise = 60, _min, _peak;
     private Task _release = previous;
     internal string? Backend => _model?.Backend;
+    internal bool Pending => _active >= 5 && _peak > _min * 1.25 ||
+        _waiting.Count > 0 || _recognition != null || _lines.Count > 0;
     internal GameSpeechState State => _load != null ? GameSpeechState.Loading :
         _recognition != null ? GameSpeechState.Transcribing :
         _model == null ? GameSpeechState.Sleeping : GameSpeechState.Ready;
@@ -96,8 +101,8 @@ internal sealed class GameSpeechCapture(GameSpeechLoader load, GameSpeechLanguag
         {
             _noise += .05 * (level - _noise);
             frame.CopyTo(_history.AsSpan(_cursor * Frame));
-            _cursor = (_cursor + 1) % Before;
-            _historyCount = Math.Min(Before, _historyCount + 1);
+            _cursor = (_cursor + 1) % _padding;
+            _historyCount = Math.Min(_padding, _historyCount + 1);
             return false;
         }
         if (_length == 0)
@@ -105,7 +110,7 @@ internal sealed class GameSpeechCapture(GameSpeechLoader load, GameSpeechLanguag
             // Keep the first consonant even when the model has gone to sleep.
             for (int n = 0; n < _historyCount; n++)
             {
-                int index = (_cursor - _historyCount + Before + n) % Before;
+                int index = (_cursor - _historyCount + _padding + n) % _padding;
                 _history.AsSpan(index * Frame, Frame).CopyTo(_clip.AsSpan(n * Frame));
             }
             _length = _historyCount;
@@ -129,7 +134,7 @@ internal sealed class GameSpeechCapture(GameSpeechLoader load, GameSpeechLanguag
         else ++_quiet;
         if (_quiet >= After || _length == MaxFrames)
         {
-            int keep = _length - Math.Max(0, _quiet - 4);
+            int keep = _length - Math.Max(0, _quiet - _padding);
             if (_active >= 5 && keep >= 7 && _peak > _min * 1.25)
             {
                 if (_waiting.Count == 2) Array.Clear(_waiting.Dequeue().Pcm);
