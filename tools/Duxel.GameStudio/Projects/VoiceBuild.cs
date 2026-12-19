@@ -11,7 +11,8 @@ internal static partial class PlayerCompiler
         bool music = files.Files.ContainsKey(OpusTrack.Asset);
         if (!voice && !music) return "";
         if (voice) _ = GameVoiceSettings.Parse(bytes);
-        string symbols = (voice ? ";DUXEL_VOICE" : "") + (music ? ";DUXEL_MUSIC" : "");
+        bool speech = voice && files.Files.ContainsKey(GameSpeechSettings.Asset);
+        string symbols = (voice ? ";DUXEL_VOICE" : "") + (music ? ";DUXEL_MUSIC" : "") + (speech ? ";DUXEL_SPEECH" : "");
         const string notice = "ThirdParty/Concentus-LICENSE.txt";
         File.Copy(Path.Combine(AppContext.BaseDirectory, notice), Path.Combine(dir, notice));
         string asset = "";
@@ -28,6 +29,7 @@ internal static partial class PlayerCompiler
             </PropertyGroup>
             <ItemGroup>
               {{(voice || !web ? "<PackageReference Include=\"Concentus\" Version=\"[2.2.3]\" />" : "")}}
+              {{(speech ? "<PackageReference Include=\"Duxel.Speech\" Version=\"[__RUNTIME__]\" />" : "")}}
               {{asset}}
             </ItemGroup>
             """;

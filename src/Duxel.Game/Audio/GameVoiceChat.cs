@@ -4,7 +4,7 @@ namespace Duxel.Game;
 
 /// <summary>A proximity voice session on an existing game connection. Construct after
 /// the server accepts the first pose. Pump on the game thread, including during chat.</summary>
-public sealed class GameVoiceChat : IDisposable, IAsyncDisposable
+public sealed partial class GameVoiceChat : IDisposable, IAsyncDisposable
 {
     public const int SampleRate = VoiceWire.Rate, FrameSamples = VoiceWire.Samples;
     private readonly GameVoiceLink _link;
@@ -49,7 +49,13 @@ public sealed class GameVoiceChat : IDisposable, IAsyncDisposable
         ObjectDisposedException.ThrowIf(_closed != null, this);
         if (enabled && Fault != null) throw new InvalidOperationException("Voice connection unavailable.", Fault);
         if (enabled && Microphone is MicrophoneState.Requesting or MicrophoneState.On) return;
-        if (enabled) _audio.StartMicrophone(deviceId);
+        if (enabled)
+        {
+            if (_requested) Reset();
+            _deviceId = deviceId;
+            SpeechError = null;
+            _audio.StartMicrophone(deviceId);
+        }
         else _audio.SetMicrophone(false);
         _requested = enabled;
         if (!enabled) Reset();
@@ -57,6 +63,7 @@ public sealed class GameVoiceChat : IDisposable, IAsyncDisposable
 
     private void Reset()
     {
+        StopSpeech();
         _requested = false;
         _tail = 0;
         _speaking = 0;
@@ -77,11 +84,19 @@ public sealed class GameVoiceChat : IDisposable, IAsyncDisposable
         if (_requested && Microphone is not (MicrophoneState.On or MicrophoneState.Requesting)) Reset();
         if (_requested && Microphone == MicrophoneState.On)
         {
-            for (int i = 0; i < VoiceWire.UploadLimit && _audio.Read(_frame); ++i)
+            if (Mode == GameVoiceMode.Text) PumpSpeech();
+            for (int i = 0; _requested && i < VoiceWire.UploadLimit && _audio.Read(_frame); ++i)
             {
                 // Hysteresis keeps word endings intact. Do not transmit a silent open mic.
                 long power = 0;
                 foreach (short value in _frame) power += value * value;
+                // Fail closed. Text capture, including during loading and idle
+                // recovery, cannot fall through to the voice codec or outbox.
+                if (Mode == GameVoiceMode.Text)
+                {
+                    if (_speech?.Capture(_frame, power) == true) _speaking = Environment.TickCount64 + 240;
+                    continue;
+                }
                 if (power >= (long)FrameSamples * 120 * 120)
                 {
                     _tail = 7;
@@ -125,7 +140,10 @@ public sealed class GameVoiceChat : IDisposable, IAsyncDisposable
     public void Dispose()
     {
         if (_closed != null) return;
-        _closed = _link.CloseAsync();
+        StopSpeech();
+        _closed = Task.WhenAll(_link.CloseAsync(), _speechClosed);
+        Array.Clear(_frame);
+        Array.Clear(_encoded);
         try { _audio.Dispose(); }
         finally { _codec.Dispose(); }
     }

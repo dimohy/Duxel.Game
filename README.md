@@ -172,6 +172,8 @@ See the [C# guide](https://github.com/dimohy/Duxel.Game/blob/main/docs/runtime.m
 
 ## Version history
 
+- 0.5.4 uses Duxel 0.5.11. Studio projects can [switch from voice to on-device speech recognition](docs/voice.md#local-dictation). Games choose whether to deliver a caption to nearby players or keep it in an editable draft.
+
 - 0.5.3 uses Duxel 0.5.10. Add [proximity voice, microphone selection, effects and music](docs/voice.md) to Studio games. Silent playtests release completed sounds on the simulation clock.
 - Studio 0.5.3 adds [film editing and export](docs/film.md) to Studio. Inspect rigged GLB models, verify Blender frames, preview smaller images with full-size type and replace sound through MCP. Export checks for original-size images. The samples include a rigged walk and three looping landscapes.
 
