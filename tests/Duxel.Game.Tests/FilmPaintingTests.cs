@@ -20,6 +20,26 @@ internal static partial class Program
         Throws<ArgumentException>(() => builder.Sweep(_ => Vector3.Zero, _ => new(.5f), 0), "Reject stationary spine");
         Check(builder.TriangleCount == 96 && builder.Build().Vertices.Length == 63, "No partial mesh after invalid sweep");
 
+        var sheet = new UiOffscreenSurface(12, 6);
+        var cut = new FilmCanvas(sheet);
+        var paper = new UiColor(240, 240, 240);
+        var ink = new UiColor(20, 45, 66);
+        sheet.Clear(paper);
+        cut.Cutout([new(-4, 1), new(3.5f, 1), new(3.5f, 4), new(-4, 4)], ink, .25f);
+        Check(sheet.Colors[12] == ink && sheet.Colors[15] != ink && sheet.Colors[15] != paper &&
+            sheet.Depth[15] == .25f && sheet.Depth[16] == 1, "Clipped cutout writes depth through the half-pixel boundary");
+        cut.Cutout([new(2, 2), new(16, 2), new(16, 3), new(2, 3)], paper, null);
+        Check(sheet.Colors[26] == paper && sheet.Depth[26] == .25f && sheet.Depth[35] == 1,
+            "Ink preserves the underlying depth across the right edge");
+        cut.Cutout([new(2, 1), new(4, 1), new(4, 4), new(2, 4)], ink, 0);
+        new UiRelief().Shade(sheet, new(5, 0), .5f, 0);
+        Check(sheet.Colors[19] != paper && sheet.Colors[21] == paper && sheet.Depth[19] == 1,
+            "The visible cutout projects a shadow without changing the receiver depth");
+        Throws<ArgumentOutOfRangeException>(() => cut.Cutout([], ink, float.NaN), "Reject invalid sheet depth");
+        Throws<ArgumentOutOfRangeException>(() => cut.Cutout([], ink, 0, 0), "Reject zero scan samples");
+        Throws<ArgumentException>(() => cut.Cutout([new(float.NaN, 0), new(1, 1), new(2, 1)], ink, 0),
+            "Reject non-finite cutout coordinates");
+
         var target = new UiOffscreenSurface(128, 128);
         var g = new FilmCanvas(target);
         var camera = Camera3D.Orthographic(new(-12, 14, 128, 96), new(0, 0, 4), default, 2);
