@@ -2,11 +2,11 @@
 
 [English](film.md) · [Studio와 MCP](agent-games.ko.md) · [영상 예제](../samples/Duxel.Film)
 
-Studio 0.5.4에는 걸음을 편집할 수 있는 10초짜리 영상과 Blender 인물 모델, 반복 재생할 수 있는 풍경 세 편이 들어 있습니다. MCP로 편집하려면 `Duxel.GameStudio` 0.5.4을 설치하세요. 아래 예제는 저장소에 포함된 자료를 사용합니다.
+Studio 0.6.0에는 걸음을 편집할 수 있는 10초짜리 영상과 Blender 인물 모델, 반복 재생할 수 있는 풍경 세 편이 들어 있습니다. MCP로 편집하려면 `Duxel.GameStudio` 0.6.0을 설치하세요. 아래 예제는 저장소에 포함된 자료를 사용합니다.
 
 ## 소스 빌드 준비하기
 
-`global.json`에 맞는 .NET 11 SDK를 준비하고 Duxel.Game 루트에서 PowerShell을 여세요. 패키지 원본에 Duxel 0.5.11이 없으면 `$duxel`에 기존 Duxel 0.5.11 소스 폴더를 지정하고 로컬 패키지를 한 번 만드세요. 아래 명령은 같은 PowerShell 창에서 이어서 실행합니다. 버전이 같은 여러 빌드를 비교할 때는 빌드마다 빈 패키지 캐시를 사용하세요.
+`global.json`에 맞는 .NET 11 SDK를 준비하고 Duxel.Game 루트에서 PowerShell을 여세요. 패키지 원본에 Duxel 0.6.1이 없으면 `$duxel`에 기존 Duxel 0.6.1 소스 폴더를 지정하고 로컬 패키지를 한 번 만드세요. 아래 명령은 같은 PowerShell 창에서 이어서 실행합니다. 버전이 같은 여러 빌드를 비교할 때는 빌드마다 빈 패키지 캐시를 사용하세요.
 
 ```powershell
 $duxel = (Resolve-Path ../Duxel).Path
@@ -169,6 +169,8 @@ dotnet run --project samples/Duxel.Film -c Release -- loop "$out/lakes" Daybreak
 `Moonlight`, `Daybreak`, `Morning` 중 하나를 고르세요. 이름을 생략하면 세 편을 모두 만듭니다. `loop-preview`는 처음과 5초 뒤 화면을 저장합니다. `loop`는 각 프레임을 독립적으로 압축한 1536 × 864 무음 MP4와 프레임 시각을 담은 CSV를 만듭니다. 각 영상에는 초당 24장씩 20초 분량인 0~479번을 담습니다. 두 해상도 모두 480번 화면이 첫 화면과 일치하는지 확인하고 중복된 마지막 화면은 저장하지 않습니다. `loop` 끝에 `--master`를 붙이면 1920 × 1080 RGBA 원본도 저장합니다. 한 편에 3,981,312,000바이트가 필요합니다.
 
 ## 그리기 기능 다시 쓰기
+
+Studio 0.6.0에서는 [FilmCanvas.Cutout](../src/Duxel.Game/Film/FilmCanvas.Cutouts.cs)으로 종이를 뒤에서 앞으로 한 겹씩 그립니다. 깊이는 가장 가까운 면을 0, 배경을 1로 지정합니다. 한 픽셀의 절반 이상을 덮으면 깊이값을 기록합니다. 바탕의 깊이를 유지할 잉크 선에는 `null`을 지정하세요. 모두 그린 뒤 같은 표면에 [UiRelief.Shade](https://github.com/dimohy/Duxel/blob/v0.6.1/src/Duxel.Core/UiRelief.cs)를 호출해 그림자를 드리웁니다. 그림자가 뻗는 방향과 거리는 픽셀 단위 벡터로 지정합니다. 동시에 그리는 렌더러마다 `UiRelief` 인스턴스를 하나씩 만들어 재사용하세요.
 
 | 작업 | 시작할 코드 |
 | --- | --- |
