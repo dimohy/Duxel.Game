@@ -4,9 +4,11 @@ using Duxel.Game.Content;
 using Duxel.Platform.Linux;
 using Duxel.Platform.Windows;
 
+if (args is ["mesh-pack", var source, var target]) return MeshPack.Run(source, target);
 if (args.Length >= 2 && args[0] is "loop-preview" or "loop") return LakeExport.Run(args);
 if (args.Length is < 2 or > 6 || args[0] is not ("preview" or "movie" or "range" or "remix"))
 {
+    Console.WriteLine("Duxel.Film mesh-pack INPUT.glb OUTPUT.glb");
     Console.WriteLine("Duxel.Film preview OUTPUT [FRAME] [ASSET_DIRECTORY]");
     Console.WriteLine("Duxel.Film movie OUTPUT [POSTER] [ASSET_DIRECTORY]");
     Console.WriteLine("Duxel.Film range OUTPUT START COUNT [POSTER] [ASSET_DIRECTORY]");

@@ -86,6 +86,17 @@ internal static class SpeechTests
                 for (int i = 0; i < 13; ++i) audio.Amplitudes.Enqueue(0);
                 for (int i = 0; i < 10; ++i) chat.Pump();
             }
+            void Taps()
+            {
+                for (int i = 0; i < 7; ++i)
+                {
+                    audio.Amplitudes.Enqueue((short)(2000 + i * 1000));
+                    audio.Amplitudes.Enqueue(0);
+                    audio.Amplitudes.Enqueue(0);
+                }
+                for (int i = 0; i < 13; ++i) audio.Amplitudes.Enqueue(0);
+                for (int i = 0; i < 20; ++i) chat.Pump();
+            }
             int baseline = server.VoicePackets;
             chat.SetMode(GameVoiceMode.Text, GameSpeechLanguage.Korean);
             chat.Pump();
@@ -94,6 +105,8 @@ internal static class SpeechTests
             chat.Pump();
             Speak(0);
             Check(models[0].Calls == 0 && chat.ReadTranscript() == null, "Stationary tone became speech.");
+            Taps();
+            Check(models[0].Calls == 0 && chat.ReadTranscript() == null, "Repeated taps became speech.");
             Speak();
             Check(chat.ReadTranscript() == "hello" && chat.ReadTranscript() == null, "Not exactly one transcript.");
             clock.Milliseconds = (long)idle.TotalMilliseconds - 1;
@@ -104,6 +117,8 @@ internal static class SpeechTests
             Check(models[0].Closed && chat.SpeechState == GameSpeechState.Sleeping, "Model resident past idle timeout.");
             for (int i = 0; i < 100; ++i) chat.Pump();
             Check(models.Count == 1, "Idle reload.");
+            Taps();
+            Check(models.Count == 1 && chat.SpeechState == GameSpeechState.Sleeping, "Taps woke a sleeping model.");
             Speak();
             Check(models.Count == 2 && chat.ReadTranscript() == "hello", "Wake lost the first utterance.");
             var pending = models[1].Hold = new();

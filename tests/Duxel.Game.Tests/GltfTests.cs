@@ -66,8 +66,54 @@ internal static partial class Program
         var packed = GltfModel.Read(glb);
         Check(packed.Parts[0].Geometry.Vertices.SequenceEqual(model.Parts[0].Geometry.Vertices) &&
             packed.Parts[0].Geometry.Indices.SequenceEqual(model.Parts[0].Geometry.Indices), "GLB and embedded glTF import identical geometry");
+        CompressedGlbTests(glb.ToArray(), packed);
         GltfTextureTests();
         GltfShapeTests();
+    }
+
+    private static void CompressedGlbTests(byte[] source, GltfModel original)
+    {
+        var packed = GltfMeshCompression.PackGlb(source);
+        Check(packed.Length < source.Length, "Lossless meshopt reduces the animated courier GLB");
+        using var stream = new MemoryStream(packed, writable: false);
+        var copy = GltfModel.Read(stream);
+        using var restored = new MemoryStream(GltfMeshCompression.UnpackGlb(packed));
+        var expanded = GltfModel.Read(restored);
+        using var nonSeek = new ModelStream(packed);
+        var sequential = GltfModel.Read(nonSeek);
+        foreach (var model in new[] { copy, expanded, sequential })
+        {
+            Check(model.Parts[0].Geometry.Vertices.SequenceEqual(original.Parts[0].Geometry.Vertices) &&
+                model.Parts[0].Geometry.Indices.SequenceEqual(original.Parts[0].Geometry.Indices) &&
+                model.Clips.SequenceEqual(original.Clips), "Compressed GLB retains vertex data, indices and clip timing");
+            var a = original.CreatePose();
+            var b = model.CreatePose();
+            for (int i = 0; i < 60; i++)
+            {
+                a.Sample(i / 30f);
+                b.Sample(i / 30f);
+                if (!a.Palette(0).SequenceEqual(b.Palette(0)) || !a.NodeTransforms.SequenceEqual(b.NodeTransforms))
+                    throw new InvalidOperationException("Meshopt pose mismatch.");
+            }
+            Check(true, "All joint and node transforms match across 60 animation samples");
+        }
+
+        Throws<InvalidDataException>(() => GltfMeshCompression.PackGlb(packed), "No double compression");
+        Throws<InvalidDataException>(() => GltfMeshCompression.UnpackGlb(packed.AsSpan(0, packed.Length - 1)),
+            "Truncated compressed model rejected");
+        int length = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(packed.AsSpan(12));
+        var json = JsonNode.Parse(packed.AsSpan(20, length))!;
+        var compressed = json["bufferViews"]!.AsArray().Select(n => n!["extensions"]?["EXT_meshopt_compression"]).First(n => n != null)!;
+        int offset = compressed["byteOffset"]!.GetValue<int>();
+        packed[28 + length + offset] = 0xff;
+        Throws<InvalidDataException>(() => GltfMeshCompression.UnpackGlb(packed), "Bad meshopt stream marker rejected");
+    }
+
+    private sealed class ModelStream(byte[] data) : MemoryStream(data, writable: false)
+    {
+        public override bool CanSeek => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
     }
 
     private static void GltfTextureTests()

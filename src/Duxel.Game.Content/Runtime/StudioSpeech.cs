@@ -24,11 +24,8 @@ internal sealed class StudioSpeech(MoonshineTiny model, SpeechLexicon lexicon) :
     public async Task<string> RecognizeAsync(ReadOnlyMemory<short> samples, CancellationToken token)
     {
         var result = await model.RecognizeAsync(samples, token);
-        // Discard cut-off generation, low-confidence noise and invalid byte
-        // sequences. A game may still enforce a stricter message policy.
-        if (!result.Complete || result.MeanLogProbability < -1.25f || result.Text.Contains('\uFFFD') ||
-            !result.Text.Any(char.IsLetterOrDigit)) return "";
-        return lexicon.Correct(result.Text);
+        // A spelling or alias must never turn rejected audio into a message.
+        return result.IsUsable() ? lexicon.Correct(result.Text) : string.Empty;
     }
 
     public ValueTask DisposeAsync() => model.DisposeAsync();

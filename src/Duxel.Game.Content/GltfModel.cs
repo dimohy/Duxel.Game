@@ -95,7 +95,11 @@ public sealed partial class GltfModel
         var context = ReadContext.Create(uri => new ArraySegment<byte>(resource?.Invoke(uri)
             ?? throw new InvalidDataException($"No model resource resolver for '{uri}'.")));
         context.Validation = SharpGLTF.Validation.ValidationMode.Strict;
-        try { return new(context.ReadSchema2(stream), displayColors); }
+        try
+        {
+            using var expanded = GltfMeshCompression.ExpandIfNeeded(stream);
+            return new(context.ReadSchema2(expanded ?? stream), displayColors);
+        }
         catch (Exception e) when (e is SharpGLTF.Validation.ModelException or System.Text.Json.JsonException
             or FormatException or ArgumentException or IndexOutOfRangeException or InvalidOperationException)
         {
