@@ -65,7 +65,7 @@ if (chat.ReadTranscript() is { } text) draft = text;
 
 Use `GameSpeechLanguage.English` for English. `GameVoiceMode.Voice` restores audio. Changing modes discards pending samples. In text mode the device still plays incoming voice. Outgoing samples stay local, including on recognition failure. Check `SpeechState` and `SpeechError`. After the idle interval the selected model is released. New speech reloads it with a short pre-roll.
 
-A few isolated taps do not wake an idle model. Capture requires a continuous stretch of sound. Drafts and captions skip uncertain results before the lexicon runs. To check this, clap and wait for silence. Then speak a short reply and check that its first syllable is present.
+Isolated taps leave an idle model asleep. Rebuild a project with dictation enabled in Studio 0.6.2 to use Duxel.Speech 0.6.4 and its checks for reverberating claps. If the result is uncertain, drafts and captions stay empty and the lexicon does not run. In a room with an echo, clap once and then several times. Check that no text appears. Say “yes” and check that your reply appears.
 
 For a private editor, mute first, select `GameVoiceMode.Draft` and call `ReadDraft()`. This input never reaches `ReadTranscript()`. Wait until `SpeechPending` is false and the author approves before posting. Drafts allow 90 seconds for the first model download. Public captions expire after 12 seconds. Mute on exit and require a new gesture to transmit.
 

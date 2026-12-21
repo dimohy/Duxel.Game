@@ -4,7 +4,7 @@
 
 **Web** 버튼은 C# 게임과 장면, 에셋을 CoreCLR NativeAOT로 컴파일해 브라우저에서 실행합니다. [Duxel 렌더러](https://github.com/dimohy/Duxel/blob/main/docs/browser.ko.md)는 WebGPU를 우선 사용하고 초기화할 수 없으면 WebGL 2로 전환합니다. [모아뜰](https://moa.slogs.dev/play/)과 [WebGL 2 호환 모드](https://moa.slogs.dev/play/?renderer=webgl2)에서 비교해 보세요.
 
-NuGet에서 설치하려면 `dotnet tool install Duxel.GameStudio --version 0.6.1 --tool-path ./.tools`를 실행하고 `./.tools/duxel-studio`를 여세요. 웹으로 내보내는 PC에는 Windows x64와 .NET SDK 11.0.101이 필요합니다. 이 SDK에서 `dotnet workload install wasm-tools`를 실행해 11.0.1 도구를 준비하세요. 게임 코드는 `net11.0`으로 빌드합니다. 웹 실행 파일을 만들 때만 Microsoft 개발 피드에서 .NET 12 NativeAOT 컴파일러와 런타임을 받아 사용합니다. 첫 빌드에는 인터넷 연결이 필요합니다.
+NuGet에서 설치하려면 `dotnet tool install Duxel.GameStudio --version 0.6.2 --tool-path ./.tools`를 실행하고 `./.tools/duxel-studio`를 여세요. 웹으로 내보내는 PC에는 Windows x64와 .NET SDK 11.0.101이 필요합니다. 이 SDK에서 `dotnet workload install wasm-tools`를 실행해 11.0.1 도구를 준비하세요. 게임 코드는 `net11.0`으로 빌드합니다. 웹 실행 파일을 만들 때만 Microsoft 개발 피드에서 .NET 12 NativeAOT 컴파일러와 런타임을 받아 사용합니다. 첫 빌드에는 인터넷 연결이 필요합니다.
 
 설치 도구 없이 사용하려면 [Studio 0.6.0 ZIP](https://github.com/dimohy/Duxel.Game/releases/download/v0.6.0/Duxel.Studio-0.6.0.zip)을 풀고 .NET 11 SDK가 설치된 PC에서 `dotnet Duxel.GameStudio.dll`을 실행하세요. Studio는 함께 제공되는 `PlayerPackages` 폴더에서 웹과 데스크톱 플레이어용 Duxel 패키지를 찾습니다.
 
@@ -26,11 +26,11 @@ NuGet에서 설치하려면 `dotnet tool install Duxel.GameStudio --version 0.6.
 
 ## 소스에서 Studio 빌드하기
 
-[global.json](../global.json)에 맞는 .NET 11 SDK와 [Duxel 0.6.3 소스](https://github.com/dimohy/Duxel/tree/v0.6.3)를 준비합니다. 아래 예제는 Duxel 소스가 `../Duxel`에 있다고 가정합니다. Duxel.Game 저장소 루트에서 PowerShell 7로 실행하세요. 편집기에 필요한 운영체제별 준비 사항은 [설치 안내](../README.ko.md#에디터-실행)를 참고하세요.
+[global.json](../global.json)에 맞는 .NET 11 SDK와 [Duxel 0.6.4 소스](https://github.com/dimohy/Duxel/tree/v0.6.4)를 준비합니다. 아래 예제는 Duxel 소스가 `../Duxel`에 있다고 가정합니다. Duxel.Game 저장소 루트에서 PowerShell 7로 실행하세요. 편집기에 필요한 운영체제별 준비 사항은 [설치 안내](../README.ko.md#에디터-실행)를 참고하세요.
 
 ```powershell
 $ErrorActionPreference = "Stop"
-$feed = (New-Item -ItemType Directory -Force artifacts/duxel-0.6.3).FullName
+$feed = (New-Item -ItemType Directory -Force artifacts/duxel-0.6.4).FullName
 $studio = "artifacts/studio-browser/Studio"
 foreach ($id in "Duxel.App", "Duxel.Windows.App", "Duxel.Linux.App", "Duxel.Browser.App", "Duxel.Speech") {
     dotnet pack "../Duxel/src/$id" -c Release -o $feed
@@ -39,7 +39,7 @@ foreach ($id in "Duxel.App", "Duxel.Windows.App", "Duxel.Linux.App", "Duxel.Brow
 dotnet publish tools/Duxel.GameStudio -c Release -o $studio "-p:RestoreAdditionalProjectSources=$feed"
 if ($LASTEXITCODE) { throw "Studio" }
 New-Item -ItemType Directory -Force "$studio/PlayerPackages" | Out-Null
-Copy-Item "$feed/Duxel.*.0.6.3.nupkg" "$studio/PlayerPackages/"
+Copy-Item "$feed/Duxel.*.0.6.4.nupkg" "$studio/PlayerPackages/"
 dotnet "$studio/Duxel.GameStudio.dll"
 ```
 
@@ -68,7 +68,7 @@ MCP에서는 신뢰하는 작업 폴더에 한해 `--allow-code`를 사용하세
 
 ## 브라우저에서 확인할 사항
 
-`Display.VSync`가 켜져 있으면 브라우저가 화면을 갱신할 때 다음 프레임을 그립니다. 0.6.1에서 수직 동기화를 끄면 `MessageChannel`을 통해 다음 프레임을 예약합니다. WebGPU에서는 GPU가 앞서 받은 작업을 처리할 시간을 주도록 대기열의 크기를 제한합니다. 이때 FPS는 초당 제출한 프레임 수입니다. 실제로 보이는 프레임 수는 브라우저와 디스플레이의 주사율에 따라 달라집니다.
+`Display.VSync`가 켜져 있으면 브라우저가 화면을 갱신할 때 다음 프레임을 그립니다. 0.6.2에서 수직 동기화를 끄면 `MessageChannel`을 통해 다음 프레임을 예약합니다. WebGPU에서는 GPU가 앞서 받은 작업을 처리할 시간을 주도록 대기열의 크기를 제한합니다. 이때 FPS는 초당 제출한 프레임 수입니다. 실제로 보이는 프레임 수는 브라우저와 디스플레이의 주사율에 따라 달라집니다.
 
 - WebGPU 또는 WebGL 2와 WebAssembly를 지원하는 최신 브라우저를 사용하세요. 단일 파일을 열려면 `DecompressionStream`과 Blob 주소로 불러오는 모듈이 필요합니다. 브라우저 설정에 따라 포인터 잠금과 게임패드 사용이 제한될 수 있습니다.
 - 게임이 `SaveDirectory`에 쓴 파일을 브라우저의 IndexedDB에 보관합니다. 같은 브라우저 프로필, 접속 주소와 프로젝트 이름에서 다시 열어야 합니다. 저장소를 이용할 수 없으면 경고가 나타납니다. 진행 상황을 유지하려면 같은 웹 주소를 사용하세요.
