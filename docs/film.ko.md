@@ -2,11 +2,11 @@
 
 [English](film.md) · [Studio와 MCP](agent-games.ko.md) · [영상 예제](../samples/Duxel.Film)
 
-Studio 0.6.0에는 걸음을 편집할 수 있는 10초짜리 영상과 Blender 인물 모델, 반복 재생할 수 있는 풍경 세 편이 들어 있습니다. MCP로 편집하려면 `Duxel.GameStudio` 0.6.0을 설치하세요. 아래 예제는 저장소에 포함된 자료를 사용합니다.
+Studio 0.6.1에는 걸음을 편집할 수 있는 10초짜리 영상과 Blender 인물 모델, 반복 재생할 수 있는 풍경 세 편이 들어 있습니다. MCP로 편집하려면 `Duxel.GameStudio` 0.6.1을 설치하세요. 아래 예제는 저장소에 포함된 자료를 사용합니다.
 
 ## 소스 빌드 준비하기
 
-`global.json`에 맞는 .NET 11 SDK를 준비하고 Duxel.Game 루트에서 PowerShell을 여세요. 패키지 원본에 Duxel 0.6.1이 없으면 `$duxel`에 기존 Duxel 0.6.1 소스 폴더를 지정하고 로컬 패키지를 한 번 만드세요. 아래 명령은 같은 PowerShell 창에서 이어서 실행합니다. 버전이 같은 여러 빌드를 비교할 때는 빌드마다 빈 패키지 캐시를 사용하세요.
+`global.json`에 맞는 .NET 11 SDK를 준비하고 Duxel.Game 루트에서 PowerShell을 여세요. 패키지 원본에 Duxel 0.6.3이 없으면 `$duxel`에 기존 Duxel 0.6.3 소스 폴더를 지정하고 로컬 패키지를 한 번 만드세요. 아래 명령은 같은 PowerShell 창에서 이어서 실행합니다. 버전이 같은 여러 빌드를 비교할 때는 빌드마다 빈 패키지 캐시를 사용하세요.
 
 ```powershell
 $duxel = (Resolve-Path ../Duxel).Path
@@ -40,6 +40,20 @@ dotnet run --project samples/Duxel.Film -c Release -- remix "$out/remixed" "$out
 - `range`는 74번부터 95번까지 그립니다. `frame.png`에는 전체 영상 기준으로 86번 화면을 저장하고 `movie.srt`에는 구간의 시작에 맞춰 자막 시간을 기록합니다. `movie`는 전체 `movie.mp4`와 대표 화면을 저장하고 자막이 있으면 SRT도 만듭니다.
 - `remix`는 현재 소리 설정을 사용합니다. 실행 전에 JSON의 `foley` 값을 낮추면 차이를 들을 수 있습니다. 영상 데이터와 표시 시각, 기존 SRT는 그대로 복사합니다. 원본 폴더를 유지하고 전체 영상의 크기, 초당 프레임 수와 길이를 맞추세요.
 - 자료를 복사해 실험하려면 프레임 번호나 대표 화면 번호, 원본 MP4 경로 다음에 복사한 폴더의 절대 경로를 지정하세요. 폴더 안의 상대 경로는 유지합니다.
+
+## 애니메이션이 있는 GLB 압축하기
+
+소스에서 빌드하면 `mesh-pack` 명령을 쓸 수 있습니다. Duxel.Game 루트에서 위에서 만든 출력 폴더를 사용하고 새 파일 이름을 지정하세요.
+
+```powershell
+dotnet run --project samples/Duxel.Film -c Release -- mesh-pack samples/Duxel.Film/Assets/Wayfarer.glb "$out/Wayfarer-small.glb"
+```
+
+명령을 실행하면 기본 자세 한 번과 애니메이션 클립마다 61개 시점에서 압축 전후의 모양, 노드 변환과 스키닝 행렬을 비교합니다. 검사에 통과하고 전체 파일 용량이 줄어들 때만 새 파일을 만듭니다. 원본과 기존 출력 파일은 그대로 둡니다.
+
+`GltfMeshCompression.PackGlb`는 필요한 데이터를 한 파일에 담은 GLB를 압축합니다. [GltfModel.Read](../src/Duxel.Game.Content/GltfModel.cs)가 모델을 불러올 때 압축한 구간을 복원합니다. 파일을 저장하고 전송하는 데 드는 용량이 줄어듭니다. 복원한 메시의 정점 수, 정밀도와 GPU 메모리 사용량은 그대로입니다.
+
+[압축 코드](../src/Duxel.Game.Content/GltfMeshCompression.cs)는 [EXT_meshopt_compression](https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Vendor/EXT_meshopt_compression/README.md) 중 필터가 `NONE`인 `ATTRIBUTES` 버전 0과 `INDICES` 버전 1을 지원합니다. 다른 모드나 필터, 버전이 필요한 구간은 압축하지 않은 채로 두세요. 압축한 파일을 읽으려면 이 확장을 지원하는 프로그램이 필요합니다. 다른 제작 도구에서 쓸 원본 GLB도 보관하세요.
 
 ## 장면과 걸음 조정하기
 
@@ -170,7 +184,7 @@ dotnet run --project samples/Duxel.Film -c Release -- loop "$out/lakes" Daybreak
 
 ## 그리기 기능 다시 쓰기
 
-Studio 0.6.0에서는 [FilmCanvas.Cutout](../src/Duxel.Game/Film/FilmCanvas.Cutouts.cs)으로 종이를 뒤에서 앞으로 한 겹씩 그립니다. 깊이는 가장 가까운 면을 0, 배경을 1로 지정합니다. 한 픽셀의 절반 이상을 덮으면 깊이값을 기록합니다. 바탕의 깊이를 유지할 잉크 선에는 `null`을 지정하세요. 모두 그린 뒤 같은 표면에 [UiRelief.Shade](https://github.com/dimohy/Duxel/blob/v0.6.1/src/Duxel.Core/UiRelief.cs)를 호출해 그림자를 드리웁니다. 그림자가 뻗는 방향과 거리는 픽셀 단위 벡터로 지정합니다. 동시에 그리는 렌더러마다 `UiRelief` 인스턴스를 하나씩 만들어 재사용하세요.
+Studio 0.6.1에서는 [FilmCanvas.Cutout](../src/Duxel.Game/Film/FilmCanvas.Cutouts.cs)으로 종이를 뒤에서 앞으로 한 겹씩 그립니다. 깊이는 가장 가까운 면을 0, 배경을 1로 지정합니다. 한 픽셀의 절반 이상을 덮으면 깊이값을 기록합니다. 바탕의 깊이를 유지할 잉크 선에는 `null`을 지정하세요. 모두 그린 뒤 같은 표면에 [UiRelief.Shade](https://github.com/dimohy/Duxel/blob/v0.6.3/src/Duxel.Core/UiRelief.cs)를 호출해 그림자를 드리웁니다. 그림자가 뻗는 방향과 거리는 픽셀 단위 벡터로 지정합니다. 동시에 그리는 렌더러마다 `UiRelief` 인스턴스를 하나씩 만들어 재사용하세요.
 
 | 작업 | 시작할 코드 |
 | --- | --- |

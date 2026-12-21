@@ -2,9 +2,9 @@
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <StudioMcpVersion>2.4.1</StudioMcpVersion>
-    <DuxelVersion>0.6.0</DuxelVersion>
+    <DuxelVersion>0.6.1</DuxelVersion>
     <!-- Every project bundled in the Studio tool must copy notices from the same Duxel.App. -->
-    <DuxelRuntimeVersion Condition="'$(DuxelRuntimeVersion)' == ''">0.6.1</DuxelRuntimeVersion>
+    <DuxelRuntimeVersion Condition="'$(DuxelRuntimeVersion)' == ''">0.6.3</DuxelRuntimeVersion>
     <Version>$(DuxelVersion)</Version>
     <Authors>dimohy</Authors>
     <RepositoryUrl>https://github.com/dimohy/Duxel.Game</RepositoryUrl>

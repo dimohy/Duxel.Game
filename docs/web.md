@@ -4,7 +4,7 @@
 
 **Web** builds your C# game, scene and assets with CoreCLR NativeAOT and opens the game in a browser. [Duxel](https://github.com/dimohy/Duxel/blob/main/docs/browser.md) selects WebGPU first and falls back to WebGL 2 if initialization fails. Compare [Moatteul](https://moa.slogs.dev/play/) with its [WebGL 2 compatibility mode](https://moa.slogs.dev/play/?renderer=webgl2).
 
-Run `dotnet tool install Duxel.GameStudio --version 0.6.0 --tool-path ./.tools` and start `./.tools/duxel-studio`. For web export, use Windows x64 and .NET SDK 11.0.101. Run `dotnet workload install wasm-tools` with that SDK to install the 11.0.1 tools. Games target `net11.0`. Only the final web compilation uses the .NET 12 development compiler and NativeAOT runtime from Microsoft’s public development feed. The first build needs network access.
+Run `dotnet tool install Duxel.GameStudio --version 0.6.1 --tool-path ./.tools` and start `./.tools/duxel-studio`. For web export, use Windows x64 and .NET SDK 11.0.101. Run `dotnet workload install wasm-tools` with that SDK to install the 11.0.1 tools. Games target `net11.0`. Only the final web compilation uses the .NET 12 development compiler and NativeAOT runtime from Microsoft’s public development feed. The first build needs network access.
 
 Alternatively, extract the [Studio 0.6.0 ZIP](https://github.com/dimohy/Duxel.Game/releases/download/v0.6.0/Duxel.Studio-0.6.0.zip) and run `dotnet Duxel.GameStudio.dll` on a machine with the .NET 11 SDK. Keep the bundled `PlayerPackages` folder next to Studio for desktop and web exports.
 
@@ -26,11 +26,11 @@ Opening the published `index.html` from disk redirects to the adjacent `preview.
 
 ## Build Studio from source
 
-Use the .NET 11 SDK selected by [global.json](../global.json) and the [Duxel 0.6.1 source](https://github.com/dimohy/Duxel/tree/v0.6.1). This example assumes the latter is at `../Duxel`. Run these commands in PowerShell 7 at the Duxel.Game repository root. See the [editor prerequisites](../README.md#try-the-editor) for platform requirements.
+Use the .NET 11 SDK selected by [global.json](../global.json) and the [Duxel 0.6.3 source](https://github.com/dimohy/Duxel/tree/v0.6.3). This example assumes the latter is at `../Duxel`. Run these commands in PowerShell 7 at the Duxel.Game repository root. See the [editor prerequisites](../README.md#try-the-editor) for platform requirements.
 
 ```powershell
 $ErrorActionPreference = "Stop"
-$feed = (New-Item -ItemType Directory -Force artifacts/duxel-0.6.1).FullName
+$feed = (New-Item -ItemType Directory -Force artifacts/duxel-0.6.3).FullName
 $studio = "artifacts/studio-browser/Studio"
 foreach ($id in "Duxel.App", "Duxel.Windows.App", "Duxel.Linux.App", "Duxel.Browser.App", "Duxel.Speech") {
     dotnet pack "../Duxel/src/$id" -c Release -o $feed
@@ -39,7 +39,7 @@ foreach ($id in "Duxel.App", "Duxel.Windows.App", "Duxel.Linux.App", "Duxel.Brow
 dotnet publish tools/Duxel.GameStudio -c Release -o $studio "-p:RestoreAdditionalProjectSources=$feed"
 if ($LASTEXITCODE) { throw "Studio" }
 New-Item -ItemType Directory -Force "$studio/PlayerPackages" | Out-Null
-Copy-Item "$feed/Duxel.*.0.6.1.nupkg" "$studio/PlayerPackages/"
+Copy-Item "$feed/Duxel.*.0.6.3.nupkg" "$studio/PlayerPackages/"
 dotnet "$studio/Duxel.GameStudio.dll"
 ```
 
@@ -68,7 +68,7 @@ In a trusted MCP workspace started with `--allow-code`, use `game_read` to get t
 
 ## Browser requirements and tests
 
-With `Display.VSync` enabled, the player follows the browser’s animation frames. In 0.6.0, turning it off schedules the next frame through `MessageChannel`. WebGPU limits the number of pending submissions while the GPU catches up. In this mode FPS counts submitted frames per second. The browser and display refresh rate determine how many you see.
+With `Display.VSync` enabled, the player follows the browser’s animation frames. In 0.6.1, turning it off schedules the next frame through `MessageChannel`. WebGPU limits the number of pending submissions while the GPU catches up. In this mode FPS counts submitted frames per second. The browser and display refresh rate determine how many you see.
 
 - Use a modern browser with WebAssembly and either WebGPU or WebGL 2. The standalone file requires `DecompressionStream` and modules loaded from blob URLs. Browser policy can restrict pointer lock and gamepads.
 - The player persists files in `SaveDirectory` to IndexedDB for the browser profile, origin and project name. It displays a warning if storage is unavailable. Use a stable web origin to keep saves between visits.

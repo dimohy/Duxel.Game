@@ -20,13 +20,16 @@ internal sealed class GameSpeechCapture(GameSpeechLoader load, GameSpeechLanguag
     private IGameSpeechModel? _model;
     private Task<string>? _recognition;
     private int _cursor, _historyCount, _length, _active, _quiet;
+    private int _run, _longest;
     private long _lastActivity, _started;
     private bool _startedOnce;
     private double _noise = 60, _min, _peak;
     private Task _release = previous;
     internal string? Backend => _model?.Backend;
-    internal bool Pending => _active >= 5 && _peak > _min * 1.25 ||
-        _waiting.Count > 0 || _recognition != null || _lines.Count > 0;
+    // Five isolated taps can fit within the end-of-utterance timeout.
+    // Require at least one continuous 120 ms sound before waking a model.
+    private bool HasPhrase => _active >= 5 && _longest >= 3 && _peak > _min * 1.25;
+    internal bool Pending => HasPhrase || _waiting.Count > 0 || _recognition != null || _lines.Count > 0;
     internal GameSpeechState State => _load != null ? GameSpeechState.Loading :
         _recognition != null ? GameSpeechState.Transcribing :
         _model == null ? GameSpeechState.Sleeping : GameSpeechState.Ready;
@@ -124,24 +127,29 @@ internal sealed class GameSpeechCapture(GameSpeechLoader load, GameSpeechLanguag
             _quiet = 0;
             _peak = Math.Max(_peak, level);
             _min = Math.Min(_min, level);
-            // An isolated tap cannot keep an otherwise idle model resident.
-            if (++_active >= 5 && _peak > _min * 1.25)
+            _active++;
+            _longest = Math.Max(_longest, ++_run);
+            if (HasPhrase)
             {
                 _lastActivity = clock.GetTimestamp();
                 if (_model == null && _load == null) BeginLoad();
             }
         }
-        else ++_quiet;
+        else
+        {
+            _run = 0;
+            ++_quiet;
+        }
         if (_quiet >= After || _length == MaxFrames)
         {
             int keep = _length - Math.Max(0, _quiet - _padding);
-            if (_active >= 5 && keep >= 7 && _peak > _min * 1.25)
+            if (HasPhrase && keep >= 7)
             {
                 if (_waiting.Count == 2) Array.Clear(_waiting.Dequeue().Pcm);
                 _waiting.Enqueue((_clip[..(keep * Frame)], clock.GetTimestamp()));
             }
             Array.Clear(_clip, 0, _length * Frame);
-            _length = _active = _quiet = 0;
+            _length = _active = _quiet = _run = _longest = 0;
         }
         return voiced;
     }

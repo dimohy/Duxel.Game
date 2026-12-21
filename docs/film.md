@@ -2,11 +2,11 @@
 
 [한국어](film.ko.md) · [Studio and MCP](agent-games.md) · [Film sample](../samples/Duxel.Film)
 
-Studio 0.6.0 includes an editable ten-second walk, a Blender character and three looping landscapes. Install `Duxel.GameStudio` 0.6.0 for the MCP commands. The examples below also use the assets in this checkout.
+Studio 0.6.1 includes an editable ten-second walk, a Blender character and three looping landscapes. Install `Duxel.GameStudio` 0.6.1 for the MCP commands. The examples below also use the assets in this checkout.
 
 ## Prepare the source build
 
-Use the .NET 11 SDK selected by `global.json`. Run PowerShell from the Duxel.Game root. If Duxel 0.6.1 is unavailable from your package sources, set `$duxel` to the existing Duxel 0.6.1 source folder and build the local packages once. Keep this shell open for the commands below. Use a fresh package cache when testing different local builds with the same version.
+Use the .NET 11 SDK selected by `global.json`. Run PowerShell from the Duxel.Game root. If Duxel 0.6.3 is unavailable from your package sources, set `$duxel` to the existing Duxel 0.6.3 source folder and build the local packages once. Keep this shell open for the commands below. Use a fresh package cache when testing different local builds with the same version.
 
 ```powershell
 $duxel = (Resolve-Path ../Duxel).Path
@@ -40,6 +40,20 @@ dotnet run --project samples/Duxel.Film -c Release -- remix "$out/remixed" "$out
 - `range` draws frames 74 through 95 and uses absolute frame 86 for `frame.png`. The clip's `movie.srt` starts on the clip clock. `movie` writes the full `movie.mp4` with a poster and optional SRT.
 - `remix` uses the current audio settings. For an audible change, lower `foley` in the JSON before the command. It copies the original video samples, timestamps and any SRT. Match the full film size, rate and duration. Leave the source directory intact.
 - To test a copy of the assets, append the absolute path of its folder after the frame, poster or source MP4. Keep the same relative asset paths below it.
+
+## Compress an animated GLB
+
+The source build includes `mesh-pack`. From the Duxel.Game root, reuse the new output folder above and pick an unused filename.
+
+```powershell
+dotnet run --project samples/Duxel.Film -c Release -- mesh-pack samples/Duxel.Film/Assets/Wayfarer.glb "$out/Wayfarer-small.glb"
+```
+
+The command checks the rest pose and 61 samples per clip. It compares geometry, node transforms and skin palettes before writing a smaller file. It leaves the input and existing files untouched. If the total size does not decrease it reports that result without creating the destination.
+
+`GltfMeshCompression.PackGlb` operates on a self-contained GLB. [GltfModel.Read](../src/Duxel.Game.Content/GltfModel.cs) expands the compressed views at load time. This reduces storage and transfer size. The decoded mesh still has its original vertex count, precision and GPU footprint.
+
+The [codec](../src/Duxel.Game.Content/GltfMeshCompression.cs) supports the [EXT_meshopt_compression](https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Vendor/EXT_meshopt_compression/README.md) subset with `ATTRIBUTES` version 0 or `INDICES` version 1 and filter `NONE`. Keep views that need other modes, filters or versions uncompressed. The packed file requires an extension-aware reader. Keep the original GLB for other tools.
 
 ## Direct the scene
 
@@ -170,7 +184,7 @@ Choose `Moonlight`, `Daybreak` or `Morning`. Omit the name to render all three. 
 
 ## Reuse the rendering code
 
-In Studio 0.6.0, draw paper layers back to front with [FilmCanvas.Cutout](../src/Duxel.Game/Film/FilmCanvas.Cutouts.cs). Use 0 for the nearest sheet and 1 for the background. Coverage of at least half a pixel writes depth. Use `null` for ink that should keep the underlying depth. After drawing, call [UiRelief.Shade](https://github.com/dimohy/Duxel/blob/v0.6.1/src/Duxel.Core/UiRelief.cs) on the same surface for shadows. The cast vector is in pixels. Reuse one `UiRelief` per concurrent renderer.
+In Studio 0.6.1, draw paper layers back to front with [FilmCanvas.Cutout](../src/Duxel.Game/Film/FilmCanvas.Cutouts.cs). Use 0 for the nearest sheet and 1 for the background. Coverage of at least half a pixel writes depth. Use `null` for ink that should keep the underlying depth. After drawing, call [UiRelief.Shade](https://github.com/dimohy/Duxel/blob/v0.6.3/src/Duxel.Core/UiRelief.cs) on the same surface for shadows. The cast vector is in pixels. Reuse one `UiRelief` per concurrent renderer.
 
 | Task | Entry point |
 | --- | --- |
