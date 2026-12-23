@@ -130,11 +130,9 @@ public sealed partial class StudioCanvas : IDisposable
 
     internal int GroveGround(TileMap map, UiCamera2D camera)
     {
-        if (!ReferenceEquals(_terrain?.Map, map))
-        {
-            _terrain?.Dispose();
-            _terrain = new(Ui, map, 16, PaintGround);
-        }
+        // Every Grove adventure builds the same constant map. Keep the first one, so that a new
+        // preview after each edit does not repaint and upload the whole terrain again.
+        _terrain ??= new(Ui, map, 16, PaintGround);
         return _terrain.Draw(camera);
     }
 
