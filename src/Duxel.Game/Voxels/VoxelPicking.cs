@@ -32,11 +32,21 @@ public sealed partial class VoxelWorld
             sy != 0 && o.Y == MathF.Floor(o.Y) ? new(0, -sy, 0) :
             sz != 0 && o.Z == MathF.Floor(o.Z) ? new(0, 0, -sz) : default;
 
+        // A ray visits many cells of a chunk in a row, so look the chunk up only when it changes.
+        // The first key is outside the world and never matches a cell.
+        var chunk = new VoxelCoord(int.MaxValue, 0, 0);
+        byte[]? blocks = null;
         double t = 0;
         while (t <= distance && InRange(x) && InRange(y) && InRange(z))
         {
             var cell = new VoxelCoord(x, y, z);
-            byte id = this[cell];
+            var key = cell.Chunk;
+            if (key != chunk)
+            {
+                chunk = key;
+                blocks = _chunks.TryGetValue(key, out var found) ? found.Blocks : null;
+            }
+            byte id = blocks == null ? (byte)0 : blocks[Index(cell)];
             if (id != 0)
             {
                 hit = new(cell, normal, id, (float)t);
