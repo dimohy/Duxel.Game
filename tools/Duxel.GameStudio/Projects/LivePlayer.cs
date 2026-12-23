@@ -94,7 +94,7 @@ internal sealed class LivePlayer : IAsyncDisposable
         finally
         {
             _child.Dispose();
-            _run.Delete(true);
+            await _run.DeleteWhenReleasedAsync();
         }
     }
 }

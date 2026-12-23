@@ -2,7 +2,7 @@
 
 [한국어](film.ko.md) · [Studio and MCP](agent-games.md) · [Film sample](../samples/Duxel.Film)
 
-Studio 0.7.0 includes an editable ten-second walk, a Blender character and three looping landscapes. Install `Duxel.GameStudio` 0.7.0 for the MCP commands. The examples below also use the assets in this checkout.
+Studio 0.7.1 includes an editable ten-second walk, a Blender character and three looping landscapes. Install `Duxel.GameStudio` 0.7.1 for the MCP commands. The examples below also use the assets in this checkout.
 
 ## Prepare the source build
 
@@ -184,7 +184,7 @@ Choose `Moonlight`, `Daybreak` or `Morning`. Omit the name to render all three. 
 
 ## Reuse the rendering code
 
-In Studio 0.7.0, draw paper layers back to front with [FilmCanvas.Cutout](../src/Duxel.Game/Film/FilmCanvas.Cutouts.cs). Use 0 for the nearest sheet and 1 for the background. Coverage of at least half a pixel writes depth. Use `null` for ink that should keep the underlying depth. After drawing, call [UiRelief.Shade](https://github.com/dimohy/Duxel/blob/v0.7.0/src/Duxel.Core/UiRelief.cs) on the same surface for shadows. The cast vector is in pixels. Reuse one `UiRelief` per concurrent renderer.
+In Studio 0.7.1, draw paper layers back to front with [FilmCanvas.Cutout](../src/Duxel.Game/Film/FilmCanvas.Cutouts.cs). Use 0 for the nearest sheet and 1 for the background. Coverage of at least half a pixel writes depth. Use `null` for ink that should keep the underlying depth. After drawing, call [UiRelief.Shade](https://github.com/dimohy/Duxel/blob/v0.7.0/src/Duxel.Core/UiRelief.cs) on the same surface for shadows. The cast vector is in pixels. Reuse one `UiRelief` per concurrent renderer.
 
 | Task | Entry point |
 | --- | --- |

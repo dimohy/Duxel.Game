@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Duxel.GameStudio.Projects;
 
 internal sealed class RevisionConflict(string current) : InvalidOperationException(
@@ -204,6 +206,24 @@ internal static partial class ProjectIO
 {
     public static DirectoryInfo CreateTempSubdirectoryIn(string root, string prefix) =>
         Directory.CreateDirectory(Path.Combine(root, prefix + Guid.NewGuid().ToString("N")));
+
+    /// <summary>Windows can hold the DLLs of a killed process for a moment after it exits. Retry the
+    /// deletion so that cancellation leaves no files behind and reports its own result.</summary>
+    public static async Task DeleteWhenReleasedAsync(this DirectoryInfo folder)
+    {
+        var watch = Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                folder.Delete(recursive: true);
+                return;
+            }
+            catch (Exception e) when ((e is IOException or UnauthorizedAccessException) && watch.Elapsed < TimeSpan.FromSeconds(10)) { }
+            await Task.Delay(50);
+            if (!Directory.Exists(folder.FullName)) return;
+        }
+    }
 
     public static void WriteTo(this ProjectFiles files, string folder, Func<string, bool>? include = null)
     {

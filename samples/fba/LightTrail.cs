@@ -2,7 +2,7 @@
 #:property OutputType=WinExe
 #:property PublishAot=false
 #:property SelfContained=false
-#:package Duxel.Game@0.7.0
+#:package Duxel.Game@0.7.1
 #:package Duxel.Windows.App@0.7.0
 #:package Duxel.Linux.App@0.7.0
 

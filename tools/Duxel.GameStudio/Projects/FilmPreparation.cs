@@ -111,6 +111,6 @@ internal static class FilmPreparation
             var saved = workspace.Commit(files, candidate);
             return new { project = saved.Name, saved.Revision, operation, files = saved.Manifest.Where(f => returned.Contains(f.Path)) };
         }
-        finally { temp.Delete(true); }
+        finally { await temp.DeleteWhenReleasedAsync(); }
     }
 }

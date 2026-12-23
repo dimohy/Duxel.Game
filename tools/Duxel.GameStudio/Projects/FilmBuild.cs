@@ -127,7 +127,7 @@ internal static partial class PlayerCompiler
             progress?.Invoke(report.Count, report.Count);
             return result;
         }
-        finally { temp.Delete(true); }
+        finally { await temp.DeleteWhenReleasedAsync(); }
     }
 
     private static string FullMovie(string parent, string project, string? runId)
