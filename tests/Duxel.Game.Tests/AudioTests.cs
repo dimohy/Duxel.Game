@@ -24,6 +24,118 @@ internal static partial class Program
         return stream.ToArray();
     }
 
+    // The original mixer loop, one voice at a time. Its samples are the contract for the optimized one.
+    private sealed class ReferenceVoice(SoundClip clip, float gain, float pan, float pitch, bool loop, AudioBus bus, int rate)
+    {
+        private double _position;
+        private readonly double _step = (double)clip.SampleRate / rate * pitch;
+        private float _left = gain * (1 - MathF.Max(pan, 0)), _right = gain * (1 + MathF.Min(pan, 0));
+        private float _targetLeft, _targetRight;
+        private int _ramp;
+        public bool Ended;
+
+        public void SetMix(float gain, float pan)
+        {
+            _targetLeft = gain * (1 - MathF.Max(0, pan));
+            _targetRight = gain * (1 + MathF.Min(0, pan));
+            _ramp = rate / 50;
+        }
+
+        public void Mix(Span<float> output, float master, float music, float effects)
+        {
+            var samples = clip.Samples;
+            int channels = clip.Channels, frames = clip.Frames;
+            float gain = master * (bus == AudioBus.Music ? music : effects);
+            for (int i = 0; i < output.Length && !Ended; i += 2)
+            {
+                if (_ramp > 0)
+                {
+                    _left += (_targetLeft - _left) / _ramp;
+                    _right += (_targetRight - _right) / _ramp;
+                    --_ramp;
+                }
+                int frame = (int)_position;
+                int next = frame + 1 == frames ? loop ? 0 : frame : frame + 1;
+                int a = frame * channels, b = next * channels, r = channels - 1;
+                float t = (float)(_position - frame);
+                output[i] += (samples[a] * (1 - t) + samples[b] * t) * (gain * _left);
+                output[i + 1] += (samples[a + r] * (1 - t) + samples[b + r] * t) * (gain * _right);
+                _position += _step;
+                if (_position < frames) continue;
+                if (loop) _position %= frames;
+                else Ended = true;
+            }
+        }
+    }
+
+    private static void CompareMixerWithReference()
+    {
+        var random = new Random(77);
+        var clips = new List<SoundClip>();
+        foreach (var (rate, channels, frames) in new[] { (48000, 1, 1), (48000, 2, 1), (44100, 1, 700), (22050, 2, 333), (24000, 1, 5000), (96000, 2, 4001) })
+        {
+            var samples = new float[frames * channels];
+            for (int i = 0; i < samples.Length; i++) samples[i] = random.NextSingle() * 2 - 1;
+            clips.Add(new(rate, channels, samples));
+        }
+        var mixer = new AudioMixer(capacity: 8) { MasterGain = .9f, MusicGain = .37f, EffectsGain = .81f };
+        var slots = new (VoiceHandle Handle, ReferenceVoice Voice)?[8];
+        bool same = true, count = true;
+        int ended = 0, ramps = 0;
+        for (int block = 0; block < 600; block++)
+        {
+            // Voices are summed in slot order, so fill the first free slot exactly as Play does.
+            int free = Array.FindIndex(slots, s => s == null);
+            if (free >= 0 && block % 3 == 0)
+            {
+                var clip = clips[random.Next(clips.Count)];
+                float gain = random.NextSingle(), pan = random.NextSingle() * 2 - 1, pitch = .01f + random.NextSingle() * 3;
+                bool loop = random.Next(2) == 0;
+                var bus = (AudioBus)random.Next(2);
+                slots[free] = (mixer.Play(clip, gain, pan, pitch, loop, bus), new(clip, gain, pan, pitch, loop, bus, mixer.SampleRate));
+            }
+            int index = random.Next(slots.Length);
+            if (slots[index] is { } changed)
+            {
+                if (random.Next(20) == 0)
+                {
+                    same &= mixer.Stop(changed.Handle);
+                    slots[index] = null;
+                }
+                else if (random.Next(4) == 0)
+                {
+                    float gain = random.NextSingle(), pan = random.NextSingle() * 2 - 1;
+                    same &= mixer.SetMix(changed.Handle, gain, pan);
+                    changed.Voice.SetMix(gain, pan);
+                    ramps++;
+                }
+            }
+            // Ramps last 960 frames. Block sizes below, at and above that end them at a border and in the middle.
+            var actual = new float[2 * new[] { 0, 1, 100, 480, 480, 960, 1500 }[random.Next(7)]];
+            var expected = new float[actual.Length];
+            Array.Fill(actual, 3);
+            mixer.Mix(actual);
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (slots[i] is not { } slot) continue;
+                slot.Voice.Mix(expected, .9f, .37f, .81f);
+                if (!slot.Voice.Ended) continue;
+                slots[i] = null;
+                ended++;
+            }
+            for (int i = 0; i < expected.Length; i++) expected[i] = Math.Clamp(expected[i], -1, 1);
+            same &= System.Runtime.InteropServices.MemoryMarshal.AsBytes<float>(actual)
+                .SequenceEqual(System.Runtime.InteropServices.MemoryMarshal.AsBytes<float>(expected));
+            count &= mixer.PlayingCount == slots.Count(s => s != null);
+        }
+        Check(same && count && ended > 10 && ramps > 10,
+            "Mixed samples match the per-frame reference bit for bit with loops, one-shots, pitch and ramps");
+        mixer.StopAll();
+        float[] idle = [1, -1];
+        mixer.Mix(idle);
+        Check(idle is [0, 0], "Silence replaces old samples when no voice plays");
+    }
+
     private static void AudioTests(string folder, bool output)
     {
         var wave = Wave(1, 16, [0, 0, 0, 64, 0, 128]);
@@ -90,6 +202,8 @@ internal static partial class Program
         Check(ramp[0] > .24f && ramp[1] is > 0 and < .01f && ramp[^2] == 0 && ramp[^1] == .5f &&
             mixer.Stop(moving) && !mixer.SetMix(moving, 1), "Ramp across both channels without restarting");
         Throws<ArgumentOutOfRangeException>(() => mixer.SetMix(default, float.NaN), "Reject invalid mix targets");
+
+        CompareMixerWithReference();
 
         string wav = Path.Combine(folder, "pickup.wav"), ppm = Path.Combine(folder, "flag.ppm");
         try
