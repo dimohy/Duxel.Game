@@ -136,6 +136,8 @@ public partial class GameDataView
     private readonly WriteBatchWithIndex? _changes;
     private int _thread = Environment.CurrentManagedThreadId;
     private bool _scanning;
+    // Without staged changes the snapshot is fixed, so every scan can seek the same iterator.
+    private Iterator? _iterator;
 
     internal GameDataView(RocksDb store, Snapshot snapshot, string directory, WriteBatchWithIndex? changes = null)
     {
@@ -148,7 +150,12 @@ public partial class GameDataView
     internal void Close()
     {
         _thread = -1;
-        CloseReader();
+        try { CloseReader(); }
+        finally
+        {
+            _iterator?.Dispose();
+            _iterator = null;
+        }
     }
 
     internal void Check(ReadOnlySpan<byte> key, bool mutate = false)
@@ -190,10 +197,20 @@ public partial class GameDataView
         _scanning = true;
         try
         {
+            if (_changes == null)
+            {
+                Walk(_iterator ??= _store.NewIterator(null, _options));
+                return;
+            }
             using var source = _store.NewIterator(null, _options);
             // The binding transfers ownership of the base iterator to the indexed batch iterator.
-            using var overlay = _changes?.NewIterator(source);
-            var iterator = overlay ?? source;
+            using var overlay = _changes.NewIterator(source);
+            Walk(overlay);
+        }
+        finally { _scanning = false; }
+
+        void Walk(Iterator iterator)
+        {
             for (iterator.Seek(start ?? prefix); iterator.Valid(); iterator.Next())
             {
                 var key = iterator.GetKeySpan();
@@ -201,7 +218,6 @@ public partial class GameDataView
             }
             Native.Instance.rocksdb_iter_get_error(iterator.Handle);
         }
-        finally { _scanning = false; }
     }
 }
 
