@@ -49,6 +49,34 @@ internal static class StorageTests
             if (seen != pages.Length) throw new Exception("Short read.");
             return true;
         });
+
+        // Backup verifies every page through the shared window. One damaged byte anywhere must stop it.
+        int backups = 0;
+        string Archive() => Path.Combine(path + "-backups", $"{backups++}.zip");
+        db.Backup(Archive());
+        foreach (string file in Directory.GetFiles(path, "*.dgm"))
+        {
+            var original = File.ReadAllBytes(file);
+            foreach (long at in new long[] { 0, 16382, 16383, 16385, 16386, 16387, 17186, 17187, 40000, original.Length - 1 }.Where(i => i < original.Length).Distinct())
+            {
+                Overwrite(file, at, (byte)(original[at] ^ 1));
+                Expect<InvalidDataException>(() => db.Backup(Archive()));
+                Overwrite(file, at, original[at]);
+            }
+            using (var stream = File.OpenWrite(file)) stream.SetLength(original.Length - 1);
+            Expect<InvalidDataException>(() => db.Backup(Archive()));
+            using (var stream = File.OpenWrite(file)) stream.SetLength(original.Length);
+            Overwrite(file, original.Length - 1, original[^1]);
+        }
+        db.Backup(Archive());
+        Console.WriteLine($"PASS backup verification across read windows, {backups - 2} damaged files rejected");
+
+        static void Overwrite(string file, long position, byte value)
+        {
+            using var stream = File.OpenWrite(file);
+            stream.Position = position;
+            stream.WriteByte(value);
+        }
     }
 
     private static void Maps(string root)
