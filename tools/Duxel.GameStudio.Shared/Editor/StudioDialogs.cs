@@ -18,7 +18,17 @@ public sealed partial class StudioScreen
         public int Index;
         public bool Fresh = true;
     }
-    private PromptState? _dialog;
+    private PromptState? _dialog, _renderedDialog;
+    // Opening, closing and errors need one more frame. It stays set until a presentation pass requests it,
+    // because an earlier input pass can handle the event.
+    private bool _dialogFrame;
+
+    private void TrackDialog()
+    {
+        if (ReferenceEquals(_dialog, _renderedDialog)) return;
+        _renderedDialog = _dialog;
+        _dialogFrame = true;
+    }
 
     private void Prompt(string title, string hint, string current, Action<string> submit) =>
         _dialog = new(title) { Hint = hint, Value = current, Submit = submit };
@@ -127,6 +137,10 @@ public sealed partial class StudioScreen
         bool fresh = state.Fresh;
         _modal = fresh;
         state.Fresh = false;
+        // The first pass moves the keyboard focus and ignores input. Some input is only visible in the frame after it,
+        // such as the focus moved by Tab and the text selected by Ctrl+A.
+        if (fresh || Key(UiKey.Tab) || _ui.GetKeyModifiers() != KeyModifiers.None ||
+            _ui.IsMouseReleased(0) || _ui.GetMouseWheel() != 0) _dialogFrame = true;
         _click = !fresh && _ui.IsMouseClicked(0);
         int count = state.Options.Length;
         int visible = Math.Min(count, Math.Clamp((int)((screen.Height - 125) / 37), 1, 12));
@@ -185,6 +199,7 @@ public sealed partial class StudioScreen
         {
             state.Error = e.Message;
             _dialog = state;
+            _dialogFrame = true; // The error label was skipped above.
             Report(e.Message, true);
         }
     }
