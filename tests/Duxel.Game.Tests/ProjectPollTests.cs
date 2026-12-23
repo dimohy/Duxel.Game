@@ -70,6 +70,25 @@ internal static partial class Program
             project.Poll();
             Check(project.Frame is { Tick: 9 }, "A completed operation shows its capture at once");
         }
+
+        // Unlike a film, a game preview changes no project file, so only its completion ends the wait.
+        using (var project = browser.Open(Path.Combine(workspace, "Game"), "blank")!)
+        {
+            var action = project.GetType().GetField("_action",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+            for (int i = 0; i < 100; i++)
+            {
+                project.Poll();
+                Thread.Sleep(5);
+            }
+            File.WriteAllBytes(Path.Combine(workspace, ".duxel", "Game.preview.json"), JsonSerializer.SerializeToUtf8Bytes(
+                new StudioProjectFrame("Game-1.png", project.Revision, "Managed", true, 7, 1, ["ticks  1"])));
+            project.Poll();
+            bool waited = project.Frame == null;
+            action.SetValue(project, Task.FromResult("done"));
+            project.Poll();
+            Check(project.Frame is { Tick: 7 }, $"A completed preview shows its frame at once (waited before: {waited})");
+        }
         Directory.Delete(workspace, true);
     }
 }
