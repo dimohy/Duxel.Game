@@ -69,6 +69,9 @@ public sealed partial class MeshBatch
         UiTextureId NormalTexture, float NormalScale, UiMeshFaces Faces, int SurfaceIndex);
     private readonly Dictionary<Group, int> _groups = [];
     private readonly List<UiMeshInstanceBuffer> _instances = [];
+    // Most objects repeat the group of the previous draw. Valid until Finish clears the groups.
+    private Group _last;
+    private int _lastIndex = -1;
     private UiMeshView _view;
     private bool _begun;
 
@@ -117,11 +120,17 @@ public sealed partial class MeshBatch
         }
         var key = new Group(mesh, material.Texture, palette, material.NormalTexture, material.NormalScale,
             material.Faces, material.SurfaceIndex);
-        if (!_groups.TryGetValue(key, out int index))
+        int index = _lastIndex;
+        if (index < 0 || !_last.Equals(key))
         {
-            index = _groups.Count;
-            _groups.Add(key, index);
-            if (index == _instances.Count) _instances.Add(new());
+            if (!_groups.TryGetValue(key, out index))
+            {
+                index = _groups.Count;
+                _groups.Add(key, index);
+                if (index == _instances.Count) _instances.Add(new());
+            }
+            _last = key;
+            _lastIndex = index;
         }
         _instances[index].Add(new(world, material.Color, material.Roughness, material.Metallic, material.AlphaCutoff, material.Shader));
         Submitted++;
@@ -180,6 +189,8 @@ public sealed partial class MeshBatch
     {
         for (int i = 0; i < _groups.Count; i++) _instances[i].Clear();
         _groups.Clear();
+        _last = default;
+        _lastIndex = -1;
         _begun = false;
     }
 }

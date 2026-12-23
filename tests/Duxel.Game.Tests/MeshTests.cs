@@ -73,7 +73,64 @@ internal static partial class Program
         renderer.Draw(box, Matrix4x4.Identity, new(Vector4.One));
         renderer.Draw(box, Matrix4x4.CreateTranslation(100, 0, 0), new(Vector4.One));
         Check(renderer.Submitted == 1 && renderer.Culled == 1 && renderer.Triangles == 2, "Batch culls before allocating GPU records");
+        MeshGroupTests(box, skin, cam, light);
         FrameStreamTests(skin, view, viewport);
+    }
+
+    private static void MeshGroupTests(UiMeshGeometry box, UiMeshGeometry skin, Camera3D cam, Lighting3D light)
+    {
+        var plain = new Material3D(Vector4.One);
+        Matrix4x4[] pose = [Matrix4x4.Identity, Matrix4x4.Identity], same = [.. pose];
+        // Each entry differs from the first in one field of the group key.
+        (UiMeshGeometry Mesh, Material3D Material, Matrix4x4[]? Pose)[] kinds =
+        [
+            (box, plain, null), (TestQuad(), plain, null), (box, plain with { Texture = new(7) }, null),
+            (box, plain with { NormalTexture = new(7) }, null), (box, plain with { NormalScale = .5f }, null),
+            (box, plain with { NormalScale = float.NaN }, null), (box, plain with { Faces = UiMeshFaces.Front }, null),
+            (box, plain with { SurfaceIndex = 3 }, null), (skin, plain, pose), (skin, plain, same)
+        ];
+        var random = new Random(12);
+        var batch = new MeshBatch();
+        var context = Context();
+        bool match = true;
+        for (int frame = 0; frame < 30; frame++)
+        {
+            var expected = new List<(int Kind, List<float> Tags)>();
+            using var drawn = Draw(context, ui =>
+            {
+                expected.Clear();
+                batch.Begin(cam, light);
+                int kind = 0;
+                for (int i = 0; i < 100; i++)
+                {
+                    // Runs of one group, and frames that start with the last group of the previous frame.
+                    if (i > 0 && random.Next(3) == 0) kind = random.Next(kinds.Length);
+                    else if (i == 0) kind = frame % kinds.Length;
+                    var (mesh, material, joints) = kinds[kind];
+                    // Color and other per-instance values do not split a group.
+                    float tag = i / 100f;
+                    match &= batch.Draw(mesh, Matrix4x4.CreateTranslation(0, 1, 0), material with { Color = new(tag, 0, 0, 1) }, joints);
+                    int group = expected.FindIndex(e => e.Kind == kind);
+                    if (group < 0)
+                    {
+                        group = expected.Count;
+                        expected.Add((kind, []));
+                    }
+                    expected[group].Tags.Add(tag);
+                }
+                batch.End(ui, "groups");
+            });
+            var actual = drawn.DrawLists.SelectMany(list => list.Commands).Select(c => c.UserData).OfType<UiMeshBatch>().ToArray();
+            match &= actual.Length == expected.Count && batch.DrawCalls == expected.Count;
+            for (int i = 0; match && i < actual.Length; i++)
+            {
+                var tags = new List<float>();
+                foreach (ref readonly var instance in actual[i].Instances) tags.Add(instance.Tint.X);
+                match &= ReferenceEquals(actual[i].Geometry, kinds[expected[i].Kind].Mesh)
+                    && actual[i].Texture == kinds[expected[i].Kind].Material.Texture && tags.SequenceEqual(expected[i].Tags);
+            }
+        }
+        Check(match, "Repeated and interleaved draws keep first-use group order and their own instances in every frame");
     }
 
     private static void FrameStreamTests(UiMeshGeometry skin, UiMeshView view, UiRect viewport)
