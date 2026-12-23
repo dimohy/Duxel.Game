@@ -146,6 +146,8 @@ internal static partial class Program
             "Corner contact skips a block touched only at the edge");
         Throws<ArgumentException>(() => target.Raycast(default, 1, out _), "Reject a stationary grid ray");
 
+        CompareVoxelRays(palette);
+
         var walls = new VoxelWorld(palette);
         walls[-1, -1, -1] = 1;
         walls[1, 0, -1] = 2;
@@ -178,6 +180,81 @@ internal static partial class Program
         Throws<EndOfStreamException>(() => VoxelWorld.Load(new MemoryStream(bytes[..^1])), "Truncated world");
         bytes[^2] = bytes[^1] = 0;
         Throws<InvalidDataException>(() => VoxelWorld.Load(new MemoryStream(bytes)), "Reject a zero-length voxel run");
+    }
+
+    // The original walk, reading every cell through the public indexer.
+    private static bool ReferenceRaycast(VoxelWorld world, Ray3D ray, float distance, out VoxelHit hit)
+    {
+        var o = ray.Origin;
+        var d = ray.Direction;
+        double length = d.Length();
+        int sx = Math.Sign(d.X), sy = Math.Sign(d.Y), sz = Math.Sign(d.Z);
+        static int Start(float origin, int step) => step < 0 ? (int)MathF.Ceiling(origin) - 1 : (int)MathF.Floor(origin);
+        static double First(double origin, int index, int step, double delta) =>
+            step == 0 ? double.PositiveInfinity : (step > 0 ? index + 1 - origin : origin - index) * delta;
+        static bool InRange(int v) => v is >= -VoxelWorld.Limit and < VoxelWorld.Limit;
+        int x = Start(o.X, sx), y = Start(o.Y, sy), z = Start(o.Z, sz);
+        double dx = length / Math.Abs(d.X), dy = length / Math.Abs(d.Y), dz = length / Math.Abs(d.Z);
+        double tx = First(o.X, x, sx, dx), ty = First(o.Y, y, sy, dy), tz = First(o.Z, z, sz, dz);
+        VoxelCoord normal =
+            sx != 0 && o.X == MathF.Floor(o.X) ? new(-sx, 0, 0) :
+            sy != 0 && o.Y == MathF.Floor(o.Y) ? new(0, -sy, 0) :
+            sz != 0 && o.Z == MathF.Floor(o.Z) ? new(0, 0, -sz) : default;
+        double t = 0;
+        while (t <= distance && InRange(x) && InRange(y) && InRange(z))
+        {
+            byte id = world[x, y, z];
+            if (id != 0)
+            {
+                hit = new(new(x, y, z), normal, id, (float)t);
+                return true;
+            }
+            t = Math.Min(tx, Math.Min(ty, tz));
+            normal = tx == t ? new(-sx, 0, 0) : ty == t ? new(0, -sy, 0) : new(0, 0, -sz);
+            if (tx == t) { x += sx; tx += dx; }
+            if (ty == t) { y += sy; ty += dy; }
+            if (tz == t) { z += sz; tz += dz; }
+        }
+        hit = default;
+        return false;
+    }
+
+    private static void CompareVoxelRays(VoxelMaterial[] palette)
+    {
+        var random = new Random(58);
+        var world = new VoxelWorld(palette);
+        bool match = true;
+        int hits = 0, misses = 0;
+        void Compare(Ray3D ray, float distance)
+        {
+            bool expected = ReferenceRaycast(world, ray, distance, out var reference);
+            match &= world.Raycast(ray, distance, out var hit) == expected && hit == reference &&
+                BitConverter.SingleToInt32Bits(hit.Distance) == BitConverter.SingleToInt32Bits(reference.Distance);
+            if (expected) hits++;
+            else misses++;
+        }
+        Compare(new(default, Vector3.One), 100);
+        for (int round = 0; round < 40; round++)
+        {
+            // Edits between queries add chunks and remove the ones that become empty.
+            for (int i = 0; i < 60; i++)
+                world[random.Next(-40, 40), random.Next(-40, 40), random.Next(-40, 40)] = (byte)random.Next(palette.Length + 1);
+            if (round % 10 == 9)
+                for (int i = 0; i < 27; i++) world.ReplaceChunk(new(i % 3 - 1, i / 3 % 3 - 1, i / 9 - 1), []);
+            for (int i = 0; i < 100; i++)
+            {
+                var origin = new Vector3(random.Next(-400, 400), random.Next(-400, 400), random.Next(-400, 400)) / 8;
+                var direction = i % 4 == 0 ? new Vector3(random.Next(-1, 2), random.Next(-1, 2), random.Next(-1, 2))
+                    : new Vector3(random.NextSingle() - .5f, random.NextSingle() - .5f, random.NextSingle() - .5f);
+                if (direction != default) Compare(new(origin, direction), i % 7 == 0 ? 3 : 190);
+            }
+        }
+        const float edge = VoxelWorld.Limit - 1;
+        Compare(new(new(edge, 0, 0), Vector3.UnitX), 50);
+        Compare(new(new(-edge, .5f, .5f), -Vector3.UnitX), 50);
+        world[VoxelWorld.Limit - 1, 0, 0] = 1;
+        Compare(new(new(edge - 40, .5f, .5f), Vector3.UnitX), 50);
+        Check(match && hits > 100 && misses > 100, "Grid rays match a per-cell lookup across chunks, edits and the world border");
     }
 
     private static void CompareVoxelFaces(VoxelWorld world)
