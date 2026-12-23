@@ -9,7 +9,7 @@ Start from an empty game, a circuit puzzle or a voxel island. Your C# code defin
 Install the .NET 11 SDK and a Vulkan driver. On Linux, see the [desktop requirements](../README.md#try-the-editor). From a writable folder, run the following commands once to install Studio, create the island and open its editor.
 
 ```sh
-dotnet tool install Duxel.GameStudio --version 0.6.2 --tool-path ./.tools
+dotnet tool install Duxel.GameStudio --version 0.7.0 --tool-path ./.tools
 ./.tools/duxel-studio --new Games/Tidekeep --starter voxel
 ./.tools/duxel-studio --project Games/Tidekeep
 ```
@@ -28,7 +28,7 @@ dotnet tool install Duxel.GameStudio --version 0.6.2 --tool-path ./.tools
 | [`blank`](../samples/Studio/blank) | `./.tools/duxel-studio --new Games/Drift`. The player displays the project name. After 60 ticks the test expects `ticks = 60`. Replace the rules and the test together. |
 | [`relay`](../samples/Studio/relay) | `./.tools/duxel-studio --new Games/SignalGarden --starter relay`. Connect the sun to the lamp. Click a tile or use the arrows and **Space** to rotate it. **R** resets the puzzle. [Selector.cs](../samples/Studio/relay/Scripts/Selector.cs) moves the selection. [The saved solution](../samples/Studio/relay/playtest.json) powers seven tiles in five turns. |
 | [`voxel`](../samples/Studio/voxel) | **WASD** or arrows move, right drag turns, wheel zooms in build mode. Select a material with **Q/E** or a swatch. Left-click removes a block, right-click places one. **Z/Y** undo and redo. **X** switches between building and walking. **Space** jumps, **R** resets the camera. In the player, **F5/F9** save and load the island. |
-| [`survival`](../samples/Studio/survival) | In 0.6.2 gather six blocks, place three and keep three for fuel. Press **P** to skip to dusk. |
+| [`survival`](../samples/Studio/survival) | In 0.7.0 gather six blocks, place three and keep three for fuel. Press **P** to skip to dusk. |
 
 Studio generates the island once from [Island.cs](../samples/Studio/voxel/Island.cs) when you create the project. Changes made during play go to `Duxel/Games/<project>/Harbor.dxv` under the current user's local application data. The starter asset stays in `Assets/World.dxv`. Automated play tests get their own temporary save directory.
 
@@ -56,8 +56,8 @@ The workspace is the **parent** of the project directories. Choose a dedicated f
 | `game_apply` | With code execution enabled, build and test a candidate. Save the edited files only if the expectations pass. |
 | `game_build` | Build a managed player. Returns `executable`, `directoryPath`, `projectFile`, SHA-256, cache status and elapsed time. |
 | `game_test` | Run a fresh player and compare observations. Set `capture` to receive the final PNG. |
-| `game_play`, `game_replay` | Control a running game or compare checkpoints and rendered frames in 0.6.2. |
-| `game_publish` | Publish the selected revision for NativeAOT by default. Studio 0.6.2 also accepts [`target: "web"`](web.md#cli-and-mcp) and returns `previewHtml`, `indexHtml` and `directoryPath`. |
+| `game_play`, `game_replay` | Control a running game or compare checkpoints and rendered frames in 0.7.0. |
+| `game_publish` | Publish the selected revision for NativeAOT by default. Studio 0.7.0 also accepts [`target: "web"`](web.md#cli-and-mcp) and returns `previewHtml`, `indexHtml` and `directoryPath`. |
 
 ### Check an edit before saving
 

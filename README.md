@@ -4,9 +4,9 @@
 
 Duxel.Game is a C# engine for 2D and 3D games on Windows and Linux. Use **Duxel Studio** to edit a scene, write C# gameplay and run the game. An AI agent can use the same projects through MCP. Try a voxel island or a circuit puzzle, then export a NativeAOT player.
 
-**[Make a film with Blender and MCP](docs/film.md)** · Use Studio 0.6.2. Inspect a walk from any angle, render a short clip and replace the audio without redrawing the film.
+**[Make a film with Blender and MCP](docs/film.md)** · Use Studio 0.7.0. Inspect a walk from any angle, render a short clip and replace the audio without redrawing the film.
 
-**[Play in a browser](docs/web.md)** · Open a project in [Studio 0.6.2](https://www.nuget.org/packages/Duxel.GameStudio/0.6.2) and choose **Web**. Web export requires Windows x64 and the .NET 11 wasm-tools workload. Players use native WebAssembly with WebGPU or WebGL 2. Join Windows players in the same world in [Moatteul](https://moa.slogs.dev/play/).
+**[Play in a browser](docs/web.md)** · Open a project in [Studio 0.7.0](https://www.nuget.org/packages/Duxel.GameStudio/0.7.0) and choose **Web**. Web export requires Windows x64 and the .NET 11 wasm-tools workload. Players use native WebAssembly with WebGPU or WebGL 2. Join Windows players in the same world in [Moatteul](https://moa.slogs.dev/play/).
 
 ![Duxel.Game cover illustration of a Windpost glider carrying mail through a golden ring toward a floating island](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/duxel-game.png)
 
@@ -19,7 +19,7 @@ Duxel.Game is a C# engine for 2D and 3D games on Windows and Linux. Use **Duxel 
 Install the .NET 11 SDK and a Vulkan driver. On Linux, use X11 or Xwayland, DejaVu fonts and, for sound, the PulseAudio client library (`libpulse0` on Ubuntu) and a compatible audio server. Install Game Studio once in a writable folder. The tool includes the editable scenes and C# starter projects.
 
 ```sh
-dotnet tool install Duxel.GameStudio --version 0.6.2 --tool-path ./.tools
+dotnet tool install Duxel.GameStudio --version 0.7.0 --tool-path ./.tools
 ./.tools/duxel-studio
 ```
 
@@ -96,7 +96,7 @@ For a blank 2D scene, select **Untitled** in **New scene** or use `Canvas` on th
 
 ## Run from this repository
 
-Install the .NET 11 SDK specified in `global.json` and open PowerShell at the root of your [checkout](https://github.com/dimohy/Duxel.Game). This branch uses Duxel 0.6.4. Follow the [local package setup](docs/film.md#prepare-the-source-build) if your feed does not have that version.
+Install the .NET 11 SDK specified in `global.json` and open PowerShell at the root of your [checkout](https://github.com/dimohy/Duxel.Game). This branch uses Duxel 0.7.0. Follow the [local package setup](docs/film.md#prepare-the-source-build) if your feed does not have that version.
 
 ```powershell
 dotnet run --project tools/Duxel.GameStudio -c Release
@@ -154,12 +154,12 @@ See the [Gallery guide](https://github.com/dimohy/Duxel/blob/main/docs/game.md#p
 
 | NuGet | Use it for |
 | --- | --- |
-| [Duxel.Game](https://www.nuget.org/packages/Duxel.Game/0.6.2) | Fixed-step simulation, recording and replay, gamepads, 2D physics, sound, sprites, cameras, 3D meshes and voxel worlds |
-| [Duxel.Game.Content](https://www.nuget.org/packages/Duxel.Game.Content/0.6.2) | C# scripts, play tests, editable YAML scenes, glTF 2.0 meshes and skeletal animation |
-| [Duxel.Scenes](https://www.nuget.org/packages/Duxel.Scenes/0.6.2) | Reusable scenes including the Moonlake race and the Windpost islands |
-| [Duxel.GameStudio](https://www.nuget.org/packages/Duxel.GameStudio/0.6.2) | .NET 11 editor, MCP server, player and NativeAOT export |
-| [Duxel.Game.Server](https://www.nuget.org/packages/Duxel.Game.Server/0.6.2) | A QUIC server per game, browser connections and persistent storage |
-| [Duxel.GameHost](https://www.nuget.org/packages/Duxel.GameHost/0.6.2) | Run a game module in the .NET 11 server host |
+| [Duxel.Game](https://www.nuget.org/packages/Duxel.Game/0.7.0) | Fixed-step simulation, recording and replay, gamepads, 2D physics, sound, sprites, cameras, 3D meshes and voxel worlds |
+| [Duxel.Game.Content](https://www.nuget.org/packages/Duxel.Game.Content/0.7.0) | C# scripts, play tests, editable YAML scenes, glTF 2.0 meshes and skeletal animation |
+| [Duxel.Scenes](https://www.nuget.org/packages/Duxel.Scenes/0.7.0) | Reusable scenes including the Moonlake race and the Windpost islands |
+| [Duxel.GameStudio](https://www.nuget.org/packages/Duxel.GameStudio/0.7.0) | .NET 11 editor, MCP server, player and NativeAOT export |
+| [Duxel.Game.Server](https://www.nuget.org/packages/Duxel.Game.Server/0.7.0) | A QUIC server per game, browser connections and persistent storage |
+| [Duxel.GameHost](https://www.nuget.org/packages/Duxel.GameHost/0.7.0) | Run a game module in the .NET 11 server host |
 
 Duxel.Game, Studio, GameHost and the samples require .NET 11 and use the net11.0 assets from Duxel. Reference `Duxel.Windows.App`, `Duxel.Linux.App` or both in a desktop game. The solution builds the game libraries under `src` and restores the Duxel hosts from NuGet. Light Trail uses the package versions pinned at the top of its file.
 
@@ -172,6 +172,12 @@ See the [C# guide](https://github.com/dimohy/Duxel.Game/blob/main/docs/runtime.m
 
 ## Version history
 
+- [0.7.0](https://github.com/dimohy/Duxel.Game/releases/tag/v0.7.0) uses Duxel 0.7.0 and spends less CPU time on repeated work.
+  - Studio no longer redraws the editor 60 times a second while a dialog waits for input. Dragging a node in Lantern Grove keeps the terrain layer instead of rebuilding it. An open project checks for a new preview every 400 ms and not in every frame.
+  - The audio mixer uses about one third less CPU time for mono sounds. Repeated meshes and long voxel rays also take less time. Audio samples, draw order and ray hits stay the same.
+  - The [game server](docs/server.md) sends small QUIC messages in one write and reuses one database iterator for the scans of a read. Backups read map pages in larger blocks while checking them.
+  - Film export converts video frames about twice as fast on CPUs with vector instructions. The watercolor finish takes about one third less time.
+  - Scene files use YamlDotNet 18.1.2, which fixes [CVE-2026-142212](https://github.com/advisories/GHSA-r5w3-c3gf-w53h).
 - [0.6.2](https://www.nuget.org/packages/Duxel.Game/0.6.2) uses Duxel 0.6.4. Rebuild a game with [dictation](docs/voice.md) enabled in Studio to reduce false captions from reverberating claps.
 - [0.6.1](https://www.nuget.org/packages/Duxel.Game/0.6.1) uses Duxel 0.6.3. The [film example](docs/film.md) packs animated GLB files. [Dictation](docs/voice.md) ignores isolated taps when waking the model and checks speech confidence before applying the lexicon.
 - [0.6.0](https://github.com/dimohy/Duxel.Game/releases/tag/v0.6.0) uses Duxel 0.6.1. In [film projects](docs/film.md), use `FilmCanvas.Cutout` to draw smooth contours with optional depth.
