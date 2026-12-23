@@ -129,7 +129,8 @@ public sealed class GameConnection : IAsyncDisposable
         if (_socket != null) return await _socket.CallAsync(command, body, ct);
         if (!Supported || _transport == null) throw new PlatformNotSupportedException();
         await using var stream = await _transport.OpenOutboundStreamAsync(QuicStreamType.Bidirectional, ct);
-        await GameWire.WriteAsync(stream, command, body, ct);
+        // Command 0 is the handshake with the profile key.
+        await GameWire.WriteAsync(stream, command, body, ct, secret: command == 0);
         stream.CompleteWrites();
         var (code, reply) = await GameWire.ReadAsync(stream, GameWire.MaxReply, ct);
         return code == 0 ? reply : throw new GameRequestException(Encoding.UTF8.GetString(reply));
