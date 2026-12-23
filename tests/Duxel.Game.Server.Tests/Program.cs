@@ -92,6 +92,7 @@ await using (var g = await Join("traffic", profile))
 await using (var lane = await g.OpenChannelAsync(2, stop.Token))
 {
     await SpeechTests.Verify(g, traffic);
+    await VoiceLinkTests.Verify(g, traffic);
     var download = g.RequestAsync(1, default, stop.Token).AsTask();
     await traffic.Started.Task.WaitAsync(stop.Token);
     var pulse = await lane.ExchangeAsync(new byte[] { 7 }, stop.Token);
@@ -140,6 +141,7 @@ using (var restart = new GameHost("one", new Stones(), Path.Combine(testRoot, "o
 internal sealed class TrafficGame : IServerGame
 {
     public int VoicePackets;
+    internal readonly System.Collections.Concurrent.ConcurrentQueue<byte[]> Uploads = new();
     internal readonly TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
     internal readonly TaskCompletionSource Continue = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly byte[] _snapshot = new byte[2097152];
@@ -150,6 +152,7 @@ internal sealed class TrafficGame : IServerGame
         if (command == 2) return body;
         if (command == 3)
         {
+            if (body.Length != 0) Uploads.Enqueue(body);
             if (body.Length == 0) await Task.Delay(40, ct);
             else if (body is not [0]) Interlocked.Increment(ref VoicePackets);
             return [];
