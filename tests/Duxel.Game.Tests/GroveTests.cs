@@ -61,6 +61,47 @@ internal static partial class Program
                 "render populated scene and select actor in world space");
         });
         GroveParticleTests();
+        GroveTerrainTests();
+    }
+
+    // A document edit replaces the preview game. Its terrain must keep the retained layers of the previous one.
+    private static void GroveTerrainTests()
+    {
+        const int width = 1440, height = 900;
+        var idle = new UiInputState(new(-20, -20), false, false, false, false, false, false, 0, 0, [], [], default, default);
+        (string Key, ulong Stamp, int Commands)[] Terrain(UiContext context, StudioScreen screen)
+        {
+            context.NewFrame(new(1f / 60, new(width, height), new(1, 1)), idle, new(0, 0, width, height), UiTextSettings.Default);
+            context.Render(screen);
+            using var data = context.GetDrawData();
+            return data.DrawLists.Where(x => x.StaticGeometryKey?.Contains("tile/") == true)
+                .Select(x => (x.StaticGeometryKey!, x.StaticGeometryStamp, x.Commands.Count))
+                .OrderBy(x => x.Item1, StringComparer.Ordinal).ToArray();
+        }
+
+        var editor = new SceneEditor(StudioScenes.New("Grove"));
+        using var context = Context();
+        using var screen = new StudioScreen(editor);
+        for (int i = 0; i < 3; i++) Terrain(context, screen);
+        var before = Terrain(context, screen);
+        var game = screen.Game;
+        for (int i = 0; i < 4; i++)
+        {
+            var pose = editor.Selected!.Transform;
+            editor.Replace(editor.Selected! with { Transform = pose with { Position = pose.Position + new Vector3(8, 4, 0) } });
+            Terrain(context, screen);
+        }
+        var after = Terrain(context, screen);
+        Check(!ReferenceEquals(game, screen.Game) && before.Length > 0 &&
+            before.All(x => x.Commands > 0) && before.SequenceEqual(after),
+            "Moving a node keeps the retained terrain geometry");
+
+        using var freshContext = Context();
+        using var fresh = new StudioScreen(new(editor.Document));
+        for (int i = 0; i < 3; i++) Terrain(freshContext, fresh);
+        var rebuilt = Terrain(freshContext, fresh);
+        // The stamp is a hash of the layer content. The key names the layer, so it differs in another editor.
+        Check(after.Select(x => (x.Stamp, x.Commands)).SequenceEqual(rebuilt.Select(x => (x.Stamp, x.Commands))), "Retained terrain equals the terrain of a new editor");
     }
 
     private static void GroveParticleTests()
