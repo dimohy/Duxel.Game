@@ -237,6 +237,6 @@ internal static class BlenderImport
             }).ToArray();
             return new { project = saved.Name, saved.Revision, input, destination = target, bytes, scene, model, plateKey, displays, suggested };
         }
-        finally { temp.Delete(true); }
+        finally { await temp.DeleteWhenReleasedAsync(); }
     }
 }

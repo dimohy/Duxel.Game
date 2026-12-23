@@ -21,7 +21,7 @@ internal static partial class PlayerCompiler
                     throw new BuildFailure([], $"The web player requires the .NET 11 SDK with wasm-tools. Found {sdk}.");
                 return new(sdk);
             }
-            finally { probe.Delete(true); }
+            finally { await probe.DeleteWhenReleasedAsync(); }
         }
     }
 }

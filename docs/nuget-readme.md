@@ -1,4 +1,4 @@
-# Duxel.Game 0.7.0
+# Duxel.Game 0.7.1
 
 Create C# games, test scenes and publish players with .NET 11. Use the [Studio guide](https://github.com/dimohy/Duxel.Game/blob/main/docs/studio.md), [examples](https://github.com/dimohy/Duxel.Game/tree/main/samples) or [한국어 안내](https://github.com/dimohy/Duxel.Game/blob/main/README.ko.md).
 
@@ -11,13 +11,13 @@ Create C# games, test scenes and publish players with .NET 11. Use the [Studio g
 
 Use [the film guide](https://github.com/dimohy/Duxel.Game/blob/main/docs/film.md) to render a frame, inspect a Blender rig and edit a soundtrack through Studio MCP. MP4 output uses Windows Media Foundation. A GLB or PNG sequence plays without Blender.
 
-Use Duxel 0.7.0 hosts with Duxel.Game 0.7.0. See [voice, effects and music](https://github.com/dimohy/Duxel.Game/blob/main/docs/voice.md) for Studio asset settings and server routing.
+Use Duxel 0.7.0 hosts with Duxel.Game 0.7.1. See [voice, effects and music](https://github.com/dimohy/Duxel.Game/blob/main/docs/voice.md) for Studio asset settings and server routing.
 
 ## Install a tool
 
 ```sh
-dotnet tool install Duxel.GameStudio --version 0.7.0 --tool-path ./.tools
-dotnet tool install Duxel.GameHost --version 0.7.0 --tool-path ./.tools
+dotnet tool install Duxel.GameStudio --version 0.7.1 --tool-path ./.tools
+dotnet tool install Duxel.GameHost --version 0.7.1 --tool-path ./.tools
 ```
 
 **Studio** creates and edits games, exposes [MCP tools](https://github.com/dimohy/Duxel.Game/blob/main/docs/agent-games.md) and publishes desktop NativeAOT or [native WebAssembly](https://github.com/dimohy/Duxel.Game/blob/main/docs/web.md). The web export preview uses Windows x64, SDK 11.0.101 and wasm-tools 11.0.1. Only the final web compilation uses the .NET 12 development NativeAOT toolchain.

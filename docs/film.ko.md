@@ -2,7 +2,7 @@
 
 [English](film.md) · [Studio와 MCP](agent-games.ko.md) · [영상 예제](../samples/Duxel.Film)
 
-Studio 0.7.0에는 걸음을 편집할 수 있는 10초짜리 영상과 Blender 인물 모델, 반복 재생할 수 있는 풍경 세 편이 들어 있습니다. MCP로 편집하려면 `Duxel.GameStudio` 0.7.0을 설치하세요. 아래 예제는 저장소에 포함된 자료를 사용합니다.
+Studio 0.7.1에는 걸음을 편집할 수 있는 10초짜리 영상과 Blender 인물 모델, 반복 재생할 수 있는 풍경 세 편이 들어 있습니다. MCP로 편집하려면 `Duxel.GameStudio` 0.7.1을 설치하세요. 아래 예제는 저장소에 포함된 자료를 사용합니다.
 
 ## 소스 빌드 준비하기
 
@@ -184,7 +184,7 @@ dotnet run --project samples/Duxel.Film -c Release -- loop "$out/lakes" Daybreak
 
 ## 그리기 기능 다시 쓰기
 
-Studio 0.7.0에서는 [FilmCanvas.Cutout](../src/Duxel.Game/Film/FilmCanvas.Cutouts.cs)으로 종이를 뒤에서 앞으로 한 겹씩 그립니다. 깊이는 가장 가까운 면을 0, 배경을 1로 지정합니다. 한 픽셀의 절반 이상을 덮으면 깊이값을 기록합니다. 바탕의 깊이를 유지할 잉크 선에는 `null`을 지정하세요. 모두 그린 뒤 같은 표면에 [UiRelief.Shade](https://github.com/dimohy/Duxel/blob/v0.7.0/src/Duxel.Core/UiRelief.cs)를 호출해 그림자를 드리웁니다. 그림자가 뻗는 방향과 거리는 픽셀 단위 벡터로 지정합니다. 동시에 그리는 렌더러마다 `UiRelief` 인스턴스를 하나씩 만들어 재사용하세요.
+Studio 0.7.1에서는 [FilmCanvas.Cutout](../src/Duxel.Game/Film/FilmCanvas.Cutouts.cs)으로 종이를 뒤에서 앞으로 한 겹씩 그립니다. 깊이는 가장 가까운 면을 0, 배경을 1로 지정합니다. 한 픽셀의 절반 이상을 덮으면 깊이값을 기록합니다. 바탕의 깊이를 유지할 잉크 선에는 `null`을 지정하세요. 모두 그린 뒤 같은 표면에 [UiRelief.Shade](https://github.com/dimohy/Duxel/blob/v0.7.0/src/Duxel.Core/UiRelief.cs)를 호출해 그림자를 드리웁니다. 그림자가 뻗는 방향과 거리는 픽셀 단위 벡터로 지정합니다. 동시에 그리는 렌더러마다 `UiRelief` 인스턴스를 하나씩 만들어 재사용하세요.
 
 | 작업 | 시작할 코드 |
 | --- | --- |

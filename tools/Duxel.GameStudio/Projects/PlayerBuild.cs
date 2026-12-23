@@ -118,7 +118,7 @@ internal static partial class PlayerCompiler
             ProjectIO.PublishDirectory(dir, destination, token, () => workspace.Read(files.Name, baseRevision ?? files.Revision));
             return Result(false);
         }
-        finally { if (Directory.Exists(temp.FullName)) temp.Delete(true); }
+        finally { if (Directory.Exists(temp.FullName)) await temp.DeleteWhenReleasedAsync(); }
     }
 
     private static void CheckBuild(string dir, (int Code, string Output) result)
@@ -249,7 +249,7 @@ internal static partial class PlayerCompiler
             if (baseRevision == null) ProjectSession.RememberFrame(workspace, files, runResult);
             return runResult;
         }
-        finally { run.Delete(true); }
+        finally { await run.DeleteWhenReleasedAsync(); }
     }
 
     private static string Hash(string path)
