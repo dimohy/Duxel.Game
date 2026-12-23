@@ -36,8 +36,8 @@ https://github.com/StbSharp/StbImageSharp/blob/125af70cb557033f2c46aec8e82eaaf72
 System.IO.Hashing 10.0.13
 https://github.com/dotnet/dotnet/blob/4099f83977f4d29604a9aeb971fb0a7bc1d5f699/LICENSE.TXT
 
-YamlDotNet 16.3.0
-https://github.com/aaubry/YamlDotNet/tree/ae480660f4fb26f3eb0b41c1d1fcf21c0e9d9e73
+YamlDotNet 18.1.2
+https://github.com/aaubry/YamlDotNet/tree/96e95091cd4f554fe0e6b5adfdd78032aed87272
 
 ModelContextProtocol.Core 2.4.1
 https://github.com/modelcontextprotocol/csharp-sdk/tree/668a3f817e379f3b74353328ea75b9ac476c56eb
