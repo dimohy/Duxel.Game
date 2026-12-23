@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using Duxel.Core;
 using static System.MathF;
 
@@ -96,18 +97,20 @@ public sealed class FilmWatercolor
         }
     }
 
-    private static Vector3 Sample(UiSurfaceView image, int x, int y)
+    // UiSurfaceView.Colors rebuilds its span on every read, so callers read it once per row.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector3 Sample(ReadOnlySpan<UiColor> pixels, int w, int h, int x, int y)
     {
-        var color = image.Colors[Math.Clamp(y, 0, image.Height - 1) * image.Width + Math.Clamp(x, 0, image.Width - 1)].Rgba;
+        var color = pixels[Math.Clamp(y, 0, h - 1) * w + Math.Clamp(x, 0, w - 1)].Rgba;
         return new Vector3(color & 255, color >> 8 & 255, color >> 16 & 255) * (1f / 255);
     }
 
-    private static Vector3 Tap(UiSurfaceView image, Vector2 p)
+    private static Vector3 Tap(ReadOnlySpan<UiColor> pixels, int w, int h, Vector2 p)
     {
         int x = (int)Floor(p.X), y = (int)Floor(p.Y);
         float u = p.X - x, v = p.Y - y;
-        return Vector3.Lerp(Vector3.Lerp(Sample(image, x, y), Sample(image, x + 1, y), u),
-            Vector3.Lerp(Sample(image, x, y + 1), Sample(image, x + 1, y + 1), u), v);
+        return Vector3.Lerp(Vector3.Lerp(Sample(pixels, w, h, x, y), Sample(pixels, w, h, x + 1, y), u),
+            Vector3.Lerp(Sample(pixels, w, h, x, y + 1), Sample(pixels, w, h, x + 1, y + 1), u), v);
     }
 
     private static float Tone(float c) => c <= .84f ? c : 1 - .16f * Exp(-6.25f * (c - .84f));
@@ -116,9 +119,11 @@ public sealed class FilmWatercolor
     public void Finish(UiSurfaceView image, UiSurfaceView unused, double seconds, float mix, int y,
         Span<UiColor> colors, Span<float> depth)
     {
-        image.Depth.Slice(y * image.Width, image.Width).CopyTo(depth);
-        float scale = Math.Min(image.Width, image.Height) / 1080f, t = (float)seconds * .115f;
-        float v = (y + .5f) / image.Height;
+        int w = image.Width, h = image.Height;
+        var pixels = image.Colors;
+        image.Depth.Slice(y * w, w).CopyTo(depth);
+        float scale = Math.Min(w, h) / 1080f, t = (float)seconds * .115f;
+        float v = (y + .5f) / h;
         Vector3 luma = new(.254f, .666f, .08f);
         for (int x = 0; x < colors.Length; ++x)
         {
@@ -129,11 +134,11 @@ public sealed class FilmWatercolor
             var q = new Vector2(x, y) + spread * (Pigment * scale);
             var along = Vector2.Normalize(new Vector2(1 + .87f * flow.X, 1.7f * (flow.Y + eddy.X) + .25f)) * scale;
             var side = new Vector2(along.Y, -along.X);
-            var color = Tap(image, q);
-            var fine = (Tap(image, q + along * 1.3f) + Tap(image, q - along * 1.3f) +
-                Tap(image, q + side * .87f) + Tap(image, q - side * .87f)) * .25f;
-            var coarse = (Tap(image, q + along * 3.6f) + Tap(image, q - along * 3.6f) +
-                Tap(image, q + side * 2.3f) + Tap(image, q - side * 2.3f)) * .25f;
+            var color = Tap(pixels, w, h, q);
+            var fine = (Tap(pixels, w, h, q + along * 1.3f) + Tap(pixels, w, h, q - along * 1.3f) +
+                Tap(pixels, w, h, q + side * .87f) + Tap(pixels, w, h, q - side * .87f)) * .25f;
+            var coarse = (Tap(pixels, w, h, q + along * 3.6f) + Tap(pixels, w, h, q - along * 3.6f) +
+                Tap(pixels, w, h, q + side * 2.3f) + Tap(pixels, w, h, q - side * 2.3f)) * .25f;
             float contour = Abs(Vector3.Dot(coarse - color, luma));
             color = color * .54f + fine * .36f + coarse * .1f;
             var haze = Vector3.Zero;
@@ -141,7 +146,7 @@ public sealed class FilmWatercolor
             foreach (var delta in Halo)
             {
                 var pos = q + new Vector2(delta.X * cos - delta.Y * sin, delta.Y * cos + delta.X * sin) * scale;
-                var s = Sample(image, (int)pos.X, (int)pos.Y);
+                var s = Sample(pixels, w, h, (int)pos.X, (int)pos.Y);
                 haze += s * s * s;
             }
             float tide = flow.Y * .096f + eddy.X * .06f + dye.X * .043f + fiber.Y * .041f + fringe.X * .028f;
