@@ -85,6 +85,7 @@ internal static partial class Program
         {
             AudioTests(dir.FullName, args.Contains("--audio"));
             StudioTests(dir.FullName);
+            StudioDialogTests(dir.FullName);
             ProjectEditorTests(dir.FullName);
             ProjectPollTests(dir.FullName);
         }

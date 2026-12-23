@@ -7,7 +7,7 @@ using Duxel.GameStudio;
 
 internal static partial class Program
 {
-    private sealed class TestProject(string path) : IStudioProject
+    private class TestProject(string path) : IStudioProject
     {
         public string ScenePath => path;
         public string Revision { get; set; } = "version1";

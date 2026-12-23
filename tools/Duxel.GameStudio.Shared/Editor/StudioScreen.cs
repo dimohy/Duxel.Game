@@ -230,10 +230,12 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
         {
             DrawFilm(screen, film);
             if (_dialog != null) Dialog(screen);
+            TrackDialog();
             _unsaved = Editor.Modified || ScriptModified;
             if (!ui.IsPresentationPass) return;
             PresentedFrames++;
-            if (_click || _down || _dialog != null) ui.RequestFrameAt(now + 1d / 60);
+            if (_click || _down || _dialogFrame) ui.RequestFrameAt(now + 1d / 60);
+            _dialogFrame = false;
             AfterFrame?.Invoke(this);
             return;
         }
@@ -291,6 +293,7 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
             if (size.X >= 500) Label(new(size.X * .6f, bottom, size.X * .4f - 16, foot), info, Muted, 12, UiItemHorizontalAlign.Right);
         }
         if (_dialog != null) Dialog(screen);
+        TrackDialog();
         _unsaved = Editor.Modified || ScriptModified;
         if (!ui.IsPresentationPass) return;
         if (!_playerOnly)
@@ -300,8 +303,9 @@ public sealed partial class StudioScreen : UiScreen, IDisposable
         if ((Playing && !Paused && !_session!.Finished) || _animate || _down || _ui.IsMouseDown(1))
             ui.RequestFrameAt(now + 1d / 120);
         else if (Playing && ReadGamepad != null) ui.RequestFrameAt(now + 1d / 30);
-        if (_click || _ui.IsMouseReleased(0) || _ui.GetMouseWheel() != 0 || _dialog != null || !ReferenceEquals(_loaded, Editor.Document))
+        if (_click || _ui.IsMouseReleased(0) || _ui.GetMouseWheel() != 0 || _dialogFrame || !ReferenceEquals(_loaded, Editor.Document))
             ui.RequestFrameAt(now + 1d / 60);
+        _dialogFrame = false;
         AfterFrame?.Invoke(this);
     }
 
