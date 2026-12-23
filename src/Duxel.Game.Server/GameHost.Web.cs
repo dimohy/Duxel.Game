@@ -8,6 +8,7 @@ namespace Duxel.Game.Server;
 public sealed partial class GameHost
 {
     private readonly SemaphoreSlim _webClients = new(512, 512);
+    internal TimeSpan WebIdle { get; set; } = TimeSpan.FromSeconds(90);
 
     /// <summary>Opt in on the loopback service listener, behind a TLS reverse proxy.
     /// Pass the exact public page origin including any non-default port.</summary>
@@ -69,6 +70,7 @@ public sealed partial class GameHost
 
         var handlers = new Dictionary<uint, Task>();
         using var writer = new SemaphoreSlim(1, 1);
+        using var idle = CancellationTokenSource.CreateLinkedTokenSource(ct);
         try
         {
             await SocketWire.SendAsync(socket, first.Id, 0, ReadOnlyMemory<byte>.Empty, hello.Token);
@@ -77,9 +79,10 @@ public sealed partial class GameHost
                 // A reply can be visible at the peer just before its sender task completes.
                 // Apply back pressure here instead of disconnecting a full but healthy client.
                 if (handlers.Count >= GameWire.MaxStreams) await Task.WhenAny(handlers.Values);
-                using var idle = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                idle.CancelAfter(TimeSpan.FromSeconds(90));
+                idle.CancelAfter(WebIdle);
                 var (id, code, body) = await SocketWire.ReadAsync(socket, GameWire.MaxRequest, idle.Token);
+                // Waiting for a handler above does not count as a silent client.
+                idle.CancelAfter(Timeout.InfiniteTimeSpan);
                 foreach (var entry in handlers)
                     if (entry.Value.IsCompleted)
                     {

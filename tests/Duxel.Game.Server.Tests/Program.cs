@@ -30,6 +30,7 @@ catch (InvalidOperationException ex) when (ex.Message.Contains("ServerGameModule
 Console.WriteLine("PASS explicit module registration, duplicate rejection, missing factory and independent loads");
 StorageTests.Verify(Path.Combine(testRoot, "storage"));
 ScanTests.Verify(Path.Combine(testRoot, "scans"));
+await WebPlayerTests.VerifyIdle(Path.Combine(testRoot, "idle"));
 using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(25));
 using var key = RSA.Create(2048);
 var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
