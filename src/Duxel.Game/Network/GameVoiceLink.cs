@@ -73,6 +73,8 @@ internal sealed class GameVoiceLink
     {
         GameChannel? channel = null;
         long last = 0;
+        // Each exchange finishes before the next upload is written.
+        var body = new byte[(VoiceWire.PacketLimit + 1) * VoiceWire.UploadLimit];
         try
         {
             while (await _outbox.Reader.WaitToReadAsync(ct).ConfigureAwait(false))
@@ -85,7 +87,6 @@ internal sealed class GameVoiceLink
                 }
                 int generation = Volatile.Read(ref _generation);
                 int used = 0, count = 0;
-                var body = new byte[(VoiceWire.PacketLimit + 1) * VoiceWire.UploadLimit];
                 while (count < VoiceWire.UploadLimit && _outbox.Reader.TryRead(out var item))
                 {
                     if (item.Bytes.Length == 0) { used = 1; body[0] = 0; break; }
