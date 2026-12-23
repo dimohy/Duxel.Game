@@ -2,7 +2,7 @@
 
 [한국어](server.ko.md) · [Studio games](agent-games.md) · [Repository](../README.md)
 
-The .NET 11 [Duxel.GameHost](../tools/Duxel.GameHost/Program.cs) runs one game per process. It owns QUIC and optional WebSocket connections, player identities, storage and backup. A [game module](../src/Duxel.Game.Server/GameHost.cs) defines game rules, data formats and optional HTTP services. Run these examples from the 0.6.2 checkout.
+The .NET 11 [Duxel.GameHost](../tools/Duxel.GameHost/Program.cs) runs one game per process. It owns QUIC and optional WebSocket connections, player identities, storage and backup. A [game module](../src/Duxel.Game.Server/GameHost.cs) defines game rules, data formats and optional HTTP services. Run these examples from the 0.7.0 checkout.
 
 ## Start a match
 
@@ -21,11 +21,11 @@ stone_host --data ./artifacts/one --bind 127.0.0.1 --port 32781 --services 32782
   --cert /path/to/server.pem --key /path/to/private.key
 ```
 
-Install with `dotnet tool install Duxel.GameHost --version 0.6.2 --tool-path ./.tools` to use `./.tools/duxel-gamehost` with the same options. IDs contain 1–40 lowercase ASCII letters, digits or hyphens. Keep the module's dependencies and its .deps.json together. Native dependencies must match the server OS and architecture. Third-party modules have the server process's permissions.
+Install with `dotnet tool install Duxel.GameHost --version 0.7.0 --tool-path ./.tools` to use `./.tools/duxel-gamehost` with the same options. IDs contain 1–40 lowercase ASCII letters, digits or hyphens. Keep the module's dependencies and its .deps.json together. Native dependencies must match the server OS and architecture. Third-party modules have the server process's permissions.
 
 ### Register a game module
 
-Reference `Duxel.Game.Server` 0.6.2 from a .NET 11 project and implement `IServerGame`. Starting in 0.5.0, [register one factory](../src/Duxel.Game.Server/ServerGameModule.cs) in a module initializer. To upgrade a previous module, replace `MyGame` with the implementation from your module and rebuild. The host calls the factory directly. Missing or duplicate registrations stop startup.
+Reference `Duxel.Game.Server` 0.7.0 from a .NET 11 project and implement `IServerGame`. Starting in 0.5.0, [register one factory](../src/Duxel.Game.Server/ServerGameModule.cs) in a module initializer. To upgrade a previous module, replace `MyGame` with the implementation from your module and rebuild. The host calls the factory directly. Missing or duplicate registrations stop startup.
 
 ```csharp
 using Duxel.Game.Server;

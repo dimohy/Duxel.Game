@@ -2,11 +2,11 @@
 
 [한국어](film.ko.md) · [Studio and MCP](agent-games.md) · [Film sample](../samples/Duxel.Film)
 
-Studio 0.6.2 includes an editable ten-second walk, a Blender character and three looping landscapes. Install `Duxel.GameStudio` 0.6.2 for the MCP commands. The examples below also use the assets in this checkout.
+Studio 0.7.0 includes an editable ten-second walk, a Blender character and three looping landscapes. Install `Duxel.GameStudio` 0.7.0 for the MCP commands. The examples below also use the assets in this checkout.
 
 ## Prepare the source build
 
-Use the .NET 11 SDK selected by `global.json`. Run PowerShell from the Duxel.Game root. If Duxel 0.6.4 is unavailable from your package sources, set `$duxel` to the existing Duxel 0.6.4 source folder and build the local packages once. Keep this shell open for the commands below. Use a fresh package cache when testing different local builds with the same version.
+Use the .NET 11 SDK selected by `global.json`. Run PowerShell from the Duxel.Game root. If Duxel 0.7.0 is unavailable from your package sources, set `$duxel` to the existing Duxel 0.7.0 source folder and build the local packages once. Keep this shell open for the commands below. Use a fresh package cache when testing different local builds with the same version.
 
 ```powershell
 $duxel = (Resolve-Path ../Duxel).Path
@@ -184,7 +184,7 @@ Choose `Moonlight`, `Daybreak` or `Morning`. Omit the name to render all three. 
 
 ## Reuse the rendering code
 
-In Studio 0.6.2, draw paper layers back to front with [FilmCanvas.Cutout](../src/Duxel.Game/Film/FilmCanvas.Cutouts.cs). Use 0 for the nearest sheet and 1 for the background. Coverage of at least half a pixel writes depth. Use `null` for ink that should keep the underlying depth. After drawing, call [UiRelief.Shade](https://github.com/dimohy/Duxel/blob/v0.6.4/src/Duxel.Core/UiRelief.cs) on the same surface for shadows. The cast vector is in pixels. Reuse one `UiRelief` per concurrent renderer.
+In Studio 0.7.0, draw paper layers back to front with [FilmCanvas.Cutout](../src/Duxel.Game/Film/FilmCanvas.Cutouts.cs). Use 0 for the nearest sheet and 1 for the background. Coverage of at least half a pixel writes depth. Use `null` for ink that should keep the underlying depth. After drawing, call [UiRelief.Shade](https://github.com/dimohy/Duxel/blob/v0.7.0/src/Duxel.Core/UiRelief.cs) on the same surface for shadows. The cast vector is in pixels. Reuse one `UiRelief` per concurrent renderer.
 
 | Task | Entry point |
 | --- | --- |
