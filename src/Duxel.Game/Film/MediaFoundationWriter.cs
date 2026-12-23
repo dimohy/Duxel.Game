@@ -178,7 +178,7 @@ internal sealed unsafe partial class MediaFoundationWriter : IDisposable
             buffer->Lock(&bytes, null, null);
             try
             {
-                if (!pixels.IsEmpty) ToNv12(pixels, new Span<byte>(bytes, size), _format.Width, _format.Height);
+                if (!pixels.IsEmpty) Nv12.Convert(pixels, new Span<byte>(bytes, size), _format.Width, _format.Height);
                 else
                 {
                     var pcm = new Span<short>(bytes, stereo.Length);
@@ -198,32 +198,6 @@ internal sealed unsafe partial class MediaFoundationWriter : IDisposable
         {
             if (sample != null) sample->Release();
             if (buffer != null) buffer->Release();
-        }
-    }
-
-    // BT.709 limited-range Y' (16..235), followed by interleaved Cb/Cr (16..240) averaged over 2x2 pixels.
-    private static void ToNv12(ReadOnlySpan<byte> rgba, Span<byte> nv12, int width, int height)
-    {
-        int uv = width * height;
-        for (int y = 0; y < height; y += 2)
-        for (int x = 0; x < width; x += 2)
-        {
-            int r = 0, g = 0, b = 0;
-            for (int row = 0; row < 2; ++row)
-            {
-                int top = (y + row) * width + x;
-                for (int j = top; j < top + 2; ++j)
-                {
-                    int i = j * 4;
-                    int red = rgba[i], green = rgba[i + 1], blue = rgba[i + 2];
-                    nv12[j] = (byte)(16 + ((11966 * red + 40254 * green + 4064 * blue + 32768) >> 16));
-                    r += red;
-                    g += green;
-                    b += blue;
-                }
-            }
-            nv12[uv++] = (byte)(128 + ((-6596 * r - 22189 * g + 28785 * b + 131072) >> 18));
-            nv12[uv++] = (byte)(128 + ((28785 * r - 26145 * g - 2640 * b + 131072) >> 18));
         }
     }
 

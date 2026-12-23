@@ -16,6 +16,7 @@ internal static partial class Program
         FilmSurfaceTests();
         FilmPaintingTests();
         FilmFinishTests();
+        Nv12Tests();
         FilmContourTests();
         FilmMotionTests();
         FilmDiagramTests();
