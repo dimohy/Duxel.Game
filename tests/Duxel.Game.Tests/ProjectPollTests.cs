@@ -1,0 +1,75 @@
+using System.Runtime.ExceptionServices;
+using System.Text.Json;
+using Duxel.GameStudio;
+
+internal static partial class Program
+{
+    private static void ProjectPollTests(string output)
+    {
+        string workspace = Path.Combine(output, "poll");
+        var browser = (IStudioProjects)Activator.CreateInstance(System.Reflection.Assembly.Load("Duxel.GameStudio")
+            .GetType("Duxel.GameStudio.Projects.ProjectBrowser", true)!, true)!;
+        using (var project = browser.Open(Path.Combine(workspace, "Idle"), "blank")!)
+        {
+            int thrown = 0, thread = Environment.CurrentManagedThreadId;
+            void Count(object? sender, FirstChanceExceptionEventArgs e)
+            {
+                if (Environment.CurrentManagedThreadId == thread) thrown++;
+            }
+            project.Poll();
+            // A late file event can still reload the project, which probes a few optional folders.
+            AppDomain.CurrentDomain.FirstChanceException += Count;
+            try
+            {
+                for (int i = 0; i < 100; i++)
+                {
+                    project.Poll();
+                    Thread.Sleep(5);
+                }
+            }
+            finally { AppDomain.CurrentDomain.FirstChanceException -= Count; }
+            Check(project.Frame == null && project.TakeMessage() == null && thrown < 25,
+                $"Polling a project without a captured frame does not throw every time ({thrown} in 100 polls)");
+        }
+
+        using (var project = browser.Open(Path.Combine(workspace, "Still"), "film")!)
+        {
+            string record = Path.Combine(workspace, ".duxel", "Still.preview.json");
+            void Write(long tick) => File.WriteAllBytes(record, JsonSerializer.SerializeToUtf8Bytes(
+                new StudioProjectFrame("Still-1.png", project.Revision, "Managed", true, tick, 1, ["ticks  1"])));
+            bool Within(int milliseconds, Func<bool> done)
+            {
+                long end = Environment.TickCount64 + milliseconds;
+                while (Environment.TickCount64 < end)
+                {
+                    project.Poll();
+                    if (done()) return true;
+                    Thread.Sleep(5);
+                }
+                return false;
+            }
+
+            Write(3);
+            Check(Within(5000, () => project.Frame is { Tick: 3 }) && project.Frame!.Image.EndsWith("Still-1.png", StringComparison.Ordinal),
+                "A frame captured by another process appears without a project change");
+            Write(4);
+            File.SetLastWriteTimeUtc(record, DateTime.UtcNow.AddMinutes(1));
+            Check(Within(5000, () => project.Frame is { Tick: 4 }), "A newer capture replaces the frame");
+            File.WriteAllText(record, "{}");
+            File.SetLastWriteTimeUtc(record, DateTime.UtcNow.AddMinutes(2));
+            (string Message, bool Error)? message = null;
+            Check(Within(5000, () => (message = project.TakeMessage()) != null) && message!.Value.Error &&
+                message.Value.Message == "Invalid preview record.", "An invalid record is still reported");
+            File.Delete(record);
+            Check(Within(5000, () => project.Frame == null), "Deleting the record removes the frame");
+
+            // The previous poll has just started the wait. A completed operation must not wait for it.
+            Write(9);
+            ((IStudioFilmProject)project).StartFilm(StudioFilmAction.Bake, 0);
+            Check(SpinWait.SpinUntil(() => { project.Poll(); return !project.Busy; }, 30000), "The operation completes");
+            project.Poll();
+            Check(project.Frame is { Tick: 9 }, "A completed operation shows its capture at once");
+        }
+        Directory.Delete(workspace, true);
+    }
+}

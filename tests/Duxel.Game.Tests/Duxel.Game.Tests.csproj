@@ -9,6 +9,7 @@
     <None Include="../../tools/Duxel.GameStudio/Assets/Studio.ico" Link="Studio.ico" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../samples/Duxel.Film/Assets/Wayfarer.glb" Link="Wayfarer.glb" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../tools/Duxel.GameStudio.Shared/Duxel.GameStudio.Shared.csproj" />
+    <ProjectReference Include="../../tools/Duxel.GameStudio/Duxel.GameStudio.csproj" />
     <ProjectReference Include="../../src/Duxel.Game/Duxel.Game.csproj" />
     <ProjectReference Include="../../src/Duxel.Game.Content/Duxel.Game.Content.csproj" />
     <ProjectReference Include="../../src/Duxel.Scenes/Duxel.Scenes.csproj" />

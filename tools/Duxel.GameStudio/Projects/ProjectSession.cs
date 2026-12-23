@@ -15,6 +15,7 @@ internal sealed partial class ProjectSession : IStudioFilmProject
     private Task<string>? _action;
     private WebPreview? _preview;
     private DateTime _last;
+    private long _nextFrameCheck;
     private int _changed = 1;
     private (string, bool)? _message;
 
@@ -64,7 +65,9 @@ internal sealed partial class ProjectSession : IStudioFilmProject
     }
 
     private static string FramePath(StudioWorkspace workspace, string project) =>
-        StudioWorkspace.Child(workspace.Output, project + ".preview.json");
+        StudioWorkspace.Child(workspace.Output, FrameName(project));
+
+    private static string FrameName(string project) => project + ".preview.json";
 
     public void Poll()
     {
@@ -73,6 +76,7 @@ internal sealed partial class ProjectSession : IStudioFilmProject
             if (_action is { IsCompleted: true } finished)
             {
                 _action = null;
+                _nextFrameCheck = 0;
                 bool wasFilm = _filmCancel != null;
                 if (wasFilm)
                 {
@@ -86,6 +90,7 @@ internal sealed partial class ProjectSession : IStudioFilmProject
             }
             if (Interlocked.Exchange(ref _changed, 0) != 0)
             {
+                _nextFrameCheck = 0;
                 var current = _workspace.Read(_project);
                 if (Revision != "" && Revision != current.Revision)
                     _message = ("Project changed. Reload to update scene nodes from disk.", false);
@@ -98,8 +103,14 @@ internal sealed partial class ProjectSession : IStudioFilmProject
                     .Select(p => p["Scripts/".Length..]).Order(StringComparer.Ordinal).ToArray();
             }
             RefreshFilmOutput();
+            // Another process can also write this record. Look for it at the same rate as a film render,
+            // not on every presented frame.
+            long now = Environment.TickCount64;
+            if (now < _nextFrameCheck) return;
+            _nextFrameCheck = now + 400;
+            // Most projects have no record yet. Test for it first, because the link check throws on a missing file.
+            if (!File.Exists(Path.Combine(_workspace.Output, FrameName(_project)))) { Frame = null; _last = default; return; }
             string path = FramePath(_workspace, _project);
-            if (!File.Exists(path)) { Frame = null; _last = default; return; }
             var stamp = File.GetLastWriteTimeUtc(path);
             if (stamp == _last) return;
             _last = stamp;

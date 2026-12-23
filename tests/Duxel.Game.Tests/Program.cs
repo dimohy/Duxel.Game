@@ -86,6 +86,7 @@ internal static partial class Program
             AudioTests(dir.FullName, args.Contains("--audio"));
             StudioTests(dir.FullName);
             ProjectEditorTests(dir.FullName);
+            ProjectPollTests(dir.FullName);
         }
         finally { if (!dir.EnumerateFileSystemInfos().Any()) dir.Delete(); }
         if (args.Contains("--graphics"))
