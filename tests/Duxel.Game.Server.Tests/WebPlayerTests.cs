@@ -9,6 +9,63 @@ using Microsoft.Extensions.Logging;
 
 internal static class WebPlayerTests
 {
+    private sealed class IdleGame : IServerGame
+    {
+        public readonly TaskCompletionSource Continue = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public readonly TaskCompletionSource<long> Left = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public int Waiting;
+        public string Kind => "idle";
+        public void Configure(GameInstance instance, IServiceCollection services) { }
+        public void Disconnected(GamePlayer player) => Left.TrySetResult(Environment.TickCount64);
+        public async ValueTask<byte[]> HandleAsync(GamePlayer player, byte command, byte[] body, CancellationToken ct)
+        {
+            if (command != 1) return body;
+            Interlocked.Increment(ref Waiting);
+            await Continue.Task.WaitAsync(ct);
+            return body;
+        }
+    }
+
+    // Shorten the limit for silent browsers. It restarts with every message and excludes busy handlers.
+    public static async Task VerifyIdle(string directory)
+    {
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var game = new IdleGame();
+        using var host = new GameHost("idle", game, directory, new ServiceCollection(), create: true);
+        var limit = TimeSpan.FromSeconds(2);
+        typeof(GameHost).GetProperty("WebIdle", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .SetValue(host, limit);
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        var origin = new Uri($"http://127.0.0.1:{port}");
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Logging.ClearProviders();
+        builder.WebHost.UseUrls(origin.ToString());
+        await using var app = builder.Build();
+        host.MapWebPlayers(app, origin);
+        await app.StartAsync(stop.Token);
+        await using var web = await GameConnection.ConnectWebSocketAsync(new($"ws://127.0.0.1:{port}/games/idle/socket"), "idle",
+            GameProfile.Create(), ct: stop.Token);
+        for (byte i = 0; i < 6; i++)
+        {
+            if ((await web.RequestAsync(2, new byte[] { i }, stop.Token))[0] != i) throw new Exception("Idle echo");
+            await Task.Delay(500, stop.Token);
+        }
+        var busy = Enumerable.Range(0, 16).Select(i => web.RequestAsync(1, new byte[] { (byte)i }, stop.Token).AsTask()).ToArray();
+        while (Volatile.Read(ref game.Waiting) < busy.Length) await Task.Delay(10, stop.Token);
+        await Task.Delay(limit + TimeSpan.FromSeconds(1), stop.Token);
+        game.Continue.SetResult();
+        await Task.WhenAll(busy);
+        long last = Environment.TickCount64;
+        if ((await web.RequestAsync(2, new byte[] { 9 }, stop.Token))[0] != 9) throw new Exception("Disconnected while handlers were busy");
+        long left = await game.Left.Task.WaitAsync(stop.Token);
+        if (left - last < limit.TotalMilliseconds - 50) throw new Exception("Disconnected before the idle limit");
+        await app.StopAsync(stop.Token);
+        Console.WriteLine($"PASS browser idle limit restarts per message, excludes busy handlers and ends a silent session after {left - last} ms");
+    }
+
     public static async Task Verify(GameHost stones, GameProfile profile, string directory, CancellationToken ct)
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);
