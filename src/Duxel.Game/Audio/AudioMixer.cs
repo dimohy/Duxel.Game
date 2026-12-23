@@ -121,32 +121,68 @@ public sealed class AudioMixer
         lock (_gate)
         {
             if (_paused) return;
+            bool active = false;
             foreach (ref var v in _voices.AsSpan())
             {
                 if (v.Clip is not { } clip) continue;
+                active = true;
                 var samples = clip.Samples;
                 int channels = clip.Channels, frames = clip.Frames;
                 float gain = _master * (v.Bus == AudioBus.Music ? _music : _effects);
-                for (int i = 0; i < destination.Length; i += 2)
+                // Keep the per-frame state out of the voice array. The gains are constant once a ramp has finished.
+                double position = v.Position, step = v.Step;
+                float left = v.Left, right = v.Right;
+                int ramp = v.Ramp;
+                bool loop = v.Loop, ended = false;
+                for (int i = 0; i < destination.Length && !ended;)
                 {
-                    if (v.Ramp > 0)
+                    int end = destination.Length;
+                    if (ramp > 0)
                     {
-                        v.Left += (v.TargetLeft - v.Left) / v.Ramp;
-                        v.Right += (v.TargetRight - v.Right) / v.Ramp;
-                        --v.Ramp;
+                        left += (v.TargetLeft - left) / ramp;
+                        right += (v.TargetRight - right) / ramp;
+                        --ramp;
+                        end = i + 2;
                     }
-                    int frame = (int)v.Position;
-                    int next = frame + 1 == frames ? v.Loop ? 0 : frame : frame + 1;
-                    int a = frame * channels, b = next * channels, r = channels - 1;
-                    float t = (float)(v.Position - frame);
-                    destination[i] += (samples[a] * (1 - t) + samples[b] * t) * (gain * v.Left);
-                    destination[i + 1] += (samples[a + r] * (1 - t) + samples[b + r] * t) * (gain * v.Right);
-                    v.Position += v.Step;
-                    if (v.Position < frames) continue;
-                    if (!v.Loop) { v = default; break; }
-                    v.Position %= frames;
+                    float gainLeft = gain * left, gainRight = gain * right;
+                    for (; i < end; i += 2)
+                    {
+                        int frame = (int)position;
+                        int next = frame + 1 == frames ? loop ? 0 : frame : frame + 1;
+                        float t = (float)(position - frame);
+                        if (channels == 1)
+                        {
+                            float sample = samples[frame] * (1 - t) + samples[next] * t;
+                            destination[i] += sample * gainLeft;
+                            destination[i + 1] += sample * gainRight;
+                        }
+                        else
+                        {
+                            int a = frame * 2, b = next * 2;
+                            destination[i] += (samples[a] * (1 - t) + samples[b] * t) * gainLeft;
+                            destination[i + 1] += (samples[a + 1] * (1 - t) + samples[b + 1] * t) * gainRight;
+                        }
+                        position += step;
+                        if (position < frames) continue;
+                        if (!loop)
+                        {
+                            ended = true;
+                            break;
+                        }
+                        position %= frames;
+                    }
                 }
+                if (ended)
+                {
+                    v = default;
+                    continue;
+                }
+                v.Position = position;
+                v.Left = left;
+                v.Right = right;
+                v.Ramp = ramp;
             }
+            if (!active) return;
             for (int i = 0; i < destination.Length; i++) destination[i] = Math.Clamp(destination[i], -1, 1);
         }
     }
