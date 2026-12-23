@@ -315,7 +315,7 @@ public sealed partial class GameDatabase
                 int count = 0;
                 view.Visit(MapRegion.Key(id, true), (key, value) =>
                 {
-                    bytes += view.ReadPage(id, GameDataView.Slot(key), MapLocation.Decode(value)).Data.Length;
+                    bytes += view.ReadPage(id, GameDataView.Slot(key), MapLocation.Decode(value), prefetch: true).Data.Length;
                     count++;
                     return true;
                 });
