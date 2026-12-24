@@ -12,7 +12,7 @@ NuGet에서 설치하려면 `dotnet tool install Duxel.GameStudio --version 0.7.
 
 1. Studio에서 **Ctrl+N**을 누르고 **Tidekeep**을 고릅니다. 기존 C# 게임 폴더를 열 때는 **Ctrl+O**를 누릅니다.
 2. 수정한 내용을 **Ctrl+S**로 저장한 뒤 도구 모음에서 **Web**을 누릅니다. 창이 좁으면 지구본 아이콘으로 표시됩니다. 컴퓨터에서만 접속할 수 있는 미리보기 주소가 기본 브라우저에서 열립니다. 프로젝트를 닫으면 미리보기 서버도 종료됩니다.
-3. 섬에서 블록을 왼쪽 클릭해 치우고 오른쪽 클릭해 놓아 보세요. **X**를 누르면 **WASD**로 걸을 수 있고 **Space**로 점프합니다. **F5**로 지도를 저장한 다음 새로고침하고 **F9**로 복원해 보세요.
+3. 섬에서 블록을 왼쪽 클릭해 치우고 오른쪽 클릭해 놓아 보세요. **X**를 누르면 **WASD**로 걸을 수 있고 **Space**로 점프합니다. 0.7.2부터는 **F8**로 지도를 저장한 다음 새로고침하고 **F9**로 복원할 수 있습니다. 이전 버전에서는 먼저 [저장 키를 바꾸세요](#브라우저에서-확인할-사항).
 
 터치 화면에서는 왼쪽 스틱을 끌어 이동하고 오른쪽 버튼으로 동작을 실행합니다. 카메라를 켠 게임에서는 빈 곳을 끌어 주위를 둘러보세요. 게임마다 [GameTouchLayout](../src/Duxel.Game/Runtime/GameTouchControls.cs)으로 이동과 카메라 사용 여부, 버튼 문구와 동작을 정할 수 있습니다. 버튼이 많은 화면에서는 더보기 메뉴를 여세요.
 
@@ -72,6 +72,7 @@ MCP에서는 신뢰하는 작업 폴더에 한해 `--allow-code`를 사용하세
 
 - WebGPU 또는 WebGL 2와 WebAssembly를 지원하는 최신 브라우저를 사용하세요. 단일 파일을 열려면 `DecompressionStream`과 Blob 주소로 불러오는 모듈이 필요합니다. 브라우저 설정에 따라 포인터 잠금과 게임패드 사용이 제한될 수 있습니다.
 - 게임이 `SaveDirectory`에 쓴 파일을 브라우저의 IndexedDB에 보관합니다. 같은 브라우저 프로필, 접속 주소와 프로젝트 이름에서 다시 열어야 합니다. 저장소를 이용할 수 없으면 경고가 나타납니다. 진행 상황을 유지하려면 같은 웹 주소를 사용하세요.
+- **F5**, **F6**, **F11**, **F12**와 **Ctrl+S**, **Ctrl+F**, **Alt+←** 같은 단축키는 브라우저가 처리하므로 게임에 전달되지 않습니다. 웹에서는 다른 키를 쓰세요. Mac에서는 보통 기능 키를 **Fn**과 함께 누릅니다. 0.7.2부터 Tidekeep과 Emberwatch는 데스크톱에서 **F5**로, 브라우저에서 **F8**로 저장합니다. 이전 버전에서 두 예제로 만든 프로젝트는 `Scripts/Game.cs`와 `Scripts/Views/Hud.cs`에 있는 `F5`를 모두 `F8`로 바꾸세요. 그러면 웹과 데스크톱에서 모두 **F8**로 저장하고 화면 안내도 맞게 나옵니다.
 - 브라우저의 저장 공간이 부족하거나 큰 파일을 기록하는 동안에는 ‘저장 중’ 표시가 사라진 뒤 탭을 닫으세요. 지원하는 브라우저에서는 256 KiB 이하의 파일을 IndexedDB에 기록하는 동안 `localStorage`에 임시 사본을 둡니다. 저장이 끝나기 전에 탭을 닫으면 다음 실행 때 사본을 복구하고, 기록이 끝나면 사본을 지웁니다.
 - 배포 폴더의 파일과 `duxel.assets`에 포함된 에셋은 누구나 읽을 수 있습니다. 키와 비공개 데이터는 넣지 마세요. Windows 자동 업데이트와 데스크톱 전용 라이브러리는 웹에서 동작하지 않습니다. [서버의 웹 플레이어 연결](server.ko.md)을 사용하면 브라우저는 WSS로, Windows와 Linux는 QUIC로 같은 인스턴스에 접속합니다.
 - [실행 검사](../tests/Test-StudioBrowser.cjs)에는 Node.js, `playwright-core`, Chrome이 필요합니다. `node tests/Test-StudioBrowser.cjs artifacts/studio-browser/Studio/Duxel.GameStudio.dll artifacts/browser-check`를 실행하세요. 결과 폴더는 매번 새로 지정합니다. 검사 도구는 `--publish-web`으로 내보낸 배포본에 상태 조회 함수가 없는지 확인합니다. `--build-test --web`으로 만든 검증용 파일과 `--play-web --verify`로 실행한 로컬 서버에서만 `?inspect=1`로 `Observe` 값을 확인할 수 있습니다. 일반 배포본에서도 `window.duxel.stats`로 프레임 통계를 볼 수 있습니다. 같은 게임 파일을 여러 브라우저에서 확인하려면 `DUXEL_BROWSER=chrome,msedge,firefox,webkit`을 지정하세요. 먼저 Chrome과 Edge, Playwright 버전에 맞는 Firefox와 WebKit을 설치합니다. Chromium 계열에서 `DUXEL_WEBGL=software`를 지정하면 SwiftShader로 검사할 수 있습니다. `DUXEL_RENDERER=webgpu`로 기본 선택을 확인하고 `DUXEL_RENDERER=webgl2`로 호환 경로를 검사하세요.

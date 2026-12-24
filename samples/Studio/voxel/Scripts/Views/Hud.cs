@@ -68,7 +68,7 @@ public sealed partial class Game
         {
             var line = new UiRect((w - 790) * .5f, h - 29, 790, 24);
             Box(line, panel, 8);
-            Label(line, $"WASD  Move     •     Drag right  Look     •     {Help}     •     F5 / F9  Save / Load", white, 12, center);
+            Label(line, $"WASD  Move     •     Drag right  Look     •     {Help}     •     {SaveKey} / F9  Save / Load", white, 12, center);
         }
     }
 
