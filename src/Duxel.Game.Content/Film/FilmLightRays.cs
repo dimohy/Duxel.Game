@@ -1,17 +1,14 @@
 using System.Numerics;
-using Duxel.Core;
 
 namespace Duxel.Game.Content;
 
 internal sealed partial class FilmLighting
 {
     private MeshRayScene? _rays;
-    private GltfPose? _posed;
     private Func<MeshRayHit, bool>? _alpha;
 
     private void UpdateTriangles(GltfPose pose)
     {
-        _posed = pose;
         var rays = _rays!;
         rays.Begin();
         for (int i = 0; i < _model.Parts.Length; ++i)
@@ -35,24 +32,7 @@ internal sealed partial class FilmLighting
 
     private bool Opaque(MeshRayHit hit)
     {
-        ref readonly var part = ref _model.Parts[hit.Part];
-        if (part.Material.AlphaCutoff == 0) return true;
-        return Pigment(hit, out _).W >= part.Material.AlphaCutoff;
-    }
-
-    private Vector4 Pigment(MeshRayHit hit, out Vector2 uv)
-    {
-        ref readonly var part = ref _model.Parts[hit.Part];
-        var mesh = _posed!.Geometry(hit.Part);
-        var tri = mesh.Indices.Slice(hit.FirstIndex, 3);
-        ref readonly var a = ref mesh.Vertices[(int)tri[0]];
-        ref readonly var b = ref mesh.Vertices[(int)tri[1]];
-        ref readonly var c = ref mesh.Vertices[(int)tri[2]];
-        var st = hit.Coordinates;
-        float start = 1 - st.X - st.Y;
-        var color = (Material3D.ToVector(a.Color) * start + Material3D.ToVector(b.Color) * st.X +
-            Material3D.ToVector(c.Color) * st.Y) * part.Material.Color;
-        uv = a.UV * start + b.UV * st.X + c.UV * st.Y;
-        return part.Image < 0 ? color : color * _model.Images[part.Image].SampleClamped(uv);
+        float cutoff = _surfaces[hit.Part].AlphaCutoff;
+        return cutoff == 0 || Pigment(hit, out _).W >= cutoff;
     }
 }

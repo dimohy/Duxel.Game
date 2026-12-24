@@ -129,7 +129,7 @@ dotnet run --project tools/Duxel.GameStudio -c Release -- --mcp-config --workspa
 
 ## 긴 Blender 장면을 보관하고 대조하기
 
-`plate`를 선택하면 편집할 프로젝트에는 작은 `.plate.json`만 들어갑니다. Studio는 작업 폴더의 `.duxel/plates/<프로젝트>/<plateKey>/`에 순서대로 번호를 붙인 PNG를 저장합니다. `plateKey`는 해당 JSON 파일의 바이트로 계산한 SHA-256입니다. 프로젝트를 옮길 때 두 자료를 함께 복사하세요. 한 묶음에 최대 16,384장, 총 32GiB를 담을 수 있습니다. 파일이 빠졌거나 내용이 달라지면 해당 프레임을 읽을 때 오류를 알립니다.
+`plate`를 선택하면 편집할 프로젝트에는 작은 `.plate.json`만 들어갑니다. Studio는 작업 폴더의 `.duxel/plates/<프로젝트>/<plateKey>/`에 순서대로 번호를 붙인 PNG를 저장합니다. `plateKey`는 해당 JSON 파일의 바이트로 계산한 SHA-256입니다. 프로젝트를 옮길 때 두 자료를 함께 복사하세요. 한 묶음에 최대 16,384장, 총 32GiB를 담을 수 있습니다. 파일이 빠져 있으면 영화를 열 때, 내용이 달라졌으면 그 프레임을 읽을 때 오류를 알립니다.
 
 아래 요청을 차례대로 하나씩 보내세요. R1에는 `film_create`, R2에는 `film_blender`, R3에는 `game_edit`가 반환한 `revision`을 넣습니다. `SUGGESTED_JSON_TEXT` 자리에 `film_blender`가 반환한 `suggested` 객체를 JSON 문자열로 변환해 넣으면 예제의 시간표가 바뀝니다. 이 예제는 540 × 720 크기의 35장을 초당 24장씩 재생합니다.
 
@@ -150,7 +150,7 @@ dotnet run --project tools/Duxel.GameStudio -c Release -- --mcp-config --workspa
 - `film_probe`로 GLB에서 지정한 관절의 위치를 읽습니다. `film_probe_plate`는 스크립트나 Blender를 실행하지 않고 한 번에 1~240장, 한 장에 최대 4천만 픽셀을 검사합니다. `first`는 장면 시작을 0으로 셉니다. 반환한 인덱스에는 `firstImage`가 반영되며 0번이 `000001.png`입니다. 파일 자체를 비교할 때는 `pngSha256`을 확인하세요. `rgbaSha256`은 원본 크기에서 장면 배경 위에 그린 픽셀을 기준으로 합니다. 확대하거나 효과와 자막을 넣기 전입니다.
 - Studio의 **Preview**(F5)는 가로세로 비율과 초당 프레임 수가 같으면 작은 원본도 확대해 보여 줍니다. MCP에서는 `allowProxyPlates`를 켜야 합니다. `result.usesProxyPlates`에서 실제로 확대했는지 확인하세요. 글자와 도해는 시간표에 정한 해상도로 그립니다. 구간이나 전체 영상을 내보내려면 원래 크기의 장면을 먼저 준비하세요. `film_render`에 `frameHashes: true`를 주면 합성한 각 프레임의 RGBA8 해시를 `frames.sha256`에 기록합니다.
 - `glb`와 `plate`는 신뢰하는 Python 파일로도 장면을 만들 수 있습니다. `plate`의 스크립트에는 `duxel_frame(scene, frame)`을 정의할 수 있습니다. 움직이는 화면을 따라 그리려면 Blender 물체에 `duxelPanel`로 이름을 붙이고 `duxelCorners`에 왼쪽 위부터 시계 방향으로 네 모서리의 로컬 XYZ 좌표를 지정하세요. 가져온 이름을 `scenes[].panels[]`의 `anchor`에 넣습니다.
-- GLB를 직접 그릴 때는 `bakeColors: true`와 `textureSize: 2048`로 시작해 제안된 조명을 확인하세요. `renderQuality`에서 `preview`는 그림자 맵을 쓰고, `film`은 광선을 따라 그림자와 한 번 반사된 간접광을 계산합니다. `reference`는 샘플 수를 늘립니다. `DUXEL_OIDN`에 라이브러리 경로를 지정하면 `denoise: true`로 엔진의 색과 반사율, 법선 정보를 활용해 노이즈를 줄일 수 있습니다. 재질과 빛은 Blender와 다를 수 있습니다. Blender가 그린 화면을 그대로 유지해야 할 때는 `plate`를 쓰세요.
+- GLB를 직접 그릴 때는 `bakeColors: true`와 `textureSize: 2048`로 시작해 제안된 조명을 확인하세요. `renderQuality`에서 `preview`는 그림자 맵을 쓰고, `film`은 광선을 따라 그림자와 한 번 반사된 간접광을 계산합니다. `reference`는 샘플 수를 늘립니다. 0.7.2부터는 그래픽 카드가 있으면 이 [광선을 그래픽 카드에서 계산](gpu-loops.ko.md#광선-쏘기)합니다. 그래픽 카드에 따라 픽셀 값이 255단계 중 한 단계 다를 수 있으니 한 영상의 프레임은 모두 같은 컴퓨터에서 그리세요. CPU로 그리려면 `DUXEL_GPU`를 `off`로 지정합니다. `DUXEL_OIDN`에 라이브러리 경로를 지정하면 `denoise: true`로 엔진의 색과 반사율, 법선 정보를 활용해 노이즈를 줄일 수 있습니다. 재질과 빛은 Blender와 다를 수 있습니다. Blender가 그린 화면을 그대로 유지해야 할 때는 `plate`를 쓰세요.
 - 한 메시에서 두 재질이 만나는 곳은 텍스처에 색을 구울 때 영역을 나눕니다. 파란 옷에 흰 줄이 있는 경우, 줄의 가장자리를 확대해도 옆 재질의 색을 끌어오지 않습니다. [작은 경계 검사](../tests/Duxel.GameStudio.Mcp.Tests/BlenderAtlasTests.py)는 모양이 그대로인지 확인하고 경계 양쪽에서 보간에 쓰는 색을 비교합니다.
 
 ```powershell
@@ -184,7 +184,9 @@ dotnet run --project samples/Duxel.Film -c Release -- loop "$out/lakes" Daybreak
 
 ## 그리기 기능 다시 쓰기
 
-Studio 0.7.1에서는 [FilmCanvas.Cutout](../src/Duxel.Game/Film/FilmCanvas.Cutouts.cs)으로 종이를 뒤에서 앞으로 한 겹씩 그립니다. 깊이는 가장 가까운 면을 0, 배경을 1로 지정합니다. 한 픽셀의 절반 이상을 덮으면 깊이값을 기록합니다. 바탕의 깊이를 유지할 잉크 선에는 `null`을 지정하세요. 모두 그린 뒤 같은 표면에 [UiRelief.Shade](https://github.com/dimohy/Duxel/blob/v0.7.0/src/Duxel.Core/UiRelief.cs)를 호출해 그림자를 드리웁니다. 그림자가 뻗는 방향과 거리는 픽셀 단위 벡터로 지정합니다. 동시에 그리는 렌더러마다 `UiRelief` 인스턴스를 하나씩 만들어 재사용하세요.
+Studio 0.7.1에서는 [FilmCanvas.Cutout](../src/Duxel.Game/Film/FilmCanvas.Cutouts.cs)으로 종이를 뒤에서 앞으로 한 겹씩 그립니다. 깊이는 가장 가까운 면을 0, 배경을 1로 지정합니다. 한 픽셀의 절반 이상을 덮으면 깊이값을 기록합니다. 바탕의 깊이를 유지할 잉크 선에는 `null`을 지정하세요. 모두 그린 뒤 같은 표면에 [UiRelief.Shade](https://github.com/dimohy/Duxel/blob/v0.7.0/src/Duxel.Core/UiRelief.cs)를 호출해 그림자를 드리웁니다. 그림자가 뻗는 방향과 거리는 픽셀 단위 벡터로 지정합니다. 동시에 그리는 렌더러마다 `UiRelief` 인스턴스를 하나씩 만들어 재사용하세요. 0.7.2부터는 [FilmRelief](../src/Duxel.Game/Film/FilmRelief.cs)로 똑같은 그림자를 그래픽 카드에서 그릴 수 있습니다.
+
+픽셀을 C#으로 계산하는 스크립트는 `Gpu.For`를 써서 [반복문을 그래픽 카드에서 실행](gpu-loops.ko.md)할 수 있습니다. 위의 호수 장면도 이 방식으로 그립니다.
 
 | 작업 | 시작할 코드 |
 | --- | --- |

@@ -1,5 +1,4 @@
 using System.Numerics;
-using Duxel.Core;
 
 namespace Duxel.Game.Content;
 
@@ -28,25 +27,23 @@ internal sealed partial class FilmLighting
 
     // Average over the emitting disc. Do not blur a central reflection by inflating material roughness.
     // Correlated Smith masking and GGX share the same squared-roughness parameter.
-    private Vector3 Integrate(in UiMeshFragment hit, Vector3 eye, float nv, in Reflectance reflectance,
-        float roughness, in Light light, ReadOnlySpan<Vector3> positions)
+    private Vector3 Integrate(in Sample hit, Vector3 eye, float nv, in Reflectance reflectance, float roughness, in Light light)
     {
         Vector3 n = hit.Normal;
         float a = roughness * roughness, a2 = a * a;
         float vMask = MathF.Sqrt(nv * nv * (1 - a2) + a2);
         Vector3 sum = default;
-        int variant = (hit.X * 193 + hit.Y * 146) & (Variants - 1);
-        int samples = positions.Length / Variants;
-        foreach (var position in positions.Slice(variant * samples, samples))
+        int first = light.First + hit.Variant * light.Samples;
+        for (int i = 0; i < light.Samples; i++)
         {
-            Vector3 l = position - hit.Position;
+            Vector3 l = _emitters[first + i] - hit.Position;
             float d2 = Math.Max(l.LengthSquared(), 1e-9f);
             float distance = MathF.Sqrt(d2);
             l /= distance;
             float nl = Vector3.Dot(n, l);
             float cos = -Vector3.Dot(light.Forward, l);
             if (nl <= 0 || cos <= 0) continue;
-            float visible = _rays == null ? 1 : Visibility(hit.Position, hit.FaceNormal, l, distance);
+            float visible = _rays == null ? 1 : Visibility(hit.Position, hit.Face, l, distance);
             if (visible <= 0) continue;
             Vector3 h = eye + l;
             h /= Math.Max(1e-6f, h.Length());
@@ -58,6 +55,6 @@ internal sealed partial class FilmLighting
             var direct = reflectance.Direct(nv, nl, nh, vh, distribution * masking);
             sum += direct * (nl * cos * visible / d2);
         }
-        return light.Radiance * sum / samples;
+        return light.Radiance * sum / light.Samples;
     }
 }

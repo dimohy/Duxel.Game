@@ -18,6 +18,16 @@
 
 저장소의 0.7.1에서 각 `GameScript`는 [GameDisplay](../src/Duxel.Game/Runtime/GameDisplay.cs)를 하나씩 갖습니다. `Display.Mode`에 `GameWindowMode.Windowed`(창), `FullWindow`(작업 표시줄이 보이는 전체 창), `Fullscreen`(현재 모니터를 채우는 전체 화면)을 지정합니다. 원하는 키를 눌렀을 때 `Display.CycleMode()`를 호출하면 세 가지 모드를 차례로 바꿉니다. `Display.VSync = !Display.VSync`로 수직 동기화를 켜거나 끕니다. 기본은 창 모드이며 수직 동기화가 켜져 있습니다. 모니터 해상도를 바꾸거나 그래픽 장치를 독점하지 않습니다. Windows에서는 원래 창 위치와 크기를 복원합니다. Linux에서는 X11 창 관리자가 최대화와 전체 화면 요청을 처리합니다. 직접 만든 화면에서는 실행 전에 `display.Bind(options)`를 사용하고 화면을 표시할 때 `display.Apply(ui)`를 호출합니다. 프레임 정보를 수집하려면 `Start`에서 `Display.CollectFrameMetrics`를 켜세요.
 
+0.7.2부터는 1초에 몇 번 그리면 충분한지 `Display.TargetFrameRate`로 정할 수 있습니다. CPU와 GPU 사용량도 거의 같은 비율로 줄어듭니다. 게임 도중에도 바꿀 수 있어서, 플레이어가 움직일 때는 60, 화면이 잔잔할 때는 30으로 둘 수 있습니다. Duxel은 화면 갱신을 통째로 건너뛰되, 목표보다 적게 그리지는 않습니다. 그래서 60으로 두면 60Hz와 120Hz 화면에서는 1초에 60번, 144Hz 화면에서는 72번 그립니다. 기본값인 `0`은 화면을 갱신할 때마다 그립니다. [Duxel이 프레임 간격을 맞추는 방법](https://github.com/dimohy/Duxel/blob/main/docs/rendering.ko.md#그리는-횟수-줄이기)
+
+```csharp
+public override void Draw(UiImmediateContext ui, UiRect viewport)
+{
+    Display.TargetFrameRate = _playerMoved ? 60 : 30;
+    // ...
+}
+```
+
 ## 부품을 묶어 물체 만들기
 
 [ObjectHierarchy](../src/Duxel.Game/Runtime/ObjectHierarchy.cs)는 노드의 선언 순서와 관계없이 상위 물체의 변환을 각 부품에 적용합니다. 메시나 블록마다 소속을 나타내는 고유 이름을 저장하세요. 아래 예에서 날개만 회전합니다. 집을 옮기면 풍차의 몸체와 날개가 모두 따라오고, 옆 가로등은 제자리에 남습니다.
@@ -154,6 +164,7 @@ Console.WriteLine($"{world.BlockCount} blocks, {mesh.Faces} faces, {mesh.Quads} 
 - [TileLayer](../src/Duxel.Game/Graphics/TileLayer.cs)를 지도와 함께 만들어 두고 프레임마다 `Draw(camera)`를 호출하세요. 기본 구역은 16×16칸입니다. 타일을 바꾸면 해당 구역만 다시 그리고, 카메라를 이동할 때는 겹치는 구역을 재사용합니다. 색상표나 그리는 규칙을 바꾼 뒤에는 `Invalidate()`를 호출하세요. `Rebuilt`, `Reused`, `ResidentChunks`로 결과를 확인할 수 있습니다.
 - [ParticleField2D](../src/Duxel.Game/Graphics/ParticleField2D.cs)는 입자 위치를 GPU에 보관합니다. 카메라별로 `Draw(camera, deltaSeconds)`를 호출해도 한 프레임에 한 번만 시뮬레이션합니다. 일시 정지 중에는 0초를 전달하세요. 장식용 입자는 한 번에 최대 50ms만 진행하며 기본적으로 서로 충돌하지 않습니다. 장면을 닫을 때 타일 레이어와 입자 필드를 해제하세요.
 - [MeshBatch](../src/Duxel.Game/Graphics3D/MeshBatch.cs)는 같은 도형, 텍스처와 골격 자세를 공유하는 인스턴스를 `SubmitMeshBuffer`로 넘깁니다. 현재 프레임이 데이터를 넘겨받으면 비워진 버퍼에 다음 묶음을 채울 수 있습니다. `Lighting3D.SunShadows`로 그림자를 계산할 영역을 정하세요. 빛이 비추는 영역에는 카메라 밖에서 그림자를 드리우는 물체도 남습니다. 바닥 한 면에 투영할 때는 `MeshBatch.Shadow`를 별도로 사용할 수 있습니다.
+- `MeshBatch`는 물체를 필요한 그리기 단계에만 보냅니다. 그림자가 화면에 닿을 수 없는 물체는 그림자 지도에서 빼고, 그림자만 보이는 물체는 색을 칠하는 단계에서 뺍니다. `NearestFirst = true`로 설정하면 `End`가 가까운 묶음부터 그려, 나중에 가려질 면을 GPU가 칠하지 않습니다. 이때 텍스처로 구멍을 내는 묶음은 불투명한 묶음 뒤에 그리고, 바닥에 투영한 그림자는 호출한 순서를 지킵니다. 두 면이 정확히 같은 평면에 있으면 그리는 순서에 따라 보이는 면이 달라지므로, 켜기 전과 후의 그림을 비교해 보세요.
 
 ## 장면 파일에 효과 저장하기
 
@@ -172,12 +183,15 @@ effects:
 
 ## 검증 방법
 
-저장소 루트에서 다음 명령을 실행합니다. 첫 테스트에서는 게임 규칙, 장면 저장과 복원, 입력 재생과 편집기 동작을 검사합니다. 두 번째 테스트는 실제 창을 열어 렌더링한 픽셀을 확인하고 출력 장치에 무음 신호를 보냅니다. Vulkan을 지원하는 데스크톱 환경과 오디오 출력 장치가 필요합니다. Linux에서는 X11 또는 Xwayland와 `libpulse-simple.so.0`을 준비하세요.
+저장소 루트에서 다음 명령을 실행합니다. 첫 테스트에서는 게임 규칙, 장면 저장과 복원, 입력 재생과 편집기 동작을 검사합니다. 두 번째 테스트는 실제 창을 열어 렌더링한 픽셀을 확인하고 출력 장치에 무음 신호를 보냅니다. Vulkan을 지원하는 데스크톱 환경과 오디오 출력 장치가 필요합니다. Linux에서는 X11 또는 Xwayland와 `libpulse-simple.so.0`을 준비하세요. `--gpu-loops`와 `--gpu-rays`는 창을 열지 않고 [그래픽 카드에서 실행한 반복문과 광선](gpu-loops.ko.md)의 결과를 CPU와 비교합니다. `--mesh-scenes`는 작은 3D 장면을 그려서, 보이지 않는 물체와 그림자를 빼도 모든 픽셀이 그대로인지 확인합니다.
 
 ```sh
 dotnet build Duxel.Game.slnx -c Release -warnaserror
 dotnet run --project tests/Duxel.Game.Tests -c Release
 dotnet run --project tests/Duxel.Game.Tests -c Release -- --graphics --audio
+dotnet run --project tests/Duxel.Game.Tests -c Release -- --gpu-loops
+dotnet run --project tests/Duxel.Game.Tests -c Release -- --gpu-rays
+dotnet run --project tests/Duxel.Game.Tests -c Release -- --mesh-scenes
 dotnet run --project tools/Duxel.GameStudio -c Release -- --verify artifacts/check
 dotnet run --project tools/Duxel.GameStudio -c Release -- --benchmark 1800 --scene City
 dotnet run --project tools/Duxel.GameStudio -c Release -- --benchmark 1800 --scene Windpost

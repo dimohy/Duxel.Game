@@ -14,7 +14,8 @@ public sealed partial class GameDisplay
     private Action<bool>? _browserFullscreen;
     private bool _fullscreenPending;
     private GameWindowMode _requested;
-    private bool _vsync = true, _syncChanged;
+    private bool _vsync = true, _syncChanged, _rateChanged;
+    private int _targetFrameRate;
     public bool CollectFrameMetrics { get; set; }
     public GameWindowMode AppliedMode { get; private set; }
     public bool Attached => _window != 0 || _browserFullscreen != null;
@@ -27,6 +28,18 @@ public sealed partial class GameDisplay
     {
         get => _vsync;
         set { _vsync = value; _syncChanged = true; }
+    }
+
+    /// <inheritdoc cref="UiState.TargetFrameRate"/>
+    public int TargetFrameRate
+    {
+        get => _targetFrameRate;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            _targetFrameRate = value;
+            _rateChanged = true;
+        }
     }
 
     /// <summary>The web player fills the tab. Its only other mode is browser fullscreen.</summary>
@@ -57,11 +70,13 @@ public sealed partial class GameDisplay
         ArgumentNullException.ThrowIfNull(options);
         var window = options.Window;
         if (!_syncChanged) _vsync = window.VSync;
+        if (!_rateChanged) _targetFrameRate = window.TargetFrameRate;
         return options with
         {
             Window = window with
             {
                 VSync = VSync,
+                TargetFrameRate = TargetFrameRate,
                 WindowCreated = handle =>
                 {
                     _window = handle;
@@ -82,6 +97,11 @@ public sealed partial class GameDisplay
         {
             ui.SetVSync(VSync);
             _syncChanged = false;
+        }
+        if (_rateChanged)
+        {
+            ui.SetTargetFrameRate(TargetFrameRate);
+            _rateChanged = false;
         }
         if (!Attached || AppliedMode == Mode) return;
         if (_browserFullscreen != null)

@@ -139,12 +139,6 @@ public sealed class FilmShade
     {
         if (target.Width != _width || target.Height != _colors.Length)
             throw new ArgumentException("Mismatched shade target.", nameof(target));
-        var pixels = target.Colors;
-        for (int y = 0; y < _colors.Length; ++y)
-        {
-            var color = _colors[y];
-            if (color.Rgba >> 24 == 0) continue;
-            foreach (ref var pixel in pixels.Slice(y * _width, _width)) FilmCanvas.Paint(ref pixel, color, 1);
-        }
+        for (int y = 0; y < _colors.Length; ++y) FilmCanvas.Paint(target.Colors.Slice(y * _width, _width), _colors[y], 1);
     }
 }

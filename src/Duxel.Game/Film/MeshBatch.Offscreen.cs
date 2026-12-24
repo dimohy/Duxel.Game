@@ -42,7 +42,7 @@ public sealed partial class MeshBatch
                 _shadow.Clear(default);
                 var light = _view with { ShadowMap = default, ViewProjection = sun.ViewProjection };
                 foreach (var (key, index) in _groups)
-                    _shadow.DrawMappedMesh(key.Mesh, light, _instances[index].AsSpan(), null, seconds,
+                    _shadow.DrawMappedMesh(key.Mesh, light, _buckets[index].Instances.AsSpan(), null, seconds,
                         texture: Resolve(key.Texture), joints: key.Pose, bilinear: filtered, depthOnly: true, faces: key.Faces);
             }
             var effects = _view.PostEffects;
@@ -61,7 +61,7 @@ public sealed partial class MeshBatch
                 // A single floor or backdrop quad can cover the entire frame. With a custom shader,
                 // fragment cost (including shadow and indirect rays) dominates the triangle count.
                 bool parallel = filtered && (shader != null || key.Mesh.Indices.Length >= 4096);
-                surface.DrawMappedMesh(key.Mesh, _view, _instances[index].AsSpan(), relief, seconds, shader,
+                surface.DrawMappedMesh(key.Mesh, _view, _buckets[index].Instances.AsSpan(), relief, seconds, shader,
                     Resolve(key.Texture), key.Pose, _shadow, parallelRows: parallel,
                     bilinear: filtered, depthOnly: depthOnly, surfaceIndex: key.SurfaceIndex, faces: key.Faces);
                 DrawCalls++;

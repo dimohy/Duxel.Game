@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Duxel.Core;
 
 namespace Duxel.Game;
@@ -7,11 +8,15 @@ namespace Duxel.Game;
 /// <summary>Part and first triangle index identify the original mesh. Coordinates are B and C weights.</summary>
 public readonly record struct MeshRayHit(int Part, int FirstIndex, float Distance, Vector2 Coordinates, Vector3 Normal);
 
-/// <summary>CPU ray queries on rigid and skinned meshes. Submit the same topology to refit a previous tree.
+/// <summary>Ray queries on rigid and skinned meshes. Submit the same topology to refit a previous tree.
 /// Call Begin, Add for every part, and End on the producer. Between updates queries are thread-safe.</summary>
+/// <remarks>The body of a Gpu.For loop can call Occluded and Intersect too. There the ray hardware of the graphics adapter answers. An
+/// adapter without it searches the same tree as the CPU. The first loop after End sends the triangles. Hits have the same numbers as on
+/// the CPU. Only where a ray meets an edge, or two surfaces at the same distance, the choice may differ. An invalid ray hits nothing and
+/// is reported as an error after the loop.</remarks>
 public sealed class MeshRayScene
 {
-    private struct Bounds
+    internal struct Bounds
     {
         public Vector3 Min, Max;
         public int First, Count;
@@ -48,11 +53,17 @@ public sealed class MeshRayScene
         }
     }
 
-    private struct Triangle
+    /// <summary>The corners lie 16 bytes apart, a form that graphics adapters read directly.</summary>
+    [StructLayout(LayoutKind.Sequential, Size = 48)]
+    internal struct Triangle
     {
-        public Vector3 A, B, C;
-        public int Part, First;
+        public Vector3 A;
+        public int Part;
+        public Vector3 B;
+        public int First;
+        public Vector3 C;
         public readonly Vector3 Center => (A + B + C) / 3f;
+        public readonly Vector3 Normal => Vector3.Normalize(Vector3.Cross(B - A, C - A));
         public readonly void Expand(ref Bounds b) { b.Extend(A); b.Extend(B); b.Extend(C); }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -84,6 +95,13 @@ public sealed class MeshRayScene
     private int _count, _previous, _used;
     private bool _building;
     public int Triangles => _count;
+
+    /// <summary>Rises with every finished submission, so that a copy of the triangles knows when it is outdated.</summary>
+    internal int Version { get; private set; }
+
+    /// <summary>The triangles of the finished submission.</summary>
+    internal ReadOnlySpan<Triangle> Finished => !_building ? _triangles.AsSpan(0, _count)
+        : throw new InvalidOperationException("Finish the mesh submission before casting rays.");
 
     public void Begin()
     {
@@ -124,6 +142,7 @@ public sealed class MeshRayScene
     {
         if (!_building) throw new InvalidOperationException("No submission to finish.");
         _building = false;
+        Version++;
         if (_count == 0) { _used = 0; return; }
         if (_count != _previous || rebuild || _used == 0)
         {
@@ -230,12 +249,13 @@ public sealed class MeshRayScene
     public bool Intersect(in Ray3D ray, float near, float far, out MeshRayHit hit, Func<MeshRayHit, bool>? accept = null) =>
         Trace(ray, near, far, false, accept, out hit);
 
+    internal static bool IsSegment(in Ray3D ray, float near, float far) => near >= 0 && far > near && ray.Direction.LengthSquared() > 0 &&
+        float.IsFinite(ray.Direction.LengthSquared()) && float.IsFinite(ray.Origin.LengthSquared());
+
     private bool Trace(in Ray3D ray, float near, float far, bool any, Func<MeshRayHit, bool>? accept, out MeshRayHit hit)
     {
         if (_building) throw new InvalidOperationException("Finish the mesh submission before casting rays.");
-        if (!(near >= 0 && far > near && ray.Direction.LengthSquared() > 0 &&
-              float.IsFinite(ray.Direction.LengthSquared()) && float.IsFinite(ray.Origin.LengthSquared())))
-            throw new ArgumentException("Expected a finite ray and a valid forward segment.");
+        if (!IsSegment(ray, near, far)) throw new ArgumentException("Expected a finite ray and a valid forward segment.");
         static float Inverse(float f) => MathF.Abs(f) > 1e-30f ? 1 / f : MathF.CopySign(1e30f, f);
         var inverse = new Vector3(Inverse(ray.Direction.X), Inverse(ray.Direction.Y), Inverse(ray.Direction.Z));
         bool found = false;
@@ -254,8 +274,7 @@ public sealed class MeshRayScene
                 ref readonly var tri = ref _triangles[_order[j]];
                 if (!tri.Hit(ray, near, far, out float t, out var uv)) continue;
                 if (any && accept == null) return true;
-                var normal = Vector3.Normalize(Vector3.Cross(tri.B - tri.A, tri.C - tri.A));
-                var candidate = new MeshRayHit(tri.Part, tri.First, t, uv, normal);
+                var candidate = new MeshRayHit(tri.Part, tri.First, t, uv, tri.Normal);
                 if (accept != null && !accept(candidate)) continue;
                 hit = candidate;
                 if (any) return true;

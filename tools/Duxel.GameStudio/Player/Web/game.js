@@ -137,18 +137,35 @@ async function saves(project, korean) {
     };
 }
 
+// A browser can open the sound device inside the AudioContext constructor and block the page for a fifth of
+// a second and more. Where the page may choose an output, start without one and connect it in the background.
+function openAudio() {
+    const options = { latencyHint: "interactive" };
+    if ("setSinkId" in AudioContext.prototype && document.featurePolicy?.allowsFeature("speaker-selection"))
+        options.sinkId = { type: "none" };
+    const context = new AudioContext(options);
+    connectAudio(context);
+    return context;
+}
+// Repeat this on input. The first attempt fails while no device is plugged in.
+function connectAudio(context) {
+    if (context.sinkId?.type === "none") context.setSinkId("").catch(() => {});
+}
+
 // Prepared PCM buffers stay in Web Audio. Only gain, pan and playback commands cross per frame.
 function effectDevices() {
     const devices = new Map();
     let serial = 0, next = 0, context, events;
     function activate() {
-        if (context && !document.hidden && context.state !== "running")
+        if (!context || document.hidden) return;
+        connectAudio(context);
+        if (context.state !== "running")
             context.resume().catch(e => console.warn("Game audio resume:", e));
     }
     function open(capacity) {
         if (!globalThis.AudioContext) return 0;
         if (!context) {
-            try { context = new AudioContext({ latencyHint: "interactive" }); }
+            try { context = openAudio(); }
             catch (e) { console.warn("Game audio output:", e); return 0; }
             events = new AbortController();
             for (const type of ["pointerdown", "keydown", "touchend"])

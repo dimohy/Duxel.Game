@@ -17,9 +17,12 @@ internal sealed partial class LakeScene
     private readonly LakeLight _light;
     private readonly Vector2 _sun;
     private readonly UiOffscreenSurface _shore = new(Width, Bank);
-    private readonly Vector3[] _sky = new Vector3[Width * Bank];
     private readonly UiOffscreenSurface _picture = new(Width, Height);
     private readonly UiOffscreenSurface _focus = new(Width, Height);
+    // The loops below read and write these on the graphics adapter.
+    private readonly GpuArray<UiColor> _rocks, _pixels = new(Width * Height), _soft = new(Width * Height);
+    private readonly GpuArray<Vector3> _sky = new(Width * Bank);
+    private GpuArray<UiColor>? _small;
     private readonly FilmCanvas _canvas;
     private readonly Random _scatter;
     private readonly Vector3 _zenith, _blue, _haze, _key, _deep;
@@ -39,6 +42,7 @@ internal sealed partial class LakeScene
             _ => throw new ArgumentOutOfRangeException(nameof(light))
         };
         PaintShore();
+        _rocks = new(_shore.Colors);
         PlantBank();
     }
 
@@ -61,9 +65,9 @@ internal sealed partial class LakeScene
         DrawBank(t);
         DrawPlants(t);
         _focus.ApplyEffects(_picture, new(Exposure: 0, Saturation: 0, Vignette: 0, Glow: .027f));
-        Parallel.For(0, Height, Finish);
+        Finish();
         if (target.Width == Width && target.Height == Height) _picture.RgbaPixels.CopyTo(target.RgbaPixels);
-        else if (target.Width == 1536 && target.Height == 864) Resize(_picture, target);
+        else if (target.Width == 1536 && target.Height == 864) Resize(target);
         else throw new ArgumentException("Select 1920 × 1080 or 1536 × 864.");
     }
 
@@ -73,52 +77,48 @@ internal sealed partial class LakeScene
         var orbit = Orbit.Transform(Origin, (long)Round(phase * Orbit.DurationMilliseconds));
         var t = Tau * phase - (_light switch { LakeLight.Moonlight => .18f, LakeLight.Daybreak => .27f, _ => .38f }) * orbit.M12;
         var cycle = new Vector2(orbit.M11, orbit.M12);
-        Parallel.For(0, Bank, y => SkyLine(y, t, cycle));
-        Parallel.For(Bank, Height, y => LakeLine(y, t));
+        DrawSky(t, cycle);
+        DrawLake(t);
+        _pixels.CopyTo(_picture.Colors);
         return t;
     }
 
     // A 5:4 area filter. The two adjacent samples in each axis have exact integer weights.
-    private static void Resize(UiOffscreenSurface picture, UiOffscreenSurface output)
+    private void Resize(UiOffscreenSurface output)
     {
-        Parallel.For(0, output.Height, y =>
+        int width = output.Width;
+        var small = _small ??= new(width * output.Height);
+        Gpu.For(width, output.Height, (x, y) =>
         {
-            var dst = output.Colors.Slice(y * output.Width, output.Width);
-            var src = picture.Colors;
-            int row = (y * 5 / 4) * Width;
-            float vertical = ((y & 3) + 1) * .2f;
-            for (int x = 0; x < dst.Length; ++x)
-            {
-                int i = row + x * 5 / 4;
-                float horizontal = ((x & 3) + 1) * .2f;
-                var top = Vector4.Lerp(UiOffscreenSurface.Unpack(src[i]), UiOffscreenSurface.Unpack(src[i + 1]), horizontal);
-                var bottom = Vector4.Lerp(UiOffscreenSurface.Unpack(src[i + Width]), UiOffscreenSurface.Unpack(src[i + Width + 1]), horizontal);
-                dst[x] = UiOffscreenSurface.Pack(Vector4.Lerp(top, bottom, vertical));
-            }
+            int i = y * 5 / 4 * Width + x * 5 / 4;
+            float horizontal = ((x & 3) + 1) * .2f, vertical = ((y & 3) + 1) * .2f;
+            var top = Vector4.Lerp(UiOffscreenSurface.Unpack(_pixels[i]), UiOffscreenSurface.Unpack(_pixels[i + 1]), horizontal);
+            var bottom = Vector4.Lerp(UiOffscreenSurface.Unpack(_pixels[i + Width]), UiOffscreenSurface.Unpack(_pixels[i + Width + 1]), horizontal);
+            small[y * width + x] = UiOffscreenSurface.Pack(Vector4.Lerp(top, bottom, vertical));
         });
+        small.CopyTo(output.Colors);
     }
 
-    private void Finish(int y)
+    private void Finish()
     {
-        var row = _picture.Colors.Slice(y * Width, Width);
-        var src = _focus.Colors;
-        float v = (y + .5f) / Height - .5f;
-        for (int x = 0; x < Width; ++x)
+        _soft.CopyFrom(_focus.Colors);
+        Gpu.For(Width, Height, (x, y) =>
         {
-            float u = (x + .5f) / Width - .5f;
+            float u = (x + .5f) / Width - .5f, v = (y + .5f) / Height - .5f;
             float falloff = 1.035f - .47f * (u * u + v * v);
             int p = y * Width + x;
-            var rgb = UiOffscreenSurface.Unpack(src[p]);
+            var rgb = UiOffscreenSurface.Unpack(_soft[p]);
             if (x > 0 && y > 0 && x < Width - 1 && y < Height - 1)
             {
-                var around = UiOffscreenSurface.Unpack(src[p - 1]) + UiOffscreenSurface.Unpack(src[p + 1]) +
-                    UiOffscreenSurface.Unpack(src[p - Width]) + UiOffscreenSurface.Unpack(src[p + Width]);
+                var around = UiOffscreenSurface.Unpack(_soft[p - 1]) + UiOffscreenSurface.Unpack(_soft[p + 1]) +
+                    UiOffscreenSurface.Unpack(_soft[p - Width]) + UiOffscreenSurface.Unpack(_soft[p + Width]);
                 rgb = rgb * .62f + around * .095f;
             }
             float grain = (NoiseCell(x, y) - .5f) * .012f;
-            row[x] = UiOffscreenSurface.Pack(new(Highlight(rgb.X * falloff) + grain,
+            _pixels[p] = UiOffscreenSurface.Pack(new(Highlight(rgb.X * falloff) + grain,
                 Highlight(rgb.Y * falloff) + grain, Highlight(rgb.Z * falloff) + grain, 1));
-        }
+        });
+        _pixels.CopyTo(_picture.Colors);
 
         static float Highlight(float x) => x < .933f ? x : .933f + .062f * (1 - Exp(-16.1f * (x - .933f)));
     }

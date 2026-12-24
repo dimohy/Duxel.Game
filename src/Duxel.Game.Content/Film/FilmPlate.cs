@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -96,7 +97,7 @@ public static class FilmPlate
     }
 
     /// <summary>Check the declared crop, duration and output size before decoding any frame.
-    /// The frame files are still checked against the descriptor when the film opens.</summary>
+    /// Each frame file is still checked against the descriptor when it is read.</summary>
     public static void ValidateShot(FilmScene shot, FilmFormat source, FilmFormat target, bool allowProxyPlates = false)
     {
         ArgumentNullException.ThrowIfNull(shot);
@@ -132,15 +133,14 @@ public static class FilmPlate
         RejectLink(folder);
         var source = new FilmFormat(index.Width, index.Height, index.FrameRate, index.Hashes.Length);
         var frames = new FilmPlateFrame[count];
+        var pixels = new byte[index.Width * index.Height * 4];
         for (int n = 0; n < count; n++)
         {
             cancellation.ThrowIfCancellationRequested();
             int i = first + n;
-            using var stream = Open(FramePath(folder, i), index.Hashes[i]);
-            ValidatePng(stream, source);
-            stream.Position = 0;
-            var image = FilmSequence.Decode(stream, source, background);
-            frames[n] = new(i, index.Hashes[i], Convert.ToHexString(SHA256.HashData(image.Data)));
+            using (var stream = Open(FramePath(folder, i))) ValidatePng(stream, source);
+            FilmSequence.Decode(FramePath(folder, i), index.Hashes[i], source, background, pixels);
+            frames[n] = new(i, index.Hashes[i], Convert.ToHexString(SHA256.HashData(pixels)));
         }
         return frames;
     }
@@ -197,24 +197,30 @@ public static class FilmPlate
             throw new InvalidDataException("Plate links and junctions are not supported.");
     }
 
-    internal static FileStream Open(string path, string? hash = null)
+    internal static FileStream Open(string path)
+    {
+        RejectLink(path);
+        return File.OpenRead(path);
+    }
+
+    /// <summary>Read a frame and check it against its hash. Return the array to the shared pool.</summary>
+    internal static (byte[] File, int Length) Read(string path, string? hash)
     {
         if (hash != null) RejectLink(Path.GetDirectoryName(path)!);
-        RejectLink(path);
-        var file = File.OpenRead(path);
+        using var stream = Open(path);
+        if (stream.Length > Array.MaxLength) throw new InvalidDataException($"Plate frame is too large: {Path.GetFileName(path)}.");
+        int length = (int)stream.Length;
+        var file = ArrayPool<byte>.Shared.Rent(length);
         try
         {
-            if (hash != null)
-            {
-                if (file.Length > MaxBytes || Convert.ToHexStringLower(SHA256.HashData(file)) != hash)
-                    throw new InvalidDataException($"Plate frame has changed: {Path.GetFileName(path)}.");
-                file.Position = 0;
-            }
-            return file;
+            stream.ReadExactly(file, 0, length);
+            if (hash != null && Convert.ToHexStringLower(SHA256.HashData(file.AsSpan(0, length))) != hash)
+                throw new InvalidDataException($"Plate frame has changed: {Path.GetFileName(path)}.");
+            return (file, length);
         }
         catch
         {
-            file.Dispose();
+            ArrayPool<byte>.Shared.Return(file);
             throw;
         }
     }
@@ -222,7 +228,7 @@ public static class FilmPlate
     internal static void ValidatePng(FileStream stream, FilmFormat format)
     {
         Span<byte> signature = stackalloc byte[8];
-        stream.ReadExactly(signature);
+        stream.ReadAtLeast(signature, 8, throwOnEndOfStream: false);
         stream.Position = 0;
         ReadOnlySpan<byte> png = [137, 80, 78, 71, 13, 10, 26, 10];
         if (!signature.SequenceEqual(png) || ImageInfo.FromStream(stream) is not { BitsPerChannel: 8 } info ||

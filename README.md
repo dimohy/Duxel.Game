@@ -102,7 +102,7 @@ Install the .NET 11 SDK specified in `global.json` and open PowerShell at the ro
 dotnet run --project tools/Duxel.GameStudio -c Release
 ```
 
-The three examples below have their own launch commands. They do not appear in the editor’s **New scene** menu.
+The examples below have their own launch commands. They do not appear in the editor’s **New scene** menu.
 
 ### [First Steps](https://github.com/dimohy/Duxel.Game/blob/main/samples/scenes/FirstSteps.yaml) · YAML scene
 
@@ -133,6 +133,14 @@ Move the mint green gem with **WASD** or the arrow keys. Collect the gem marked 
 | Moonlake · One race, two views | Light Trail · Follow the gold ring |
 | --- | --- |
 | ![An overhead chart on the left and a view from behind the boat on the right](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/moonlake-split.png) | ![The mint green gem at the center of the grid and the first target at the top left](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/light-trail.png) |
+
+### [Lantern Lake](https://github.com/dimohy/Duxel.Game/blob/main/samples/fba/LanternLake.cs) · C# loop on the graphics adapter
+
+```sh
+dotnet run --file samples/fba/LanternLake.cs
+```
+
+One C# loop calculates every pixel of a night lake. Press **Space** to switch between the graphics adapter and the CPU and compare the time per picture. [Move your own loops](docs/gpu-loops.md) the same way.
 
 ### [Mountain pass](samples/Duxel.Film) · Film
 
@@ -172,6 +180,14 @@ See the [C# guide](https://github.com/dimohy/Duxel.Game/blob/main/docs/runtime.m
 
 ## Version history
 
+- 0.7.2 uses Duxel 0.7.1. It moves work from the CPU to the graphics adapter and leaves out work that nobody sees.
+  - `Gpu.For` [runs C# loops on the graphics adapter](docs/gpu-loops.md) without a separate shader. One 1920 × 1080 picture of the lake film takes 13 ms on an RTX 5070 Ti Laptop and 32 ms on integrated Intel graphics. The CPU took 249 ms.
+  - `FilmRelief` casts the paper shadows of `UiRelief` on the graphics adapter with the same pixels. `FilmCanvas.Cutout` looks only at the edges that a line crosses and fills runs of equal coverage at once.
+  - Films with `renderQuality` `film` or `reference` [cast their light rays](docs/film.md) on the graphics adapter. A 720 × 1280 frame of the walking Wayfarer took 1.5 seconds on the CPU. It takes about 0.1 seconds on integrated Intel graphics or an RTX 5070 Ti Laptop. `MeshRayScene` works inside `Gpu.For` too.
+  - Films with [picture plates](docs/film.md) open in 1 to 3 seconds instead of 10 to 17, because each picture is checked when it is read. A frame needs less than half the CPU time.
+  - [`MeshBatch`](docs/runtime.md#reuse-drawing-data-across-frames) leaves out shadows that cannot reach the picture and sends each object only to the passes that need it. With `NearestFirst`, it also draws near objects first. With Duxel 0.7.1, a village scene at 1080p took 5.4 ms of GPU time per frame on integrated Intel graphics instead of 9.1 ms.
+  - [`Display.TargetFrameRate`](docs/runtime.md#display-settings) tells Duxel how many frames per second are enough.
+  - Web players load their files at once. In Chrome and Edge, starting the sound stopped the page for up to 0.2 seconds in our test. Now it takes about 0.03 seconds.
 - [0.7.1](https://www.nuget.org/packages/Duxel.Game/0.7.1) fixes cancellation in Studio. Canceling a film render, a build or a play test on Windows no longer leaves its temporary folder in `.duxel`, and Studio reports the cancellation instead of a file access error. It uses Duxel 0.7.0.
 - [0.7.0](https://github.com/dimohy/Duxel.Game/releases/tag/v0.7.0) uses Duxel 0.7.0 and spends less CPU time on repeated work.
   - Studio no longer redraws the editor 60 times a second while a dialog waits for input. Dragging a node in Lantern Grove keeps the terrain layer instead of rebuilding it. An open project checks for a new preview every 400 ms and not in every frame.

@@ -74,17 +74,39 @@ public readonly struct Camera3D
         => Visible(minimum, maximum, world, ViewProjection);
 
     internal static bool Visible(Vector3 minimum, Vector3 maximum, in Matrix4x4 world, in Matrix4x4 viewProjection)
-    {
-        var m = world * viewProjection;
-        var x = new Vector4(m.M11, m.M21, m.M31, m.M41);
-        var y = new Vector4(m.M12, m.M22, m.M32, m.M42);
-        var z = new Vector4(m.M13, m.M23, m.M33, m.M43);
-        var w = new Vector4(m.M14, m.M24, m.M34, m.M44);
-        var center = new Vector4((minimum + maximum) * .5f, 1);
-        var radius = new Vector4((maximum - minimum) * .5f, 0);
-        return Inside(w + x) && Inside(w - x) && Inside(w + y) && Inside(w - y) && Inside(z) && Inside(w - z);
+        => new ClipReach(minimum, maximum, world * viewProjection).Visible;
+}
 
-        bool Inside(Vector4 plane) =>
-            Vector4.Dot(plane, center) + Vector4.Dot(Vector4.Abs(plane), radius) >= -1e-5f;
+/// <summary>How far a box reaches into the visible side of the clip planes. A negative reach puts all of it outside.</summary>
+internal readonly struct ClipReach
+{
+    /// <summary>The planes at the left, right, bottom and top.</summary>
+    public readonly Vector4 Sides;
+    /// <summary>The planes at the front and back.</summary>
+    public readonly Vector4 Ends;
+    /// <summary>Smallest clip depth of the box.</summary>
+    public readonly float Nearest;
+
+    public ClipReach(Vector3 minimum, Vector3 maximum, in Matrix4x4 clip)
+    {
+        var center = Vector4.Transform((minimum + maximum) * .5f, clip);
+        var radius = (maximum - minimum) * .5f;
+        var x = new Vector4(clip.M11, clip.M12, clip.M13, clip.M14);
+        var y = new Vector4(clip.M21, clip.M22, clip.M23, clip.M24);
+        var z = new Vector4(clip.M31, clip.M32, clip.M33, clip.M34);
+        Sides = SidePlanes(center) + Vector4.Abs(SidePlanes(x)) * radius.X + Vector4.Abs(SidePlanes(y)) * radius.Y
+            + Vector4.Abs(SidePlanes(z)) * radius.Z;
+        Ends = EndPlanes(center) + Vector4.Abs(EndPlanes(x)) * radius.X + Vector4.Abs(EndPlanes(y)) * radius.Y
+            + Vector4.Abs(EndPlanes(z)) * radius.Z;
+        Nearest = 2 * center.Z - Ends.X;
     }
+
+    public bool Visible => Inside(new(1e-5f), new(1e-5f));
+
+    /// <summary>Whether the box comes within the given distances of the visible side of every plane.</summary>
+    public bool Inside(Vector4 sides, Vector4 ends) =>
+        Vector4.GreaterThanOrEqualAll(Sides, -sides) && Vector4.GreaterThanOrEqualAll(Ends, -ends);
+
+    public static Vector4 SidePlanes(Vector4 clip) => new Vector4(clip.W) + new Vector4(clip.X, -clip.X, clip.Y, -clip.Y);
+    public static Vector4 EndPlanes(Vector4 clip) => new(clip.Z, clip.W - clip.Z, clip.Z, clip.W - clip.Z);
 }
