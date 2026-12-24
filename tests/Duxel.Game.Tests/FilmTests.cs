@@ -20,6 +20,7 @@ internal static partial class Program
         FilmContourTests();
         FilmMotionTests();
         FilmDiagramTests();
+        FilmPixelTests();
     }
 
     private static void FilmEnvelopeTests()

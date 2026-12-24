@@ -6,6 +6,8 @@ using Duxel.Platform.Windows;
 
 if (args is ["mesh-pack", var source, var target]) return MeshPack.Run(source, target);
 if (args.Length >= 2 && args[0] is "loop-preview" or "loop") return LakeExport.Run(args);
+if (args is ["loop-compare", var folder, .. { Length: <= 1 } scene])
+    return LakeExport.Compare(Path.GetFullPath(folder), scene is [var light] ? Enum.Parse<LakeLight>(light, ignoreCase: true) : LakeLight.Moonlight);
 if (args.Length is < 2 or > 6 || args[0] is not ("preview" or "movie" or "range" or "remix"))
 {
     Console.WriteLine("Duxel.Film mesh-pack INPUT.glb OUTPUT.glb");
@@ -14,6 +16,7 @@ if (args.Length is < 2 or > 6 || args[0] is not ("preview" or "movie" or "range"
     Console.WriteLine("Duxel.Film range OUTPUT START COUNT [POSTER] [ASSET_DIRECTORY]");
     Console.WriteLine("Duxel.Film remix OUTPUT SOURCE_MP4 [ASSET_DIRECTORY]");
     Console.WriteLine("Duxel.Film loop-preview|loop OUTPUT [Moonlight|Daybreak|Morning] [--master]");
+    Console.WriteLine("Duxel.Film loop-compare OUTPUT [Moonlight|Daybreak|Morning]");
     return 2;
 }
 

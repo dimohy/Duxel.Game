@@ -76,7 +76,7 @@ internal sealed partial class ProjectSession
     }
 
     // A custom IFilmScript can mount another plate root. Check the declared files here.
-    // FilmSequence checks the actual mount and PNG hashes when the script opens the film.
+    // FilmSequence checks the actual mount when the script opens the film and each PNG hash when it reads the frame.
     private static string? CheckPlates(ProjectFiles files, FilmDocument plan)
     {
         var target = new FilmFormat(plan.Width, plan.Height, plan.FrameRate, plan.Frames, plan.TickRate);

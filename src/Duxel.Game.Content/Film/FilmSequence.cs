@@ -1,10 +1,12 @@
+using System.Buffers;
+using System.Runtime.InteropServices;
 using Duxel.Core;
 using StbImageSharp;
 
 namespace Duxel.Game.Content;
 
-/// <summary>One numbered PNG per scene frame. Check all headers and paths before any render,
-/// then decode only the requested frame. Straight alpha is flattened over the scene background.</summary>
+/// <summary>One numbered PNG per scene frame. Check all headers and paths before any render, then decode only the requested
+/// frame after comparing it with its hash. Straight alpha is flattened over the scene background.</summary>
 internal sealed class FilmSequence
 {
     private readonly int _start;
@@ -13,6 +15,7 @@ internal sealed class FilmSequence
     internal bool IsProxy { get; }
     private readonly string[]? _hashes;
     private readonly UiColor _background;
+    private byte[]? _proxy;
     internal IReadOnlyDictionary<string, FilmPanelKey[]>? Anchors { get; }
 
     public FilmSequence(FilmProject project, FilmScene scene, FilmFormat format)
@@ -40,7 +43,7 @@ internal sealed class FilmSequence
         }
         for (int i = 0; i < _files.Length; i++)
         {
-            using var stream = FilmPlate.Open(_files[i], _hashes?[i]);
+            using var stream = FilmPlate.Open(_files[i]);
             FilmPlate.ValidatePng(stream, _source);
         }
     }
@@ -48,30 +51,41 @@ internal sealed class FilmSequence
     public void Draw(UiOffscreenSurface surface, FilmSceneTime time)
     {
         var index = time.Frame.Index - _start;
-        using var stream = FilmPlate.Open(_files[index], _hashes?[index]);
-        var frame = Decode(stream, _source, _background);
-        if (IsProxy)
-            surface.Upscale(new(frame.Width, frame.Height, frame.Data));
-        else
-            frame.Data.AsSpan().CopyTo(surface.RgbaPixels);
+        if (!IsProxy)
+        {
+            Decode(_files[index], _hashes?[index], _source, _background, surface.RgbaPixels);
+            return;
+        }
+        _proxy ??= new byte[_source.Width * _source.Height * 4];
+        Decode(_files[index], _hashes?[index], _source, _background, _proxy);
+        surface.Upscale(new(_source.Width, _source.Height, _proxy));
     }
 
     // The MCP probe and normal playback share the PNG decode and alpha rules.
-    internal static ImageResult Decode(Stream stream, FilmFormat source, UiColor background)
+    internal static void Decode(string path, string? hash, FilmFormat source, UiColor background, Span<byte> rgba)
     {
-        var frame = ImageResult.FromStream(stream, ColorComponents.RedGreenBlueAlpha);
-        if (frame.Width != source.Width || frame.Height != source.Height)
-            throw new InvalidDataException("The sequence size changed during rendering.");
-        var bytes = frame.Data.AsSpan();
-        for (int i = 0; i < bytes.Length; i += 4)
+        var pixels = MemoryMarshal.Cast<byte, uint>(rgba);
+        var (file, length) = FilmPlate.Read(path, hash);
+        try
         {
-            int a = bytes[i + 3];
-            if (a == 255) continue;
-            uint rgb = background.Rgba;
-            for (int k = 0; k < 3; k++, rgb >>= 8)
-                bytes[i + k] = (byte)((bytes[i + k] * a + (byte)rgb * (255 - a) + 127) / 255);
-            bytes[i + 3] = 255;
+            if (!FilmPng.TryRead(file.AsSpan(0, length), source.Width, source.Height, pixels))
+            {
+                var frame = ImageResult.FromStream(new MemoryStream(file, 0, length), ColorComponents.RedGreenBlueAlpha);
+                if (frame.Width != source.Width || frame.Height != source.Height)
+                    throw new InvalidDataException("The sequence size changed during rendering.");
+                frame.Data.CopyTo(rgba);
+            }
         }
-        return frame;
+        finally { ArrayPool<byte>.Shared.Return(file); }
+
+        const uint opaque = 0xff000000;
+        for (int at; (at = pixels.IndexOfAnyExceptInRange(opaque, uint.MaxValue)) >= 0; pixels = pixels[at..])
+            for (; at < pixels.Length && pixels[at] < opaque; at++)
+            {
+                uint p = pixels[at], a = p >> 24, rgb = background.Rgba, blend = opaque;
+                for (int shift = 0; shift < 24; shift += 8)
+                    blend |= ((p >> shift & 255) * a + (rgb >> shift & 255) * (255 - a) + 127) / 255 << shift;
+                pixels[at] = blend;
+            }
     }
 }

@@ -1,5 +1,6 @@
 using System.Numerics;
 using Duxel.Core;
+using Duxel.Game;
 using static System.MathF;
 
 internal sealed partial class LakeScene
@@ -53,30 +54,28 @@ internal sealed partial class LakeScene
     private static float Shoulder(float x) => x < .82f ? x : 1 - .18f * Exp((.82f - x) / .18f);
     private static UiColor Develop(Vector3 rgb) => Color(new Vector3(Shoulder(rgb.X), Shoulder(rgb.Y), Shoulder(rgb.Z)));
 
-    private void SkyLine(int y, float t, Vector2 cycle)
+    private void DrawSky(float t, Vector2 cycle)
     {
         bool night = _light == LakeLight.Moonlight, pink = _light == LakeLight.Daybreak;
-        float v = (y + .5f) / Height;
-        float height = Sat((.575f - v) * 1.64f);
-        var gradient = Vector3.Lerp(Vector3.Lerp(_haze, _blue, Smooth(0, .4f, height)), _zenith, Smooth(.23f, 1, height));
         var shift = new Vector2(.21f * Sin(t + .5f), .065f * Cos(t + .5f));
         var wind = new Vector2(.17f * Sin(t), .068f * Cos(t));
         var streak = new Vector2(.88f * Sin(t - .3f), .08f * Cos(t));
         var mist = Vector3.Lerp(_blue, _key, .55f);
-        float near = Exp(-Abs(v - .546f) * 44);
-        float orange = Exp(-Abs(v - .542f) * 18);
-        var dst = _picture.Colors.Slice(y * Width, Width);
-        var terrain = _shore.Colors.Slice(y * Width, Width);
-        for (int x = 0; x < Width; ++x)
+        Gpu.For(Width, Bank, (x, y) =>
         {
-            float u = (x + .5f) / Width;
+            float u = (x + .5f) / Width, v = (y + .5f) / Height;
+            float height = Sat((.575f - v) * 1.64f);
+            var gradient = Vector3.Lerp(Vector3.Lerp(_haze, _blue, Smooth(0, .4f, height)), _zenith, Smooth(.23f, 1, height));
+            float near = Exp(-Abs(v - .546f) * 44);
+            float orange = Exp(-Abs(v - .542f) * 18);
+            var terrain = _rocks[y * Width + x];
             var offset = new Vector2((u - _sun.X) * Aspect, v - _sun.Y);
             float d = offset.Length();
             float l = Exp(-Max(0, d - .07f) * 3);
             Vector2 air = new(4.3f * u + 73 * (int)_light, 10 * v + 93);
             float silk = Cloud(air + wind);
             Vector3 color;
-            if (terrain[x].Rgba >> 24 == 255) color = Vector3.Zero;
+            if (terrain.Rgba >> 24 == 255) color = Vector3.Zero;
             else
             {
                 var q = air * new Vector2(1.05f, 1.8f) + new Vector2(1.65f * silk) + shift;
@@ -109,7 +108,7 @@ internal sealed partial class LakeScene
                 float threads = Cloud(air * new Vector2(2.75f, 10) + streak + new Vector2(2 * silk));
                 color = Vector3.Lerp(color, Vector3.Lerp(_haze, _key, .38f), .325f * Smooth(.57f, .78f, threads) * (1 - Smooth(.01f, .8f, height)));
             }
-            var rock = UiOffscreenSurface.Unpack(terrain[x]);
+            var rock = UiOffscreenSurface.Unpack(terrain);
             color = Vector3.Lerp(color, new(rock.X, rock.Y, rock.Z), rock.W);
             if (offset.Y > -.06f)
             {
@@ -127,8 +126,8 @@ internal sealed partial class LakeScene
                 color = Vector3.Lerp(color, mist, Smooth(.3f, .62f, fog) * (night ? .17f : .32f) * near);
             }
             _sky[y * Width + x] = color;
-            dst[x] = Develop(color);
-        }
+            _pixels[y * Width + x] = Develop(color);
+        });
     }
 
     private Vector3 Reflection(float x, float y)
@@ -141,17 +140,15 @@ internal sealed partial class LakeScene
             Vector3.Lerp(_sky[b + i], _sky[b + next], x - i), y - j);
     }
 
-    private void LakeLine(int y, float t)
+    private void DrawLake(float t)
     {
-        float distance = (y + .5f) / Height - Horizon, z = distance + .037f;
-        float shimmer = Sin(t), band = .022f + .28f * distance;
+        float shimmer = Sin(t);
         var flow = new Vector2(Cos(t), 1.2f * shimmer);
         var gold = _light == LakeLight.Moonlight ? new Vector3(.96f, .884f, .72f) : new Vector3(1, .72f, .4f);
-        float shore = .09f * Exp(-distance * 38);
-        var dst = _picture.Colors.Slice(y * Width, Width);
-        for (int x = 0; x < Width; x++)
+        Gpu.For(0, Bank, Width, Height, (x, y) =>
         {
-            float u = (x + .5f) / Width;
+            float u = (x + .5f) / Width, distance = (y + .5f) / Height - Horizon, z = distance + .037f;
+            float band = .022f + .28f * distance, shore = .09f * Exp(-distance * 38);
             Vector2 p = new((u - .54f) * Aspect * 2.9f / z, 12 / z);
             float large = Noise(p + flow) - .5f, waves = 0, slope = 0, strength = .38f;
             float footprint = .094f * new Vector2(2.9f + Abs(p.X), p.Y).Length() / (Height * z);
@@ -174,7 +171,7 @@ internal sealed partial class LakeScene
             float sparkle = Smooth(.28f, .69f, slope + .25f * wave + .12f * glint);
             water += gold * (.19f * Exp(-offset) + .8f * sparkle * Exp(-.5f * offset * offset) + .16f * Smooth(.82f, .95f, slope) + shore);
             water += new Vector3(.03f, .055f, .071f) * Smooth(.27f, .63f, wave);
-            dst[x] = Develop(water);
-        }
+            _pixels[y * Width + x] = Develop(water);
+        });
     }
 }

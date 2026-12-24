@@ -102,7 +102,7 @@ dotnet run -c Release --project tools/Duxel.GameStudio -- --project Games/Emberw
 dotnet run --project tools/Duxel.GameStudio -c Release
 ```
 
-아래 세 예제는 **New scene** 목록에 없습니다. 각각의 명령으로 실행하세요.
+아래 예제는 **New scene** 목록에 없습니다. 각각의 명령으로 실행하세요.
 
 ### [First Steps](samples/scenes/FirstSteps.yaml) · YAML로 만든 장면
 
@@ -133,6 +133,14 @@ dotnet run --file samples/fba/LightTrail.cs
 | Moonlake · 같은 경주를 두 시점에서 보기 | Light Trail · 금빛 고리를 따라 보석 모으기 |
 | --- | --- |
 | ![왼쪽에는 부표와 배를 위에서 본 지도, 오른쪽에는 배 뒤에서 본 항로](docs/images/moonlake-split.png) | ![격자판 가운데의 민트색 보석과 왼쪽 위 금빛 고리로 표시한 첫 목표](docs/images/light-trail.png) |
+
+### [Lantern Lake](samples/fba/LanternLake.cs) · 그래픽 카드에서 실행하는 C# 반복문
+
+```sh
+dotnet run --file samples/fba/LanternLake.cs
+```
+
+C# 반복문 하나로 밤 호수의 모든 픽셀을 계산합니다. **스페이스바**로 그래픽 카드와 CPU를 번갈아 쓰면서 그림 한 장을 그리는 시간을 비교해 보세요. 직접 만든 반복문도 [같은 방법으로 옮길 수 있습니다](docs/gpu-loops.ko.md).
 
 ### [산길](samples/Duxel.Film) · 영상
 
@@ -172,6 +180,14 @@ dotnet run --project tests/Duxel.Game.Tests -c Release
 
 ## 버전별 변경 사항
 
+- 0.7.2는 Duxel 0.7.1을 사용합니다. CPU가 하던 일을 그래픽 카드로 옮기고, 화면에 보이지 않는 일을 뺐습니다.
+  - `Gpu.For`를 쓰면 셰이더를 따로 만들지 않고 [C# 반복문을 그래픽 카드에서 실행](docs/gpu-loops.ko.md)할 수 있습니다. 호수 영상 한 장(1920 × 1080)을 그리는 데 CPU로는 249ms, RTX 5070 Ti Laptop으로는 13ms, Intel 내장 그래픽으로는 32ms가 걸립니다.
+  - `FilmRelief`는 `UiRelief`의 종이 그림자를 그래픽 카드에서 픽셀 하나까지 똑같이 그립니다. `FilmCanvas.Cutout`은 줄마다 만나는 윤곽선만 확인하고 같은 색이 이어지는 구간을 한 번에 채웁니다.
+  - `renderQuality`가 `film`이나 `reference`인 영상은 [빛의 광선](docs/film.ko.md)을 그래픽 카드에서 계산합니다. 걷는 Wayfarer를 720 × 1280으로 한 장 그리는 데 CPU로는 1.5초가 걸렸지만, Intel 내장 그래픽이나 RTX 5070 Ti Laptop에서는 약 0.1초가 걸립니다. `MeshRayScene`은 `Gpu.For` 안에서도 쓸 수 있습니다.
+  - [미리 그린 그림](docs/film.ko.md)을 쓰는 영상은 그림을 읽을 때 검사하므로 여는 시간이 10~17초에서 1~3초로 줄었습니다. 한 장을 만드는 CPU 시간도 절반 아래로 줄었습니다.
+  - [`MeshBatch`](docs/runtime.ko.md#같은-데이터를-여러-프레임에서-그리기)가 화면에 닿지 않는 그림자를 그리지 않고, 물체를 필요한 단계에만 보냅니다. `NearestFirst`를 켜면 가까운 물체부터 그립니다. Duxel 0.7.1과 함께 쓰면 1080p 마을 장면 한 장에 드는 Intel 내장 그래픽의 GPU 시간이 9.1ms에서 5.4ms로 줄어듭니다.
+  - [`Display.TargetFrameRate`](docs/runtime.ko.md#화면-모드와-수직-동기화)로 1초에 몇 번 그리면 충분한지 정할 수 있습니다.
+  - 웹 플레이어가 필요한 파일을 한꺼번에 불러옵니다. Chrome과 Edge에서 소리를 켤 때 페이지가 멈추는 시간도 시험에서 최대 0.2초였는데 약 0.03초로 줄었습니다.
 - [0.7.1](https://www.nuget.org/packages/Duxel.Game/0.7.1)은 Studio의 취소 오류를 고쳤습니다. Windows에서 영상 렌더링이나 빌드, 게임 동작 검사를 취소해도 `.duxel`에 임시 폴더가 남지 않습니다. 파일 접근 오류 대신 취소되었다는 결과를 돌려줍니다. Duxel 0.7.0을 사용합니다.
 - [0.7.0](https://github.com/dimohy/Duxel.Game/releases/tag/v0.7.0)은 Duxel 0.7.0을 사용하고, 되풀이하는 작업의 CPU 사용량을 줄였습니다.
   - Studio에서 대화상자가 입력을 기다리는 동안 편집기를 초당 60번 다시 그리지 않습니다. Lantern Grove에서 노드를 끌 때 지형 레이어를 다시 만들지 않고 그대로 씁니다. 프로젝트를 열어 두었을 때 새 미리보기가 있는지는 매 프레임 대신 400ms마다 확인합니다.

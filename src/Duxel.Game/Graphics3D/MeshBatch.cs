@@ -67,12 +67,25 @@ public sealed partial class MeshBatch
 {
     private readonly record struct Group(UiMeshGeometry Mesh, UiTextureId Texture, Matrix4x4[]? Pose,
         UiTextureId NormalTexture, float NormalScale, UiMeshFaces Faces, int SurfaceIndex);
+    // One draw of the current view. Kept for the next one, so its storage can be filled again.
+    private sealed class Bucket
+    {
+        public readonly UiMeshInstanceBuffer Instances = new();
+        public Group Group;
+        public float Nearest;
+        public bool Cutout;
+    }
     private readonly Dictionary<Group, int> _groups = [];
-    private readonly List<UiMeshInstanceBuffer> _instances = [];
+    private readonly List<Bucket> _buckets = [];
+    private ulong[] _order = [];
+    // Projected shadows blend with everything drawn before them.
+    private int _firstBlended;
     // Most objects repeat the group of the previous draw. Valid until Finish clears the groups.
     private Group _last;
     private int _lastIndex = -1;
     private UiMeshView _view;
+    // How far outside each camera plane a caster can start and still shade something in view.
+    private Vector4 _casterSides, _casterEnds;
     private bool _begun;
 
     public Camera3D Camera { get; private set; }
@@ -81,6 +94,11 @@ public sealed partial class MeshBatch
     public int Culled { get; private set; }
     public int DrawCalls { get; private set; }
     public long Triangles { get; private set; }
+
+    /// <summary>Draw the nearest groups first and those with a texture cutout last, so that the depth test can reject
+    /// what they hide. Otherwise groups keep the order of their first instance. The order decides which surface
+    /// shows where several lie in exactly the same plane, and while the layer around the scene fades.</summary>
+    public bool NearestFirst { get; set; }
 
     public void Begin(Camera3D camera, Lighting3D lighting)
     {
@@ -95,15 +113,52 @@ public sealed partial class MeshBatch
         };
         Submitted = Culled = DrawCalls = 0;
         Triangles = 0;
+        _firstBlended = int.MaxValue;
+        if (lighting.ShadowMap.Enabled) FindCasters(lighting.ShadowMap);
         _begun = true;
     }
 
-    /// <summary>Includes off-camera casters that can still cast into the active sun map.</summary>
+    private void FindCasters(in UiShadowMap map)
+    {
+        var sun = map.ViewProjection;
+        var (x, y, z) = (new Vector3(sun.M11, sun.M21, sun.M31), new Vector3(sun.M12, sun.M22, sun.M32),
+            new Vector3(sun.M13, sun.M23, sun.M33));
+        // Sunlight travels along the only direction that leaves the position in the map unchanged.
+        var direction = Vector3.Cross(x, y);
+        float area = direction.Length();
+        if (Vector3.Dot(direction, z) < 0) direction = -direction;
+        // The filter reads up to two texels around a point that the normal bias has moved.
+        float reach = map.NormalBias + 5f / map.Resolution * (x.Length() + y.Length()) / area;
+        var view = _view.ViewProjection;
+        _casterSides = Range(ClipReach.SidePlanes(view.X), ClipReach.SidePlanes(view.Y), ClipReach.SidePlanes(view.Z));
+        _casterEnds = Range(ClipReach.EndPlanes(view.X), ClipReach.EndPlanes(view.Y), ClipReach.EndPlanes(view.Z));
+
+        Vector4 Range(Vector4 a, Vector4 b, Vector4 c)
+        {
+            var outside = Vector4.SquareRoot(a * a + b * b + c * c) * reach + new Vector4(1e-5f);
+            // A shadow that travels towards the visible side of a plane can cross it from any distance.
+            var towards = a * direction.X + b * direction.Y + c * direction.Z;
+            bool parallel = sun is { M14: 0, M24: 0, M34: 0 } && float.IsFinite(reach);
+            return parallel ? Vector4.ConditionalSelect(Vector4.GreaterThan(towards, Vector4.Zero), Vector4.PositiveInfinity, outside)
+                : Vector4.PositiveInfinity;
+        }
+    }
+
+    /// <summary>Includes off-camera casters whose shadow can still reach something in view.</summary>
     public bool Visible(Vector3 minimum, Vector3 maximum, in Matrix4x4 world)
     {
         if (!_begun) throw new InvalidOperationException("Call Begin first.");
-        return Camera.Visible(minimum, maximum, world) || (_view.ShadowMap.Enabled &&
-            Camera3D.Visible(minimum, maximum, world, _view.ShadowMap.ViewProjection));
+        return Passes(minimum, maximum, world, out _) != 0;
+    }
+
+    private UiMeshPasses Passes(Vector3 minimum, Vector3 maximum, in Matrix4x4 world, out float nearest)
+    {
+        var reach = new ClipReach(minimum, maximum, world * _view.ViewProjection);
+        nearest = reach.Nearest;
+        if (!_view.ShadowMap.Enabled) return reach.Visible ? UiMeshPasses.All : 0;
+        bool casts = reach.Inside(_casterSides, _casterEnds)
+            && Camera3D.Visible(minimum, maximum, world, _view.ShadowMap.ViewProjection);
+        return (reach.Visible ? UiMeshPasses.Camera : 0) | (casts ? UiMeshPasses.Shadow : 0);
     }
 
     /// <summary>The palette must remain unchanged until End. Posed meshes bypass rigid bounds culling.</summary>
@@ -113,7 +168,9 @@ public sealed partial class MeshBatch
         ArgumentNullException.ThrowIfNull(mesh);
         if ((palette?.Length ?? 0) < mesh.RequiredJoints || palette?.Length > 256)
             throw new ArgumentException("The skin pose does not match the mesh.", nameof(palette));
-        if (mesh.RequiredJoints == 0 && !Visible(mesh.Minimum, mesh.Maximum, world))
+        var passes = Passes(mesh.Minimum, mesh.Maximum, world, out float nearest);
+        if (mesh.RequiredJoints > 0) passes = UiMeshPasses.All;
+        else if (passes == 0)
         {
             Culled++;
             return false;
@@ -127,12 +184,17 @@ public sealed partial class MeshBatch
             {
                 index = _groups.Count;
                 _groups.Add(key, index);
-                if (index == _instances.Count) _instances.Add(new());
+                if (index == _buckets.Count) _buckets.Add(new());
+                (_buckets[index].Group, _buckets[index].Nearest, _buckets[index].Cutout) = (key, float.MaxValue, false);
             }
             _last = key;
             _lastIndex = index;
         }
-        _instances[index].Add(new(world, material.Color, material.Roughness, material.Metallic, material.AlphaCutoff, material.Shader));
+        var bucket = _buckets[index];
+        bucket.Instances.Add(new(world, material.Color, material.Roughness, material.Metallic, material.AlphaCutoff, material.Shader), passes);
+        if ((passes & UiMeshPasses.Camera) != 0) bucket.Nearest = MathF.Min(bucket.Nearest, nearest);
+        bucket.Cutout |= material.AlphaCutoff > 0 && material.Texture != default;
+        if (material.Shader == UiMeshShader.Shadow) _firstBlended = Math.Min(_firstBlended, index);
         Submitted++;
         Triangles += mesh.Indices.Length / 3;
         return true;
@@ -172,9 +234,11 @@ public sealed partial class MeshBatch
                 draw.PushClipRect(clip, false);
                 try
                 {
-                    foreach (var (key, index) in _groups)
+                    foreach (ulong entry in Arrange())
                     {
-                        ui.SubmitMeshBuffer(key.Mesh, view, _instances[index], key.Texture, key.Pose);
+                        var bucket = _buckets[(int)(uint)entry];
+                        var group = bucket.Group;
+                        ui.SubmitMeshBuffer(group.Mesh, view, bucket.Instances, group.Texture, group.Pose);
                         DrawCalls++;
                     }
                 }
@@ -185,9 +249,28 @@ public sealed partial class MeshBatch
         finally { Finish(); }
     }
 
+    // Each entry holds the index of a group in its lower half. The upper half sorts groups with holes last, because
+    // the GPU can reject hidden surfaces earlier when it does not have to look for holes.
+    private ReadOnlySpan<ulong> Arrange()
+    {
+        int count = _groups.Count;
+        if (_order.Length < count) _order = new ulong[Math.Max(count, 2 * _order.Length)];
+        for (int i = 0; i < count; i++)
+        {
+            uint depth = BitConverter.SingleToUInt32Bits(MathF.Max(0, _buckets[i].Nearest));
+            _order[i] = (_buckets[i].Cutout ? 1ul << 63 : 0) | (ulong)depth << 32 | (uint)i;
+        }
+        if (NearestFirst) _order.AsSpan(0, Math.Min(count, _firstBlended)).Sort();
+        return _order.AsSpan(0, count);
+    }
+
     private void Finish()
     {
-        for (int i = 0; i < _groups.Count; i++) _instances[i].Clear();
+        for (int i = 0; i < _groups.Count; i++)
+        {
+            _buckets[i].Instances.Clear();
+            _buckets[i].Group = default;
+        }
         _groups.Clear();
         _last = default;
         _lastIndex = -1;

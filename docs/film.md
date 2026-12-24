@@ -129,7 +129,7 @@ These calls continue with `R2` above. Substitute the revision returned by the fi
 
 ## Check a long Blender shot
 
-The `plate` mode keeps a small descriptor in the editable project. Studio stores the numbered PNGs separately in `.duxel/plates/<project>/<plateKey>/` under the workspace. The key is the SHA-256 of the descriptor bytes. Keep both parts when moving the project. Each plate supports up to 16,384 frames and 32 GiB. A missing or altered frame fails validation.
+The `plate` mode keeps a small descriptor in the editable project. Studio stores the numbered PNGs separately in `.duxel/plates/<project>/<plateKey>/` under the workspace. The key is the SHA-256 of the descriptor bytes. Keep both parts when moving the project. Each plate supports up to 16,384 frames and 32 GiB. A missing frame is reported when the film opens, and an altered one when it is read.
 
 Send the calls below individually. Use the revision returned by `film_create` for R1, by `film_blender` for R2 and by `game_edit` for R3. Replace `SUGGESTED_JSON_TEXT` with the returned `suggested` object serialized once as a JSON string. This replaces the starter timeline. The example renders 35 frames at 540 × 720 and 24 fps.
 
@@ -150,7 +150,7 @@ Send the calls below individually. Use the revision returned by `film_create` fo
 - `film_probe` samples named GLB nodes. `film_probe_plate` reads 1–240 frames at a time without running scripts or Blender. It accepts up to 40 megapixels per frame. Its `first` is relative to the shot. The returned zero-based plate index includes `firstImage`, so index 0 maps to `000001.png`. Compare `pngSha256` for the encoded file and `rgbaSha256` for pixels at source resolution over the shot background, before effects, captions and resizing.
 - Studio's **Preview** (F5) can enlarge a smaller plate with the same aspect ratio and frame rate. MCP clients must opt in with `allowProxyPlates`. Check `result.usesProxyPlates`. Text and diagrams are drawn at the timeline resolution. Bake the original size before exporting a clip or movie. Use `frameHashes: true` on `film_render` to record the raw RGBA8 hash of each composited frame in `frames.sha256`.
 - For trusted code, `glb` and `plate` also accept a Python scene builder. A plate script may define `duxel_frame(scene, frame)`. For a moving screen, tag its Blender mesh with `duxelPanel` and four local XYZ corners in `duxelCorners` (top left, top right, bottom right, bottom left). Reference the returned track by `anchor` in `scenes[].panels[]`.
-- To render a GLB directly, try `bakeColors: true` with `textureSize: 2048` and inspect the suggested lighting. `renderQuality` selects shadow maps (`preview`), ray-traced shadows with one diffuse bounce (`film`) or additional samples (`reference`). With a local `DUXEL_OIDN` library, `denoise: true` uses the engine's color, albedo and normal buffers. Materials and lighting can differ from Blender. Use a plate when the original render is required.
+- To render a GLB directly, try `bakeColors: true` with `textureSize: 2048` and inspect the suggested lighting. `renderQuality` selects shadow maps (`preview`), ray-traced shadows with one diffuse bounce (`film`) or additional samples (`reference`). From 0.7.2, the graphics adapter [casts those rays](gpu-loops.md#cast-rays) when there is one. Render all frames of a film on one computer, because a pixel can differ by one step of 255 between adapters. Set `DUXEL_GPU` to `off` to use the CPU. With a local `DUXEL_OIDN` library, `denoise: true` uses the engine's color, albedo and normal buffers. Materials and lighting can differ from Blender. Use a plate when the original render is required.
 - When baking a texture atlas, Studio separates adjacent material slots in UV space. This gives both sides of a stripe their own edge colors for bilinear filtering. The [atlas test](../tests/Duxel.GameStudio.Mcp.Tests/BlenderAtlasTests.py) checks the samples on each side and verifies the original face indices.
 
 ```powershell
@@ -184,7 +184,9 @@ Choose `Moonlight`, `Daybreak` or `Morning`. Omit the name to render all three. 
 
 ## Reuse the rendering code
 
-In Studio 0.7.1, draw paper layers back to front with [FilmCanvas.Cutout](../src/Duxel.Game/Film/FilmCanvas.Cutouts.cs). Use 0 for the nearest sheet and 1 for the background. Coverage of at least half a pixel writes depth. Use `null` for ink that should keep the underlying depth. After drawing, call [UiRelief.Shade](https://github.com/dimohy/Duxel/blob/v0.7.0/src/Duxel.Core/UiRelief.cs) on the same surface for shadows. The cast vector is in pixels. Reuse one `UiRelief` per concurrent renderer.
+In Studio 0.7.1, draw paper layers back to front with [FilmCanvas.Cutout](../src/Duxel.Game/Film/FilmCanvas.Cutouts.cs). Use 0 for the nearest sheet and 1 for the background. Coverage of at least half a pixel writes depth. Use `null` for ink that should keep the underlying depth. After drawing, call [UiRelief.Shade](https://github.com/dimohy/Duxel/blob/v0.7.0/src/Duxel.Core/UiRelief.cs) on the same surface for shadows. The cast vector is in pixels. Reuse one `UiRelief` per concurrent renderer. From 0.7.2, [FilmRelief](../src/Duxel.Game/Film/FilmRelief.cs) casts the same shadows on the graphics adapter.
+
+Scripts that calculate pixels in C# can [run their loops on the graphics adapter](gpu-loops.md) with `Gpu.For`. The lake scenes above do so.
 
 | Task | Entry point |
 | --- | --- |

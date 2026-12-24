@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Duxel.Core;
 
 namespace Duxel.Game;
@@ -163,11 +164,11 @@ public sealed partial class FilmCanvas
                 float left = Math.Max(0, _crossings[j]), right = Math.Min(_crossings[j + 1], line.Length);
                 if (!(left < right)) continue;
                 int lo = (int)left, hi = (int)MathF.Ceiling(right);
-                if (dx == 0 && solid.Rgba >> 24 == 255 && y1 - y0 == 1 && hi - lo >= 3)
+                if (dx == 0 && hi - lo >= 3)
                 {
-                    Paint(ref line[lo], solid, 1 - (left - lo));
-                    line.Slice(lo + 1, hi - lo - 2).Fill(solid);
-                    Paint(ref line[hi - 1], solid, right - (hi - 1));
+                    Paint(ref line[lo], solid, (1 - (left - lo)) * (y1 - y0));
+                    Paint(line.Slice(lo + 1, hi - lo - 2), solid, y1 - y0);
+                    Paint(ref line[hi - 1], solid, (right - (hi - 1)) * (y1 - y0));
                     continue;
                 }
                 for (int x = lo; x < hi; ++x)
@@ -324,6 +325,39 @@ public sealed partial class FilmCanvas
         if (a == b || u <= 0) return a;
         if (u >= 1) return b;
         return UiOffscreenSurface.Pack(Vector4.Lerp(UiOffscreenSurface.Unpack(a), UiOffscreenSurface.Unpack(b), u));
+    }
+
+    /// <summary>Paint each of these pixels with the same color.</summary>
+    internal static void Paint(Span<UiColor> pixels, UiColor color, float coverage)
+    {
+        int a = (int)((color.Rgba >> 24) * coverage + .5f);
+        if (a <= 0) return;
+        if (a >= 255)
+        {
+            pixels.Fill(color);
+            return;
+        }
+        // The integer blend of an opaque pixel below, for two channels per 32-bit lane.
+        ushort w = (ushort)(a + (a >> 7)), v = (ushort)(256 - w);
+        var channels = new Vector<uint>(0xff00ff);
+        var opaque = new Vector<uint>(0xff000000);
+        var own = new Vector<uint>(color.Rgba) | opaque;
+        var rb = Vector.AsVectorUInt16(own & channels) * w + new Vector<ushort>(128);
+        var ga = Vector.AsVectorUInt16((own >>> 8) & channels) * w + new Vector<ushort>(128);
+        var row = MemoryMarshal.Cast<UiColor, uint>(pixels);
+        for (; row.Length >= Vector<uint>.Count; row = row[Vector<uint>.Count..], pixels = pixels[Vector<uint>.Count..])
+        {
+            var below = new Vector<uint>(row);
+            if (Vector.LessThanAny(below, opaque))
+            {
+                foreach (ref var pixel in pixels[..Vector<uint>.Count]) Paint(ref pixel, color, coverage);
+                continue;
+            }
+            var mixed = Vector.AsVectorUInt32((Vector.AsVectorUInt16(below & channels) * v + rb) >>> 8) |
+                Vector.AsVectorUInt32((Vector.AsVectorUInt16((below >>> 8) & channels) * v + ga) >>> 8) << 8;
+            mixed.CopyTo(row);
+        }
+        foreach (ref var pixel in pixels) Paint(ref pixel, color, coverage);
     }
 
     internal static void Paint(ref UiColor pixel, UiColor color, float coverage)

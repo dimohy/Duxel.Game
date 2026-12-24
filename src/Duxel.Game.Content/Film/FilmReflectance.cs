@@ -11,7 +11,7 @@ internal sealed partial class FilmLighting
         private readonly Vector3 _pigment, _f0, _f90, _velvet;
         private readonly float _normalReflectance, _grazing, _sheenExponent, _baseWeight;
 
-        public Reflectance(in GltfModel.Part part, Vector3 color, float metallic, float nv)
+        public Reflectance(in Surface part, Vector3 color, float metallic, float nv)
         {
             float r = (part.Ior - 1) / (part.Ior + 1);
             var dielectric = Vector3.Min(Vector3.One, part.SpecularColor * (r * r)) * part.SpecularFactor;

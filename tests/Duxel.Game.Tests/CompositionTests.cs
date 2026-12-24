@@ -1,4 +1,5 @@
 using System.Numerics;
+using Duxel.App;
 using Duxel.Game;
 
 internal static partial class Program
@@ -34,5 +35,11 @@ internal static partial class Program
         display.CycleMode();
         Check(display.Mode == GameWindowMode.Windowed && !display.VSync, "Restore windowed mode");
         Throws<ArgumentOutOfRangeException>(() => display.Mode = (GameWindowMode)99, "Reject unknown display modes");
+        var options = new DuxelAppOptions { Screen = new Screen(_ => { }), Window = new() { TargetFrameRate = 30 } };
+        Check(display.TargetFrameRate == 0 && display.Bind(options).Window.TargetFrameRate == 30 && display.TargetFrameRate == 30,
+            "Take the frame rate from the window options");
+        display.TargetFrameRate = 60;
+        Check(display.Bind(options).Window.TargetFrameRate == 60, "Prefer the frame rate that the game has set");
+        Throws<ArgumentOutOfRangeException>(() => display.TargetFrameRate = -1, "Reject a negative frame rate");
     }
 }

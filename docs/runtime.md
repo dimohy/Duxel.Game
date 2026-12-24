@@ -18,6 +18,16 @@ In 0.7.1, `GameScript.ContinuousRendering` defaults to true. Return false while 
 
 In version 0.7.1, each `GameScript` owns a [GameDisplay](../src/Duxel.Game/Runtime/GameDisplay.cs). Set `Display.Mode` to `GameWindowMode.Windowed`, `FullWindow` (work area), or `Fullscreen` (entire current monitor). Bind `Display.CycleMode()` and `Display.VSync = !Display.VSync` to your own actions. The defaults are a window and VSync on. Switching does not change the monitor resolution or require exclusive GPU access. Windows restores the previous placement. On Linux, the X11 window manager handles maximization and fullscreen requests. In a custom screen, use `display.Bind(options)` before launch and call `display.Apply(ui)` on presentation passes. To collect performance data, enable `Display.CollectFrameMetrics` in `Start`.
 
+From 0.7.2, `Display.TargetFrameRate` tells Duxel how many frames per second are enough. CPU and GPU use fall almost in proportion. You can change it during play. For example, use 60 while the player moves and 30 while the scene is calm. Duxel leaves out whole refreshes and never draws fewer frames than the target, so 60 gives 60 frames per second on a 60 Hz or 120 Hz display and 72 on a 144 Hz display. `0`, the default, draws at every refresh. [How Duxel spaces the frames](https://github.com/dimohy/Duxel/blob/main/docs/rendering.md#limit-the-frame-rate)
+
+```csharp
+public override void Draw(UiImmediateContext ui, UiRect viewport)
+{
+    Display.TargetFrameRate = _playerMoved ? 60 : 30;
+    // ...
+}
+```
+
 ## Composing objects
 
 [ObjectHierarchy](../src/Duxel.Game/Runtime/ObjectHierarchy.cs) composes transforms in parent order, independently of the order of the source nodes. Keep a stable object key for each mesh or cell. Only the rotor spins. The house moves the mill and both of its parts. The neighboring lamp stays put.
@@ -154,6 +164,7 @@ See [proximity voice and game audio](voice.md) for input device selection, dista
 - Keep a [TileLayer](../src/Duxel.Game/Graphics/TileLayer.cs) with your map and call `Draw(camera)` each frame. Chunks default to 16 × 16 tiles. Editing a tile invalidates its chunk. Panning reuses the overlapping chunks. Call `Invalidate()` after changing a palette or painter setting. Check `Rebuilt`, `Reused` and `ResidentChunks` to see how much work the layer did.
 - [ParticleField2D](../src/Duxel.Game/Graphics/ParticleField2D.cs) keeps positions on the GPU. Call `Draw(camera, deltaSeconds)` for each camera. They share one simulation step per frame. Pass zero while paused. Each step advances decorative effects by at most 50 ms. Particle collisions default to off. Dispose of tile layers and particle fields with the scene.
 - [MeshBatch](../src/Duxel.Game/Graphics3D/MeshBatch.cs) uses `SubmitMeshBuffer` for instances that share geometry, texture and pose. The frame takes the instance data and leaves the buffer ready for the next group. Set the shadow region with `Lighting3D.SunShadows`. Objects inside that volume can cast shadows from outside the camera view. For a separate planar projection, use `MeshBatch.Shadow`.
+- `MeshBatch` sends each object only to the passes that need it. The shadow map skips an object whose shadow cannot reach the picture, and the color pass skips one that only casts a shadow. With `NearestFirst = true`, `End` also draws the nearest groups first, so the GPU does not shade surfaces that are covered later. Groups with a texture cutout follow the solid ones, and projected shadows keep the call order. Compare the pictures before you keep this setting. Where two surfaces lie in exactly the same plane, the order decides which one shows.
 
 ## Save effects with a scene
 
@@ -172,12 +183,15 @@ Choose 256, 512, 1024 or 2048 for `shadowResolution`. Use `shadows: false` or `p
 
 ## Verification
 
-Run these commands from the root. The first test run covers logic, scene round trips, replay and editor input. The second also opens a native window, checks rendered pixels and sends silent audio to an output device. It needs Vulkan, a desktop session and audio output. On Linux use X11 or Xwayland and `libpulse-simple.so.0`.
+Run these commands from the root. The first test run covers logic, scene round trips, replay and editor input. The second also opens a native window, checks rendered pixels and sends silent audio to an output device. It needs Vulkan, a desktop session and audio output. On Linux use X11 or Xwayland and `libpulse-simple.so.0`. `--gpu-loops` and `--gpu-rays` run without a window and compare [loops and rays on the graphics adapter](gpu-loops.md) with the CPU. `--mesh-scenes` draws small 3D scenes and checks that leaving out hidden objects and shadows keeps every pixel.
 
 ```sh
 dotnet build Duxel.Game.slnx -c Release -warnaserror
 dotnet run --project tests/Duxel.Game.Tests -c Release
 dotnet run --project tests/Duxel.Game.Tests -c Release -- --graphics --audio
+dotnet run --project tests/Duxel.Game.Tests -c Release -- --gpu-loops
+dotnet run --project tests/Duxel.Game.Tests -c Release -- --gpu-rays
+dotnet run --project tests/Duxel.Game.Tests -c Release -- --mesh-scenes
 dotnet run --project tools/Duxel.GameStudio -c Release -- --verify artifacts/check
 dotnet run --project tools/Duxel.GameStudio -c Release -- --benchmark 1800 --scene City
 dotnet run --project tools/Duxel.GameStudio -c Release -- --benchmark 1800 --scene Windpost

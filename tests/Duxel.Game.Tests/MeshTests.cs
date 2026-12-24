@@ -74,6 +74,8 @@ internal static partial class Program
         renderer.Draw(box, Matrix4x4.CreateTranslation(100, 0, 0), new(Vector4.One));
         Check(renderer.Submitted == 1 && renderer.Culled == 1 && renderer.Triangles == 2, "Batch culls before allocating GPU records");
         MeshGroupTests(box, skin, cam, light);
+        MeshOrderTests(box, viewport);
+        MeshCasterTests(box, viewport);
         FrameStreamTests(skin, view, viewport);
     }
 
@@ -131,6 +133,93 @@ internal static partial class Program
             }
         }
         Check(match, "Repeated and interleaved draws keep first-use group order and their own instances in every frame");
+    }
+
+    private static void MeshOrderTests(UiMeshGeometry box, UiRect viewport)
+    {
+        var random = new Random(3);
+        var batch = new MeshBatch { NearestFirst = true };
+        var context = Context();
+        var camera = Camera3D.Perspective(viewport, new(0, 0, 50), default, near: 1, far: 100);
+        bool match = true;
+        for (int frame = 0; frame < 20; frame++)
+        {
+            // Two objects of every shape. The nearer one decides. Two shapes lie at the same distance.
+            var shapes = Enumerable.Range(0, 24).Select(i => (Mesh: new UiMeshGeometry(box.Vertices, box.Indices),
+                Near: i % 6 == 5 ? 0f : random.Next(-40, 40), Holes: random.Next(3) == 0)).ToArray();
+            int blended = frame % 2 == 0 ? random.Next(8, 24) : shapes.Length;
+            using var drawn = Draw(context, ui =>
+            {
+                batch.Begin(camera, new(Vector3.UnitY, Vector3.One));
+                for (int pass = 0; pass < 2; pass++)
+                    for (int i = 0; i < shapes.Length; i++)
+                    {
+                        var material = new Material3D(Vector4.One, shapes[i].Holes ? new(7) : default,
+                            Shader: i == blended ? UiMeshShader.Shadow : UiMeshShader.Lit);
+                        batch.Draw(shapes[i].Mesh, Matrix4x4.CreateTranslation(0, 0, shapes[i].Near - 5 * pass), material);
+                    }
+                batch.End(ui, "order");
+            });
+            var expected = shapes.Take(blended).OrderBy(s => s.Holes).ThenByDescending(s => s.Near).Concat(shapes.Skip(blended));
+            var actual = drawn.DrawLists.SelectMany(list => list.Commands).Select(c => c.UserData).OfType<UiMeshBatch>();
+            match &= actual.Select(mesh => mesh.Geometry).SequenceEqual(expected.Select(s => s.Mesh));
+        }
+        Check(match, "On request, near surfaces come first, then those with holes, and everything after a projected shadow keeps its place");
+    }
+
+    private static void MeshCasterTests(UiMeshGeometry quad, UiRect viewport)
+    {
+        var random = new Random(8);
+        float Next(float low, float high) => low + random.NextSingle() * (high - low);
+        var box = new UiMeshGeometry([.. quad.Vertices.ToArray().SelectMany(v => new[] { v with { Position = v.Position - .5f * Vector3.UnitZ },
+            v with { Position = v.Position + .5f * Vector3.UnitZ } })], [0, 2, 4, 1, 3, 5]);
+        int shading = 0, lost = 0, skipped = 0, hidden = 0;
+        for (int scene = 0; scene < 40; scene++)
+        {
+            var target = new Vector3(Next(-5, 5), 0, Next(-5, 5));
+            var eye = target + new Vector3(Next(-12, 12), Next(2, 14), Next(-12, 12));
+            var camera = scene % 4 == 0 ? Camera3D.Orthographic(viewport, eye, target, Next(4, 12), far: 60)
+                : Camera3D.Perspective(viewport, eye, target, Next(.3f, 1.3f), far: 60);
+            var light = new Lighting3D(new(Next(-1, 1), Next(.1f, 1), Next(-1, 1)), Vector3.One);
+            var map = light.SunShadows(target, 30, resolution: 512);
+            var batch = new MeshBatch();
+            batch.Begin(camera, light with { ShadowMap = map });
+            var worlds = Enumerable.Range(0, 150).Select(_ => Matrix4x4.CreateScale(Next(.2f, 3), Next(.2f, 6), Next(.2f, 3))
+                * Matrix4x4.CreateFromYawPitchRoll(Next(0, 6), Next(0, 6), Next(0, 6))
+                * Matrix4x4.CreateTranslation(target + new Vector3(Next(-20, 20), Next(-1, 8), Next(-20, 20)))).ToArray();
+            var kept = worlds.Select(world => batch.Visible(box.Minimum, box.Maximum, world)).ToArray();
+            var shades = new bool[worlds.Length];
+            for (int i = 0; i < 400; i++)
+            {
+                var ray = camera.Ray(new(viewport.X + Next(0, viewport.Width), viewport.Y + Next(0, viewport.Height)));
+                var point = ray.At(Next(.1f, 40));
+                if (!camera.Project(point, out UiVector2 _)) continue;
+                for (int j = 0; j < worlds.Length; j++)
+                {
+                    // The way from a visible point to the sun, in the space of the caster.
+                    Matrix4x4.Invert(worlds[j], out var inverse);
+                    var (start, step) = (Vector3.Transform(point, inverse), Vector3.TransformNormal(light.ToLight, inverse));
+                    var (a, b) = ((new Vector3(-.5f) - start) / step, (new Vector3(.5f) - start) / step);
+                    var (near, far) = (Vector3.Min(a, b), Vector3.Max(a, b));
+                    float enter = MathF.Max(0, MathF.Max(near.X, MathF.Max(near.Y, near.Z))), leave = MathF.Min(far.X, MathF.Min(far.Y, far.Z));
+                    if (enter > leave) continue;
+                    var hit = Vector3.Transform(point + light.ToLight * enter, map.ViewProjection);
+                    shades[j] |= MathF.Abs(hit.X) <= 1 && MathF.Abs(hit.Y) <= 1 && hit.Z is >= 0 and <= 1;
+                }
+            }
+            for (int j = 0; j < worlds.Length; j++)
+            {
+                if (shades[j]) shading++;
+                if (shades[j] && !kept[j]) lost++;
+                if (camera.Visible(box.Minimum, box.Maximum, worlds[j])) continue;
+                var corners = box.Vertices.ToArray().Select(v => Vector3.Transform(Vector3.Transform(v.Position, worlds[j]), map.ViewProjection)).ToArray();
+                if (corners.Max(c => c.X) < -1 || corners.Min(c => c.X) > 1 || corners.Max(c => c.Y) < -1 || corners.Min(c => c.Y) > 1) continue;
+                hidden++;
+                if (!kept[j]) skipped++;
+            }
+        }
+        Check(lost == 0 && shading > 1000 && skipped > hidden / 3,
+            $"Every caster that shades something in view is kept ({shading}), others outside the view are skipped ({skipped} of {hidden})");
     }
 
     private static void FrameStreamTests(UiMeshGeometry skin, UiMeshView view, UiRect viewport)

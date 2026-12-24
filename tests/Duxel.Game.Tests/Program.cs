@@ -18,6 +18,20 @@ internal static partial class Program
             Console.WriteLine($"PASS {_passes} GPU checks.");
             return 0;
         }
+        if (args is ["--gpu-loops"])
+        {
+            GpuLoopTests();
+            GpuAdapterTests();
+            Console.WriteLine($"PASS {_passes} loop checks.");
+            return 0;
+        }
+        if (args is ["--mesh-scenes"])
+        {
+            MeshSceneTests(1);
+            MeshSceneTests(4);
+            Console.WriteLine($"PASS {_passes} mesh scene checks.");
+            return 0;
+        }
         if (args is ["--film", var output, var font])
         {
             FilmTests();
@@ -36,6 +50,12 @@ internal static partial class Program
             StudioControlTests(directory);
             return 0;
         }
+        if (args is ["--gpu-rays"])
+        {
+            MeshRayGpuTests();
+            Console.WriteLine($"PASS {_passes} ray checks.");
+            return 0;
+        }
         RuntimeTests();
         ScriptTests();
         GamepadTests();
@@ -43,6 +63,7 @@ internal static partial class Program
         GraphicsTests();
         MeshTests();
         FilmTests();
+        GpuLoopTests();
         VoxelTests();
         TerrainTests();
         MotionTests();
@@ -92,10 +113,14 @@ internal static partial class Program
         finally { if (!dir.EnumerateFileSystemInfos().Any()) dir.Delete(); }
         if (args.Contains("--graphics"))
         {
+            GpuAdapterTests();
             MeshGpuTests();
             MeshEffectTests(1);
             MeshEffectTests(4);
+            MeshSceneTests(1);
+            MeshSceneTests(4);
             StudioControlTests();
+            MeshRayGpuTests();
         }
         Console.WriteLine($"PASS {_passes} game checks.");
         return 0;

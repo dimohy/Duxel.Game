@@ -5,7 +5,8 @@ function voiceDevice() {
     const frames = [], clocks = new Map(), empty = new Uint8Array(0);
     function activate() {
         if (document.hidden || !globalThis.AudioContext) return;
-        context ??= new AudioContext({ latencyHint: "interactive" });
+        context ??= openAudio();
+        connectAudio(context);
         if (context.state !== "running") context.resume().catch(() => {});
     }
     for (const type of ["pointerdown", "touchend", "keydown"])

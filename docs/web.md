@@ -68,7 +68,7 @@ In a trusted MCP workspace started with `--allow-code`, use `game_read` to get t
 
 ## Browser requirements and tests
 
-With `Display.VSync` enabled, the player follows the browser’s animation frames. In 0.7.1, turning it off schedules the next frame through `MessageChannel`. WebGPU limits the number of pending submissions while the GPU catches up. In this mode FPS counts submitted frames per second. The browser and display refresh rate determine how many you see.
+With `Display.VSync` enabled, the player follows the browser’s animation frames. In 0.7.1, turning it off schedules the next frame through `MessageChannel`. WebGPU limits the number of pending submissions while the GPU catches up. In this mode FPS counts submitted frames per second. The browser and display refresh rate determine how many you see. From 0.7.2, [`Display.TargetFrameRate`](runtime.md#display-settings) also works in the player. It leaves out animation frames when fewer are enough.
 
 - Use a modern browser with WebAssembly and either WebGPU or WebGL 2. The standalone file requires `DecompressionStream` and modules loaded from blob URLs. Browser policy can restrict pointer lock and gamepads.
 - The player persists files in `SaveDirectory` to IndexedDB for the browser profile, origin and project name. It displays a warning if storage is unavailable. Use a stable web origin to keep saves between visits.

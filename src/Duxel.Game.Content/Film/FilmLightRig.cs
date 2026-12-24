@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Duxel.Core;
 
 namespace Duxel.Game.Content;
@@ -11,7 +12,8 @@ public sealed record FilmLight(string Kind, float[] Position, float[] Forward, f
 /// TraceShadows tests the live geometry against all lights.</summary>
 public sealed record FilmLightRig(FilmLight[] Lamps, float Exposure = 0, float Bounce = .16f, float FilterWidth = .48f, int AreaSamples = 0)
 {
-    /// <summary>Test the deformed triangles between each surface sample and each lamp.</summary>
+    /// <summary>Test the deformed triangles between each surface sample and each lamp. A graphics adapter does this work when
+    /// there is one. See <see cref="Gpu.Mode"/>.</summary>
     public bool TraceShadows { get; init; }
     /// <summary>Cosine-weighted paths for one diffuse bounce per subpixel. Zero uses the approximate Bounce term.</summary>
     public int IndirectSamples { get; init; }
@@ -28,9 +30,10 @@ public sealed record FilmLightRig(FilmLight[] Lamps, float Exposure = 0, float B
 /// Indirect illumination supports one diffuse interaction with live geometry.</summary>
 internal sealed partial class FilmLighting
 {
-    private readonly record struct Light(Vector3 Position, Vector3 Forward, Vector3 Radiance, float Radius, bool Sun);
+    /// <summary>First and Samples tell which emitter points a pixel tests. No samples stand for a single point.</summary>
+    private readonly record struct Light(Vector3 Position, Vector3 Forward, Vector3 Radiance, float Radius, bool Sun, int First, int Samples);
     private readonly Light[] _lights;
-    private readonly Vector3[][] _emitters;
+    private readonly GpuArray<Vector3> _emitters;
     private readonly float _exposure;
     private readonly float _bounce;
     private FilmLightShadow[] _maps = [];
@@ -69,7 +72,7 @@ internal sealed partial class FilmLighting
             throw new InvalidDataException("Environment radiance cannot be negative.");
         _hemisphere = Hemisphere(rig.IndirectSamples);
         _lights = new Light[rig.Lamps.Length];
-        _emitters = new Vector3[_lights.Length][];
+        var emitters = new List<Vector3>();
         _exposure = MathF.Pow(2, rig.Exposure);
         _bounce = rig.Bounce;
         for (int i = 0; i < _lights.Length; i++)
@@ -83,10 +86,16 @@ internal sealed partial class FilmLighting
             if (Vector3.Min(color, Vector3.Zero) != Vector3.Zero || lamp.Kind != "POINT" && direction.LengthSquared() < 1e-10f)
                 throw new InvalidDataException($"Check direction and color of lamp {i}.");
             float divisor = lamp.Kind switch { "AREA" => MathF.PI, "POINT" => 4 * MathF.PI, _ => 1f };
-            _lights[i] = new(Read(lamp.Position), lamp.Kind == "POINT" ? Vector3.Zero : Vector3.Normalize(direction),
-                color * (lamp.Energy / (MathF.PI * divisor)), lamp.Size * .5f, lamp.Kind == "SUN");
-            _emitters[i] = Samples(_lights[i], rig.AreaSamples);
+            var light = new Light(Read(lamp.Position), lamp.Kind == "POINT" ? Vector3.Zero : Vector3.Normalize(direction),
+                color * (lamp.Energy / (MathF.PI * divisor)), lamp.Size * .5f, lamp.Kind == "SUN", emitters.Count, 0);
+            var points = Samples(light, rig.AreaSamples);
+            emitters.AddRange(points);
+            _lights[i] = light with { Samples = points.Length / Variants };
         }
+        _emitters = new(CollectionsMarshal.AsSpan(emitters));
+        _surfaces = Surfaces(model);
+        _pictures = Pictures(model);
+        _shade = ShadeSample;
 
         static Vector3 Read(float[] v) => v is { Length: 3 } &&
             v.All(x => x is >= -1e6f and <= 1e6f) ? new(v[0], v[1], v[2])
@@ -99,6 +108,7 @@ internal sealed partial class FilmLighting
         if (_trace)
         {
             _rays = new MeshRayScene();
+            _corners = Corners(_model);
             return;
         }
         _maps = _lights.Take(4).Select(lamp => new FilmLightShadow(lamp.Position, lamp.Forward,
@@ -119,51 +129,56 @@ internal sealed partial class FilmLighting
         return d.LengthSquared() < 1e-10f ? Vector3.UnitY : Vector3.Normalize(d);
     }
 
-    private Vector2 SurfaceFactors(in GltfModel.Part part, Vector2 uv)
-    {
-        if (part.MetallicRoughnessImage < 0) return Vector2.One;
-        var map = _model.Images[part.MetallicRoughnessImage].SampleClamped(uv);
-        return new(map.Y, map.Z);
-    }
-
     public Vector4 Shade(in UiMeshFragment hit, in UiMeshInstance instance, in UiMeshView view)
     {
-        ref readonly var surface = ref _model.Parts[hit.SurfaceIndex];
+        int pixel = hit.Y * _stride + hit.X;
         if (_denoiser != null)
         {
-            int at = hit.Y * _stride + hit.X;
-            _normalSamples![at] = hit.Normal;
-            _albedoSamples![at] = UiSrgb.ToLinear(new(hit.BaseColor.X, hit.BaseColor.Y, hit.BaseColor.Z));
+            _normalSamples![pixel] = hit.Normal;
+            _albedoSamples![pixel] = UiSrgb.ToLinear(new(hit.BaseColor.X, hit.BaseColor.Y, hit.BaseColor.Z));
         }
         if (instance.Shader != UiMeshShader.Lit)
         {
-            if (instance.Shader == UiMeshShader.Unlit && surface.Emission != Vector3.Zero)
-                return Output(hit, surface.Emission);
-            if (_radiance != null)
-                _radiance[hit.Y * _stride + hit.X] = UiSrgb.ToLinear(new(hit.Color.X, hit.Color.Y, hit.Color.Z));
+            if (_records) _newest[pixel] = 0;
+            var emission = _surfaces[hit.SurfaceIndex].Emission;
+            if (instance.Shader == UiMeshShader.Unlit && emission != Vector3.Zero) return Output(pixel, emission);
+            if (_radiance != null) _radiance[pixel] = UiSrgb.ToLinear(new(hit.Color.X, hit.Color.Y, hit.Color.Z));
             return hit.Color;
         }
-        var albedo = UiSrgb.ToLinear(new(hit.BaseColor.X, hit.BaseColor.Y, hit.BaseColor.Z));
-        Vector3 n = hit.Normal, eye = view.Eye - hit.Position;
+        var point = new Sample
+        {
+            Position = hit.Position, Surface = hit.SurfaceIndex, Normal = hit.Normal, Face = hit.FaceNormal, UV = hit.UV,
+            Variant = (hit.X * 193 + hit.Y * 146) & (Variants - 1), Color = new(hit.BaseColor.X, hit.BaseColor.Y, hit.BaseColor.Z)
+        };
+        if (!_records) return Output(pixel, Illuminate(point, view.Eye));
+        Record(point, pixel);
+        return Vector4.UnitW;
+    }
+
+    /// <summary>The light that leaves a visible point towards the eye. The CPU and loops on the graphics adapter share this method
+    /// and everything it calls.</summary>
+    private Vector3 Illuminate(in Sample hit, Vector3 origin)
+    {
+        ref readonly var surface = ref _surfaces[hit.Surface];
+        var albedo = UiSrgb.ToLinear(hit.Color);
+        Vector3 n = hit.Normal, eye = origin - hit.Position;
         eye /= Math.Max(eye.Length(), 1e-8f);
         float nv = Math.Max(.001f, Vector3.Dot(n, eye));
         var factors = SurfaceFactors(surface, hit.UV);
-        float metallic = instance.Metallic * factors.Y;
+        float metallic = surface.Metallic * factors.Y;
         var reflectance = new Reflectance(surface, albedo, metallic, nv);
         var ambient = Vector3.Lerp(new(1.05f, .73f, .6f), new(.61f, .81f, 1.23f), n.Y * .5f + .5f);
         var rgb = _hemisphere.Length > 0
             ? albedo * (1 - metallic) * Indirect(hit)
             : albedo * ambient * _bounce;
-        float rough = Math.Max(.07f, instance.Roughness * factors.X);
+        float rough = Math.Max(.07f, surface.Roughness * factors.X);
         for (int i = 0; i < _lights.Length; i++)
         {
             ref readonly var source = ref _lights[i];
-            if (_emitters[i].Length > 0)
+            if (source.Samples > 0)
             {
                 var center = Vector3.Normalize(source.Position - hit.Position);
-                float visibility = i < _maps.Length ? 1 - _strength * (1 - _maps[i].Visibility(
-                    hit.Position, n, Vector3.Dot(n, center))) : 1;
-                rgb += Integrate(hit, eye, nv, reflectance, rough, source, _emitters[i]) * visibility;
+                rgb += Integrate(hit, eye, nv, reflectance, rough, source) * MapVisibility(i, hit, center);
                 continue;
             }
             Vector3 l = -source.Forward;
@@ -191,20 +206,25 @@ internal sealed partial class FilmLighting
             float k = (rough + 1) * (rough + 1) * .125f;
             float masking = .25f / ((nv * (1 - k) + k) * (smooth * (1 - k) + k));
             var direct = reflectance.Direct(nv, smooth, nh, vh, distribution * masking);
-            float visible = i < _maps.Length ? 1 - _strength * (1 - _maps[i].Visibility(hit.Position, n, nl)) : 1;
-            if (_rays != null)
-                visible = Visibility(hit.Position, hit.FaceNormal, l,
-                    source.Sun ? float.PositiveInfinity : (source.Position - hit.Position).Length());
+            float visible = _rays == null ? MapVisibility(i, hit, l) : Visibility(hit.Position, hit.Face, l,
+                source.Sun ? float.PositiveInfinity : (source.Position - hit.Position).Length());
             float weight = factor * smooth * visible;
             rgb += source.Radiance * direct * weight;
         }
-        return Output(hit, rgb + surface.Emission);
+        return rgb + surface.Emission;
     }
 
-    private Vector4 Output(in UiMeshFragment hit, Vector3 rgb)
+    /// <summary>What the shadow map of a lamp lets through. Traced light has no maps, and loops on the adapter are always traced.</summary>
+    private float MapVisibility(int lamp, in Sample hit, Vector3 l)
+    {
+        if (Gpu.IsRunning || lamp >= _maps.Length) return 1;
+        return 1 - _strength * (1 - _maps[lamp].Visibility(hit.Position, hit.Normal, Vector3.Dot(hit.Normal, l)));
+    }
+
+    private Vector4 Output(int pixel, Vector3 rgb)
     {
         if (_radiance == null) return new(Display(rgb), 1);
-        _radiance[hit.Y * _stride + hit.X] = rgb;
+        _radiance[pixel] = rgb;
         return Vector4.UnitW;
     }
 

@@ -99,7 +99,12 @@ internal sealed class FilmModel
         _batch.Begin(camera, _light);
         _pose.DrawFilm(_batch, _textures);
         if (_shader == null) _batch.End(render, time.Seconds, texture: Lookup);
-        else _batch.EndFiltered(render, time.Seconds, _shader, Lookup);
+        else
+        {
+            _lamps!.BeginLight(render, camera.Eye);
+            _batch.EndFiltered(render, time.Seconds, _shader, Lookup);
+            _lamps.EndLight(render);
+        }
         if (_scene.ShowSkeleton) _pose.DrawSkeleton(render, camera);
         if (_samples != null)
         {
