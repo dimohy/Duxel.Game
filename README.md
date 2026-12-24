@@ -41,7 +41,7 @@ Press **Ctrl+N** in Duxel Studio and choose a C# project, or create one from you
 | [Tidekeep](https://github.com/dimohy/Duxel.Game/tree/main/samples/Studio/voxel) · `voxel` | [Signal Garden](https://github.com/dimohy/Duxel.Game/tree/main/samples/Studio/relay) · `relay` |
 | --- | --- |
 | ![Voxel island with a lighthouse, a landing stage and a row of block materials](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/tidekeep.png) | ![The sun, a grid of rotating wires and an unlit lamp](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/signal-garden.png) |
-| Drag with the right button to look around. Click to remove a block and right-click to place one. **X** switches to walking. **Space** jumps. **F5** saves the island and **F9** restores it. | Connect the sun to the lamp. Click a tile to turn it, or select one with the arrows and press **Space**. **R** resets the circuit. |
+| Drag with the right button to look around. Click to remove a block and right-click to place one. **X** switches to walking. **Space** jumps. **F5** saves the island and **F9** restores it. In a browser, **F8** saves. | Connect the sun to the lamp. Click a tile to turn it, or select one with the arrows and press **Space**. **R** resets the circuit. |
 
 ### Host an online game
 
@@ -56,7 +56,7 @@ dotnet run -c Release --project tools/Duxel.GameStudio -- --new Games/Emberwatch
 dotnet run -c Release --project tools/Duxel.GameStudio -- --project Games/Emberwatch --play
 ```
 
-Left-click to gather six blocks. Right-click to build three and keep three supplies for the beacon. Press **P** to skip to sunset once ready. Survive until dawn. **F5** saves and **F9** restores the island. The [MCP guide](docs/agent-games.md) shows how to play one tick at a time and compare screenshots with `game_play` and `game_replay`.
+Left-click to gather six blocks. Right-click to build three and keep three supplies for the beacon. Press **P** to skip to sunset once ready. Survive until dawn. **F5** saves and **F9** restores the island. In a browser, **F8** saves. The [MCP guide](docs/agent-games.md) shows how to play one tick at a time and compare screenshots with `game_play` and `game_replay`.
 
 ### Start from scratch
 
@@ -187,6 +187,7 @@ See the [C# guide](https://github.com/dimohy/Duxel.Game/blob/main/docs/runtime.m
   - Films with [picture plates](docs/film.md) open in 1 to 3 seconds instead of 10 to 17, because each picture is checked when it is read. A frame needs less than half the CPU time.
   - [`MeshBatch`](docs/runtime.md#reuse-drawing-data-across-frames) leaves out shadows that cannot reach the picture and sends each object only to the passes that need it. With `NearestFirst`, it also draws near objects first. With Duxel 0.7.1, a village scene at 1080p took 5.4 ms of GPU time per frame on integrated Intel graphics instead of 9.1 ms.
   - [`Display.TargetFrameRate`](docs/runtime.md#display-settings) tells Duxel how many frames per second are enough.
+  - In a browser, [Tidekeep](samples/Studio/voxel) and [Emberwatch](samples/Studio/survival) save with **F8**. They used **F5**, which only refreshed the page. You can [change the key](docs/web.md#browser-requirements-and-tests) in a project you already made.
   - Web players load their files at once. In Chrome and Edge, starting the sound stopped the page for up to 0.2 seconds in our test. Now it takes about 0.03 seconds.
 - [0.7.1](https://www.nuget.org/packages/Duxel.Game/0.7.1) fixes cancellation in Studio. Canceling a film render, a build or a play test on Windows no longer leaves its temporary folder in `.duxel`, and Studio reports the cancellation instead of a file access error. It uses Duxel 0.7.0.
 - [0.7.0](https://github.com/dimohy/Duxel.Game/releases/tag/v0.7.0) uses Duxel 0.7.0 and spends less CPU time on repeated work.

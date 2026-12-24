@@ -6,6 +6,8 @@ using static System.MathF;
 public sealed partial class Game : GameScript
 {
     private static readonly Vector3 Half = new(.32f, .9f, .32f);
+    // F5 refreshes the page in a browser.
+    private static readonly UiKey SaveKey = OperatingSystem.IsBrowser() ? UiKey.F8 : UiKey.F5;
     private VoxelWorld _world = null!;
     private VoxelHit? _hit;
     private Vector3 _focus, _player;
@@ -23,7 +25,7 @@ public sealed partial class Game : GameScript
             new("Save", GameButtons.Save), new("Load", GameButtons.Load), new("Reset", GameButtons.Reset),
             .. RuleButtons
         ], camera: true);
-        Input.Keys[UiKey.F5] = GameButtons.Save;
+        Input.Keys[SaveKey] = GameButtons.Save;
         Input.Keys[UiKey.F9] = GameButtons.Load;
         Input.Keys[UiKey.Z] = GameButtons.Undo;
         Input.Keys[UiKey.Y] = GameButtons.Redo;
@@ -161,7 +163,7 @@ public sealed partial class Game : GameScript
     {
         try
         {
-            if (!File.Exists(SaveFile)) { Notice(Input.Touch.Enabled ? "Save an island first" : "Save an island first with F5"); return; }
+            if (!File.Exists(SaveFile)) { Notice(Input.Touch.Enabled ? "Save an island first" : $"Save an island first with {SaveKey}"); return; }
             using var file = File.OpenRead(SaveFile);
             var restored = VoxelWorld.Load(file);
             if (restored.Palette.Length < Swatches.Length) throw new InvalidDataException("Incomplete island palette.");

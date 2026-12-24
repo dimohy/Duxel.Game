@@ -27,10 +27,10 @@ dotnet tool install Duxel.GameStudio --version 0.7.1 --tool-path ./.tools
 | --- | --- |
 | [`blank`](../samples/Studio/blank) | `./.tools/duxel-studio --new Games/Drift`로 만듭니다. 화면에 프로젝트 이름이 나타납니다. 기본 테스트는 60틱이 지났을 때 `ticks`가 60인지 확인합니다. 원하는 규칙에 맞게 코드와 테스트를 함께 바꿔 보세요. |
 | [`relay`](../samples/Studio/relay) | `./.tools/duxel-studio --new Games/SignalGarden --starter relay`로 만듭니다. 해와 전구 사이의 전선을 연결하세요. 타일을 클릭하거나 방향키로 고른 뒤 **Space**를 누르면 타일이 돌아갑니다. **R**로 처음부터 다시 풀 수 있습니다. [Selector.cs](../samples/Studio/relay/Scripts/Selector.cs)에 선택을 옮기는 코드가 있습니다. [저장된 풀이](../samples/Studio/relay/playtest.json)는 타일을 다섯 번 돌려 일곱 칸에 전원을 연결합니다. |
-| [`voxel`](../samples/Studio/voxel) | **WASD**나 방향키로 이동하고 마우스 오른쪽 버튼을 누른 채 끌어 시점을 바꿉니다. 건설 모드에서는 휠로 거리를 조절하세요. **Q/E**나 화면 아래 견본으로 재료를 고릅니다. 왼쪽 클릭으로 블록을 지우고 오른쪽 클릭으로 놓습니다. **Z/Y**로 실행 취소와 다시 실행, **X**로 건설과 걷기 모드 전환, **Space**로 점프, **R**로 시점 초기화를 할 수 있습니다. 게임 창에서는 **F5**로 저장하고 **F9**로 불러옵니다. |
+| [`voxel`](../samples/Studio/voxel) | **WASD**나 방향키로 이동하고 마우스 오른쪽 버튼을 누른 채 끌어 시점을 바꿉니다. 건설 모드에서는 휠로 거리를 조절하세요. **Q/E**나 화면 아래 견본으로 재료를 고릅니다. 왼쪽 클릭으로 블록을 지우고 오른쪽 클릭으로 놓습니다. **Z/Y**로 실행 취소와 다시 실행, **X**로 건설과 걷기 모드 전환, **Space**로 점프, **R**로 시점 초기화를 할 수 있습니다. 게임 창에서는 **F5**로 저장하고 **F9**로 불러옵니다. 브라우저에서는 **F8**로 저장합니다. |
 | [`survival`](../samples/Studio/survival) | 0.7.1에서 블록 여섯 개를 모아 세 개를 쌓고 세 개를 연료로 남기세요. **P**로 해 질 무렵까지 시간을 보냅니다. |
 
-Studio는 프로젝트를 만들 때 [Island.cs](../samples/Studio/voxel/Island.cs)로 섬을 한 번 생성합니다. 게임 중 저장한 섬은 사용자별 로컬 앱 데이터 폴더의 `Duxel/Games/<프로젝트 이름>/Harbor.dxv`에 있습니다. 처음 섬은 `Assets/World.dxv`에 그대로 남습니다. 자동 검사 때는 매번 별도의 임시 폴더에 저장합니다.
+Studio는 프로젝트를 만들 때 [Island.cs](../samples/Studio/voxel/Island.cs)로 섬을 한 번 생성합니다. 게임 중 저장한 섬은 사용자별 로컬 앱 데이터 폴더의 `Duxel/Games/<프로젝트 이름>/Harbor.dxv`에 있습니다. 웹에서는 [브라우저 저장소](web.ko.md#브라우저에서-확인할-사항)에 보관합니다. 처음 섬은 `Assets/World.dxv`에 그대로 남습니다. 자동 검사 때는 매번 별도의 임시 폴더에 저장합니다.
 
 ## AI 에이전트 연결하기
 
@@ -103,7 +103,7 @@ Studio는 프로젝트를 만들 때 [Island.cs](../samples/Studio/voxel/Island.
 
 - [Scripts/Game.cs](../samples/Studio/blank/Scripts/Game.cs)에 별도 네임스페이스 없이 `class Game : GameScript`를 작성하세요. 매개변수 없이 생성할 수 있어야 합니다. 보조 코드는 `Scripts/` 아래에 둡니다. 장면에서 `behavior: Selector`를 지정했다면 `Scripts/Selector.cs`에 `Selector : GameBehavior`를 작성합니다. Studio가 빌드할 때 생성자를 직접 호출하는 코드를 만듭니다.
 - `Start`에서 초기 상태를 설정합니다. 매 틱마다 물체에 연결한 동작을 먼저 실행하고 `Update`를 호출합니다. `false`를 반환하면 게임이 끝납니다. 기본값은 초당 60틱입니다. `Draw`에서 화면을 그리고 `Stop`에서 자원을 정리합니다. `Document`로 장면의 원래 설정을 읽고 `Scene`에서 실행 중인 물체를 다룹니다.
-- 키를 바꾸려면 `Input.Keys`를 설정하세요. 입력을 직접 처리하려면 `ReadInput`을 재정의하세요. 나무 심기나 대화 선택처럼 게임마다 다른 동작은 `Command(string)`으로 구현하고 실제 조작에서도 같은 코드를 호출하세요. 검사할 값은 `Observe`에 이름과 유한한 숫자로 기록합니다.
+- 키를 바꾸려면 `Input.Keys`를 설정하세요. **F5**나 **Ctrl+S**처럼 [브라우저가 쓰는 키](web.ko.md#브라우저에서-확인할-사항)는 웹 게임에 전달되지 않습니다. [Tidekeep](../samples/Studio/voxel/Scripts/Game.cs)의 저장 키처럼 `OperatingSystem.IsBrowser()`로 웹에서 쓸 키를 따로 정하세요. 입력을 직접 처리하려면 `ReadInput`을 재정의하세요. 나무 심기나 대화 선택처럼 게임마다 다른 동작은 `Command(string)`으로 구현하고 실제 조작에서도 같은 코드를 호출하세요. 검사할 값은 `Observe`에 이름과 유한한 숫자로 기록합니다.
 - 테스트 한 단계는 `ticks`만큼 `buttons`를 누른 상태로 진행합니다. 필요하면 포인터 좌표 `x`와 `y`, `wheel`, `command`, 기대값 `expect`를 지정합니다. 명령은 첫 틱 직전에 한 번 실행합니다. 같은 버튼을 연달아 누르려면 중간에 빈 단계 `{}`를 넣어 손을 떼세요. 포인터는 1280 × 720 초기 화면의 왼쪽 위가 기준입니다. 1~256단계, 총 36,000틱까지 지정할 수 있습니다. 기대값과 실제 값의 차이가 0.000001 이하면 일치한 것으로 봅니다.
 - `game_apply`에는 기대값이 하나 이상 필요합니다. 화면 캡처는 마지막 상태를 그립니다. 테스트에서는 스크립트가 보고한 값만 비교할 수 있습니다. 게임 시간과 규칙은 틱에 맞춰 처리하고 배치와 조명은 화면으로 확인하세요.
 

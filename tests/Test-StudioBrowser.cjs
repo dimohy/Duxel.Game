@@ -307,7 +307,7 @@ async function exercise(channel, output, reuse) {
             await page.waitForFunction(() => duxel.observe().state.hit > 0, null, options);
             await page.mouse.click(640, 420);
             await wait("blocks", 12425);
-            await press("F5", "saves", 1);
+            await press("F8", "saves", 1);
             // A save action must queue the IndexedDB write before the game reports that frame.
             // A read transaction on the same store waits for that write to commit.
             const saved = await page.evaluate(() => new Promise((resolve, reject) => {
@@ -342,7 +342,7 @@ async function exercise(channel, output, reuse) {
             await wait("grounded", 1);
             await snap("walk");
             // Replace the previous save and close without waiting for an IndexedDB transaction.
-            await press("F5", "saves", 1);
+            await press("F8", "saves", 1);
             page = await reopen();
             await press("F9", "loads", 1);
             await wait("blocks", 12426);
@@ -363,7 +363,7 @@ async function exercise(channel, output, reuse) {
                 await wait("wall", i + 1);
             }
             await wait("supplies", 3);
-            await press("F5", "saves", 1);
+            await press("F8", "saves", 1);
             await page.mouse.click(710, 420);
             await wait("supplies", 4);
             await press("F9", "loads", 1);

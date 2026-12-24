@@ -41,7 +41,7 @@ Duxel Studio에서 **Ctrl+N**을 눌러 C# 프로젝트를 고르거나 아래 �
 | [Tidekeep](samples/Studio/voxel) · `voxel` | [Signal Garden](samples/Studio/relay) · `relay` |
 | --- | --- |
 | ![등대와 선착장이 있는 복셀 섬과 화면 아래의 블록 선택 도구](docs/images/tidekeep.png) | ![해와 전구 사이의 전선을 돌려 연결하는 회로 퍼즐](docs/images/signal-garden.png) |
-| 마우스 오른쪽 버튼을 누른 채 끌면 시점이 바뀝니다. 왼쪽 클릭으로 블록을 지우고 오른쪽 클릭으로 놓으세요. **X**로 걷기 모드로 바꾸고 **Space**로 점프합니다. **F5**로 섬을 저장하고 **F9**로 불러옵니다. | 해에서 전구까지 전선을 연결하세요. 타일을 클릭하거나 방향키로 고른 뒤 **Space**를 누르면 돌아갑니다. **R**로 처음부터 다시 풉니다. |
+| 마우스 오른쪽 버튼을 누른 채 끌면 시점이 바뀝니다. 왼쪽 클릭으로 블록을 지우고 오른쪽 클릭으로 놓으세요. **X**로 걷기 모드로 바꾸고 **Space**로 점프합니다. **F5**로 섬을 저장하고 **F9**로 불러옵니다. 브라우저에서는 **F8**로 저장합니다. | 해에서 전구까지 전선을 연결하세요. 타일을 클릭하거나 방향키로 고른 뒤 **Space**를 누르면 돌아갑니다. **R**로 처음부터 다시 풉니다. |
 
 ### 온라인 게임 서버
 
@@ -56,7 +56,7 @@ dotnet run -c Release --project tools/Duxel.GameStudio -- --new Games/Emberwatch
 dotnet run -c Release --project tools/Duxel.GameStudio -- --project Games/Emberwatch --play
 ```
 
-왼쪽 클릭으로 블록 여섯 개를 모으세요. 오른쪽 클릭으로 세 개를 쌓고 등대 연료로 쓸 세 개를 남기면 됩니다. **P**를 눌러 해 질 무렵으로 건너뛸 수 있습니다. 새벽까지 등대를 밝히면 구조됩니다. **F5**로 저장하고 **F9**로 불러오세요. [MCP 안내](docs/agent-games.ko.md)에서 `game_play`로 한 틱씩 진행하고 `game_replay`로 화면을 비교하는 방법을 확인할 수 있습니다.
+왼쪽 클릭으로 블록 여섯 개를 모으세요. 오른쪽 클릭으로 세 개를 쌓고 등대 연료로 쓸 세 개를 남기면 됩니다. **P**를 눌러 해 질 무렵으로 건너뛸 수 있습니다. 새벽까지 등대를 밝히면 구조됩니다. **F5**로 저장하고 **F9**로 불러오세요. 브라우저에서는 **F8**로 저장합니다. [MCP 안내](docs/agent-games.ko.md)에서 `game_play`로 한 틱씩 진행하고 `game_replay`로 화면을 비교하는 방법을 확인할 수 있습니다.
 
 ### 빈 프로젝트로 시작하기
 
@@ -187,6 +187,7 @@ dotnet run --project tests/Duxel.Game.Tests -c Release
   - [미리 그린 그림](docs/film.ko.md)을 쓰는 영상은 그림을 읽을 때 검사하므로 여는 시간이 10~17초에서 1~3초로 줄었습니다. 한 장을 만드는 CPU 시간도 절반 아래로 줄었습니다.
   - [`MeshBatch`](docs/runtime.ko.md#같은-데이터를-여러-프레임에서-그리기)가 화면에 닿지 않는 그림자를 그리지 않고, 물체를 필요한 단계에만 보냅니다. `NearestFirst`를 켜면 가까운 물체부터 그립니다. Duxel 0.7.1과 함께 쓰면 1080p 마을 장면 한 장에 드는 Intel 내장 그래픽의 GPU 시간이 9.1ms에서 5.4ms로 줄어듭니다.
   - [`Display.TargetFrameRate`](docs/runtime.ko.md#화면-모드와-수직-동기화)로 1초에 몇 번 그리면 충분한지 정할 수 있습니다.
+  - [Tidekeep](samples/Studio/voxel)과 [Emberwatch](samples/Studio/survival)는 브라우저에서 **F8**로 저장합니다. 전에는 **F5**를 썼는데, 웹에서는 저장되지 않고 페이지만 새로 고쳐졌습니다. 이미 만든 프로젝트는 [저장 키를 직접 바꾸세요](docs/web.ko.md#브라우저에서-확인할-사항).
   - 웹 플레이어가 필요한 파일을 한꺼번에 불러옵니다. Chrome과 Edge에서 소리를 켤 때 페이지가 멈추는 시간도 시험에서 최대 0.2초였는데 약 0.03초로 줄었습니다.
 - [0.7.1](https://www.nuget.org/packages/Duxel.Game/0.7.1)은 Studio의 취소 오류를 고쳤습니다. Windows에서 영상 렌더링이나 빌드, 게임 동작 검사를 취소해도 `.duxel`에 임시 폴더가 남지 않습니다. 파일 접근 오류 대신 취소되었다는 결과를 돌려줍니다. Duxel 0.7.0을 사용합니다.
 - [0.7.0](https://github.com/dimohy/Duxel.Game/releases/tag/v0.7.0)은 Duxel 0.7.0을 사용하고, 되풀이하는 작업의 CPU 사용량을 줄였습니다.

@@ -86,6 +86,7 @@ internal sealed partial class StudioMcp(StudioWorkspace workspace)
         contract = new[]
         {
             "Any genre. Implement global class Game : GameScript. Use Start, Update, Draw, Observe and Stop. Optional Command handles game-specific input.",
+            "Bind live keys with Input.Keys. A browser keeps F5, F6, F11, F12 and shortcuts such as Ctrl+S. Pick other keys there with OperatingSystem.IsBrowser().",
             "Scene behavior Foo instantiates global class Foo : GameBehavior from Scripts/Foo.cs (parameterless constructor).",
             "Project files are scene.yaml, playtest.json, Scripts/*.cs and Assets/*. UTF-8 text, forward slashes. Project IDs start with an ASCII letter.",
             "Films use Film/Scripts/*.cs and Film/Assets/*. Implement Production : IFilmScript. Edit with game_edit. Frames are zero-based, end exclusive. Sound positions use 48000 Hz.",
