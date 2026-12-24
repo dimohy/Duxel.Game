@@ -1,15 +1,15 @@
 # Duxel.Game
 
-> Duxel.Game 0.7.1 libraries, samples, Studio and GameHost target .NET 11 and consume the net11.0 assets from Duxel.
+> Duxel.Game 0.7.2 libraries, samples, Studio and GameHost target .NET 11 and consume the net11.0 assets from Duxel.
 
 ## Audio in Studio games
 
 - [Voice, microphone selection and music](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/voice.md)
 - [근거리 음성 대화와 게임 소리](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/voice.ko.md)
 
-## Film in Studio 0.7.1
+## Film in Studio 0.7.2
 
-Use Duxel 0.7.0 for this branch. Start with film_create and game_read. In a trusted workspace use --allow-code for film_preview, film_render, film_replace_audio and film_blender. Reuse the revision from each edit. Audio replacement needs the runId of a full render.
+Use Duxel 0.7.1 for this branch. Start with film_create and game_read. In a trusted workspace use --allow-code for film_preview, film_render, film_replace_audio and film_blender. Reuse the revision from each edit. Audio replacement needs the runId of a full render.
 
 - [Film rendering, Blender and MCP](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/film.md)
 - [영상 만들기와 Blender 연동](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/film.ko.md)
@@ -31,7 +31,7 @@ Use Duxel 0.7.0 for this branch. Start with film_create and game_read. In a trus
 
 Use game_workspace and game_reference to check the installation. Read a project's revision before editing. In a trusted workspace, use game_apply with expected state to test an edit before saving. Use game_test with native=true to run the NativeAOT executable. game_test captures the final frame. The Studio 0.5.0 release adds game_play for a persistent paused player, game_replay for step captures and baseline comparison, and the survival starter. These additions require --allow-code for execution. See the guides for code execution permissions and complete examples.
 
-Studio 0.7.1 uses WebGPU with WebGL 2 fallback. Use --publish-web for the static WebAssembly site and offline preview.html, and --play-web for a loopback preview. Use game_publish with target "web" in a trusted workspace. The default remains NativeAOT. Web export requires Windows x64, SDK 11.0.101 with wasm-tools 11.0.1, and access to the pinned .NET 12 development NativeAOT toolchain for web compilation only.
+Studio 0.7.2 uses WebGPU with WebGL 2 fallback. Use --publish-web for the static WebAssembly site and offline preview.html, and --play-web for a loopback preview. Use game_publish with target "web" in a trusted workspace. The default remains NativeAOT. Web export requires Windows x64, SDK 11.0.101 with wasm-tools 11.0.1, and access to the pinned .NET 12 development NativeAOT toolchain for web compilation only.
 
 - [WebAssembly export and source builds](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/web.md)
 - [웹 게임 내보내기와 소스 빌드](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/web.ko.md)
