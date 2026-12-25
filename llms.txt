@@ -40,7 +40,7 @@ Studio 0.7.2 uses WebGPU with WebGL 2 fallback. Use --publish-web for the static
 - [Editor and controls](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/studio.md)
 - [QUIC game server](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/server.md)
 - [공용 게임 서버](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/server.ko.md)
-- [C# API examples](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/runtime.md)
+- [C# API examples, reused meshes and light grids](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/runtime.md)
 - [MCP tools and permissions](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/tools/Duxel.GameStudio/Mcp/StudioMcp.cs)
 - [Project files, text edits and voxel boxes](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/tools/Duxel.GameStudio/Projects/ProjectFiles.cs)
 - [Script lifecycle](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/src/Duxel.Game.Content/Runtime/GameScript.cs)

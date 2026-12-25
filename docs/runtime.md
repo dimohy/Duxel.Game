@@ -155,6 +155,7 @@ See [proximity voice and game audio](voice.md) for input device selection, dista
 | `SpriteBatch`, `TextureStore`, `TileMap` | Cache images, draw visible tiles and sprites, and check collisions when moving. Create and release textures during a presentation pass. |
 | `PhysicsWorld2D` | Simulate circles, rotated boxes and sensors at fixed intervals. See [Starfall Circuit](../tools/Duxel.GameStudio.Shared/Games/MarbleGame.cs). |
 | `Camera3D`, `MeshBatch` | Use a right-handed world with +Y up. Reuse immutable mesh geometry across frames. Group instances by geometry and material. Use projection or a picking ray to connect the camera to the UI. |
+| `Lighting3D` | Set the sun, fog, shadows and effects of a `MeshBatch`. For many lamps and rooms, add a [light grid](#light-a-world-with-lamps-and-rooms). |
 | `GltfModel` | Load triangle meshes from `.gltf` or `.glb`. Call `CreatePose()` for each animated actor. A skin supports up to 256 joints and four influences per vertex. Use [OPAQUE or MASK materials](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#alpha-coverage). The importer rejects BLEND and morph targets. Update the same pose each frame. Skinning and alpha masks also affect the shadow map. |
 | `SoundClip`, `AudioMixer`, `GameAudioDevice` | Mix mono or stereo WAV clips with 8/16/24/32-bit PCM or 32-bit float samples. The output device uses WaveOut on Windows or PulseAudio on Linux. Dispose devices when finished. |
 
@@ -165,6 +166,14 @@ See [proximity voice and game audio](voice.md) for input device selection, dista
 - [ParticleField2D](../src/Duxel.Game/Graphics/ParticleField2D.cs) keeps positions on the GPU. Call `Draw(camera, deltaSeconds)` for each camera. They share one simulation step per frame. Pass zero while paused. Each step advances decorative effects by at most 50 ms. Particle collisions default to off. Dispose of tile layers and particle fields with the scene.
 - [MeshBatch](../src/Duxel.Game/Graphics3D/MeshBatch.cs) uses `SubmitMeshBuffer` for instances that share geometry, texture and pose. The frame takes the instance data and leaves the buffer ready for the next group. Set the shadow region with `Lighting3D.SunShadows`. Objects inside that volume can cast shadows from outside the camera view. For a separate planar projection, use `MeshBatch.Shadow`.
 - `MeshBatch` sends each object only to the passes that need it. The shadow map skips an object whose shadow cannot reach the picture, and the color pass skips one that only casts a shadow. With `NearestFirst = true`, `End` also draws the nearest groups first, so the GPU does not shade surfaces that are covered later. Groups with a texture cutout follow the solid ones, and projected shadows keep the call order. Compare the pictures before you keep this setting. Where two surfaces lie in exactly the same plane, the order decides which one shows.
+
+## Light a world with lamps and rooms
+
+From 0.7.3, set `Lighting3D.LightGrid` to light the meshes of a `MeshBatch` with a [light grid](https://github.com/dimohy/Duxel/blob/main/docs/light-grid.md). The grid keeps the light of lamps and rooms and the view of the sky in cells around the viewer. A new lamp changes only the cells near it. Dusk and weather change a few values of `UiLightGridView`, so no chunk needs new vertex colors.
+
+- To spread the light of a lamp, copy the blocks around it with [`VoxelWorld.CopyTo`](../src/Duxel.Game/Voxels/VoxelWorld.cs). It reads a whole box at once, and another thread can then work on the copy.
+- `UiMeshShader.Unlit` materials keep their color. Use them for the glass of a lamp.
+- `MeshBatch.End` for an offscreen surface draws the same light on the CPU. `FilmPainter` does not support a grid.
 
 ## Save effects with a scene
 

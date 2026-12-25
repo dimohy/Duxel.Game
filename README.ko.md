@@ -180,6 +180,7 @@ dotnet run --project tests/Duxel.Game.Tests -c Release
 
 ## 버전별 변경 사항
 
+- [0.7.3](https://www.nuget.org/packages/Duxel.Game/0.7.3)은 Duxel 0.7.2를 사용합니다. `Lighting3D.LightGrid`로 [등불과 실내의 빛, 하늘빛](docs/runtime.ko.md#등불과-실내의-빛-비추기)을 칸에 담으면 그래픽 카드가 읽어 비춥니다. 해가 지거나 등불을 새로 놓아도 메시를 다시 칠하지 않습니다. `VoxelWorld.CopyTo`는 상자 안의 블록을 한 번에 읽습니다.
 - [0.7.2](https://www.nuget.org/packages/Duxel.Game/0.7.2)는 Duxel 0.7.1을 사용합니다. CPU가 하던 일을 그래픽 카드로 옮기고, 화면에 보이지 않는 일을 뺐습니다.
   - `Gpu.For`를 쓰면 셰이더를 따로 만들지 않고 [C# 반복문을 그래픽 카드에서 실행](docs/gpu-loops.ko.md)할 수 있습니다. 호수 영상 한 장(1920 × 1080)을 그리는 데 CPU로는 249ms, RTX 5070 Ti Laptop으로는 13ms, Intel 내장 그래픽으로는 32ms가 걸립니다.
   - `FilmRelief`는 `UiRelief`의 종이 그림자를 그래픽 카드에서 픽셀 하나까지 똑같이 그립니다. `FilmCanvas.Cutout`은 줄마다 만나는 윤곽선만 확인하고 같은 색이 이어지는 구간을 한 번에 채웁니다.

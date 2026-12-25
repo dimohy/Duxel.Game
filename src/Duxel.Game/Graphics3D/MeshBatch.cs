@@ -31,6 +31,10 @@ public readonly record struct Lighting3D(Vector3 ToLight, Vector3 LightColor, fl
     public UiShadowMap ShadowMap { get; init; }
     public UiMeshPostEffects PostEffects { get; init; }
 
+    /// <summary>Lamp light, room light and visible sky from cells around the viewer. The GPU reads them for every lit pixel,
+    /// so dusk and weather change only these settings and no mesh needs new colors. The default value uses none.</summary>
+    public UiLightGridView LightGrid { get; init; }
+
     /// <summary>Focus a square sun shadow map around the part of the world that matters.
     /// Snap the center in light space so sub-texel camera motion does not move the shadow grid.</summary>
     public UiShadowMap SunShadows(Vector3 focus, float width, float strength = .8f, int resolution = 1024)
@@ -225,7 +229,7 @@ public sealed partial class MeshBatch
                         1 - (2 * (area.Y - y) + area.Height) / clip.Height, 0);
                 view = view with { ViewProjection = view.ViewProjection * crop };
             }
-            var scene = new UiLayer3D(Matrix4x4.Identity) { Viewport = clip, DepthScopeId = depthScope };
+            var scene = new UiLayer3D(Matrix4x4.Identity) { Viewport = clip, DepthScopeId = depthScope, LightGrid = Lighting.LightGrid };
             bool visible = ui.BeginLayer(layer, new(false, 1, default) { Scene3D = scene });
             try
             {

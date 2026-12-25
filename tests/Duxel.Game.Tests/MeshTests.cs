@@ -76,7 +76,50 @@ internal static partial class Program
         MeshGroupTests(box, skin, cam, light);
         MeshOrderTests(box, viewport);
         MeshCasterTests(box, viewport);
+        MeshCellTests(box);
         FrameStreamTests(skin, view, viewport);
+    }
+
+    // Open country on the right. On the left a red lamp shines from the viewer, and no sky is visible.
+    private static UiLightGrid TestCells()
+    {
+        var grid = new UiLightGrid(new(.5f, 32, 32, 32));
+        grid.Follow(0, default, new UiCellBox3D[3]);
+        grid.Fill(0, grid.Window(0), new(default, 1, default, 1));
+        grid.Fill(0, new(new(-16, -16, -16), new(14, 32, 32)), new(new(1, .2f, .1f), 1, Vector3.UnitZ, 0));
+        return grid;
+    }
+
+    private static void MeshCellTests(UiMeshGeometry box)
+    {
+        using var grid = TestCells();
+        using var other = TestCells();
+        var camera = Camera3D.Orthographic(new(0, 0, 32, 32), new(-1.6f, 0, 5), new(-1.6f, 0, 0), .5f);
+        var light = new Lighting3D(Vector3.UnitZ, Vector3.One);
+        var surface = new UiOffscreenSurface(32, 32) { LightGrid = new(other) { Strength = 0 } };
+        var kept = surface.LightGrid;
+        var batch = new MeshBatch();
+        (int Red, int Blue) Paint(Lighting3D lighting)
+        {
+            surface.Clear(default);
+            batch.Begin(camera, lighting);
+            batch.Draw(box, Matrix4x4.CreateScale(4), new(Vector4.One));
+            batch.End(surface, 0);
+            var pixel = surface.RgbaPixels.Slice((16 * 32 + 16) * 4, 4);
+            return (pixel[0], pixel[2]);
+        }
+        var plain = Paint(light);
+        var room = Paint(light with { LightGrid = new(grid) });
+        Check(plain.Red == plain.Blue && room.Red > room.Blue * 4 && surface.LightGrid == kept, $"An offscreen batch uses its own light grid only {room}");
+        batch.Begin(camera, light with { LightGrid = new(grid) });
+        batch.Draw(box, Matrix4x4.CreateScale(4), new(Vector4.One));
+        batch.EndDepth(surface);
+        Check(surface.LightGrid == kept, "A depth pass reads no light");
+        grid.Dispose();
+        batch.Begin(camera, light with { LightGrid = new(grid) });
+        batch.Draw(box, Matrix4x4.CreateScale(4), new(Vector4.One));
+        Throws<ObjectDisposedException>(() => batch.End(surface, 0), "Reject a disposed light grid");
+        Check(surface.LightGrid == kept, "A failed batch gives the surface back");
     }
 
     private static void MeshGroupTests(UiMeshGeometry box, UiMeshGeometry skin, Camera3D cam, Lighting3D light)

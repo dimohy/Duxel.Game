@@ -55,17 +55,24 @@ public sealed partial class MeshBatch
                 target.RgbaPixels.CopyTo(surface.RgbaPixels);
                 target.Depth.CopyTo(surface.Depth);
             }
-            foreach (var (key, index) in _groups)
+            // The caller may draw its own meshes with a grid on the same surface.
+            var previous = surface.LightGrid;
+            surface.LightGrid = depthOnly ? default : Lighting.LightGrid;
+            try
             {
-                UiNormalMap? relief = !depthOnly && Resolve(key.NormalTexture) is { } map ? new(map, key.NormalScale) : null;
-                // A single floor or backdrop quad can cover the entire frame. With a custom shader,
-                // fragment cost (including shadow and indirect rays) dominates the triangle count.
-                bool parallel = filtered && (shader != null || key.Mesh.Indices.Length >= 4096);
-                surface.DrawMappedMesh(key.Mesh, _view, _buckets[index].Instances.AsSpan(), relief, seconds, shader,
-                    Resolve(key.Texture), key.Pose, _shadow, parallelRows: parallel,
-                    bilinear: filtered, depthOnly: depthOnly, surfaceIndex: key.SurfaceIndex, faces: key.Faces);
-                DrawCalls++;
+                foreach (var (key, index) in _groups)
+                {
+                    UiNormalMap? relief = !depthOnly && Resolve(key.NormalTexture) is { } map ? new(map, key.NormalScale) : null;
+                    // A single floor or backdrop quad can cover the entire frame. With a custom shader,
+                    // fragment cost (including shadow and indirect rays) dominates the triangle count.
+                    bool parallel = filtered && (shader != null || key.Mesh.Indices.Length >= 4096);
+                    surface.DrawMappedMesh(key.Mesh, _view, _buckets[index].Instances.AsSpan(), relief, seconds, shader,
+                        Resolve(key.Texture), key.Pose, _shadow, parallelRows: parallel,
+                        bilinear: filtered, depthOnly: depthOnly, surfaceIndex: key.SurfaceIndex, faces: key.Faces);
+                    DrawCalls++;
+                }
             }
+            finally { surface.LightGrid = previous; }
             if (effects.Enabled) target.ApplyEffects(surface, effects);
         }
         finally { Finish(); }

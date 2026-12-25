@@ -50,6 +50,23 @@ internal static partial class Program
         Check(streamed.BlockCount == 2 && streamed[-16, 0, 0] == 0 && streamed.ReplaceChunk(left, []) &&
             streamed.GetMesh(default).Faces == 6 && streamed.ChunkCount == 1 && streamed.BlockCount == 1 &&
             !streamed.ReplaceChunk(left, []), "Unload one chunk without retaining stale geometry");
+        var box = new byte[40 * 40 * 40];
+        for (int round = 0; round < 60; round++)
+        {
+            VoxelCoord first = new(rng.Next(-40, 24), rng.Next(-40, 24), rng.Next(-40, 24));
+            VoxelCoord size = new(rng.Next(41), rng.Next(41), rng.Next(41));
+            var part = box.AsSpan(0, size.X * size.Y * size.Z);
+            part.Fill(255);
+            reference.CopyTo(first, size, part);
+            int wrong = 0;
+            for (int i = 0; i < part.Length; i++)
+                if (part[i] != reference[first + new VoxelCoord(i % size.X, i / size.X % size.Y, i / (size.X * size.Y))]) wrong++;
+            if (wrong > 0) Check(false, $"A box of blocks at {first} with size {size} has {wrong} wrong blocks");
+        }
+        Check(true, "Boxes of blocks match single lookups across chunks, borders and air");
+        Throws<ArgumentException>(() => reference.CopyTo(default, new(2, 2, 2), new byte[7]), "Box and buffer differ");
+        Throws<ArgumentOutOfRangeException>(() => reference.CopyTo(default, new(2, -1, 2), []), "Negative box");
+        Throws<ArgumentOutOfRangeException>(() => reference.CopyTo(new(int.MaxValue, 0, 0), new(1, 1, 1), new byte[1]), "Box beyond the world");
         var world = new VoxelWorld(palette);
         Check(world.ChunkCount == 0 && !world.Set(default, 0), "Writing air does not allocate chunks");
         Throws<ArgumentOutOfRangeException>(() => world[0, 0, 0] = 3, "Unknown material");

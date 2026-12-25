@@ -31,6 +31,8 @@ public sealed partial class FilmPainter
             throw new ArgumentException("Use a camera with an integer pixel viewport.", nameof(camera));
         if (light.PostEffects.Enabled)
             throw new ArgumentException("Apply post effects to the composed film or use MeshBatch.", nameof(light));
+        if (light.LightGrid.Enabled)
+            throw new ArgumentException("Use MeshBatch to draw with a light grid.", nameof(light));
         if (Interlocked.Exchange(ref _busy, 1) != 0)
             throw new InvalidOperationException("A painter cannot render recursively or concurrently.");
         try
