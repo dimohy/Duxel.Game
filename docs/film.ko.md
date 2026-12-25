@@ -2,11 +2,11 @@
 
 [English](film.md) · [Studio와 MCP](agent-games.ko.md) · [영상 예제](../samples/Duxel.Film)
 
-Studio 0.7.2에는 걸음을 편집할 수 있는 10초짜리 영상과 Blender 인물 모델, 반복 재생할 수 있는 풍경 세 편이 들어 있습니다. MCP로 편집하려면 `Duxel.GameStudio` 0.7.2를 설치하세요. 아래 예제는 저장소에 포함된 자료를 사용합니다.
+Studio 0.7.3에는 걸음을 편집할 수 있는 10초짜리 영상과 Blender 인물 모델, 반복 재생할 수 있는 풍경 세 편이 들어 있습니다. MCP로 편집하려면 `Duxel.GameStudio` 0.7.3을 설치하세요. 아래 예제는 저장소에 포함된 자료를 사용합니다.
 
 ## 소스 빌드 준비하기
 
-`global.json`에 맞는 .NET 11 SDK를 준비하고 Duxel.Game 루트에서 PowerShell을 여세요. 패키지 원본에 Duxel 0.7.1이 없으면 `$duxel`에 기존 Duxel 0.7.1 소스 폴더를 지정하고 로컬 패키지를 한 번 만드세요. 아래 명령은 같은 PowerShell 창에서 이어서 실행합니다. 버전이 같은 여러 빌드를 비교할 때는 빌드마다 빈 패키지 캐시를 사용하세요.
+`global.json`에 맞는 .NET 11 SDK를 준비하고 Duxel.Game 루트에서 PowerShell을 여세요. 패키지 원본에 Duxel 0.7.2가 없으면 `$duxel`에 기존 Duxel 0.7.2 소스 폴더를 지정하고 로컬 패키지를 한 번 만드세요. 아래 명령은 같은 PowerShell 창에서 이어서 실행합니다. 버전이 같은 여러 빌드를 비교할 때는 빌드마다 빈 패키지 캐시를 사용하세요.
 
 ```powershell
 $duxel = (Resolve-Path ../Duxel).Path
@@ -184,7 +184,7 @@ dotnet run --project samples/Duxel.Film -c Release -- loop "$out/lakes" Daybreak
 
 ## 그리기 기능 다시 쓰기
 
-Studio 0.7.2에서는 [FilmCanvas.Cutout](../src/Duxel.Game/Film/FilmCanvas.Cutouts.cs)으로 종이를 뒤에서 앞으로 한 겹씩 그립니다. 깊이는 가장 가까운 면을 0, 배경을 1로 지정합니다. 한 픽셀의 절반 이상을 덮으면 깊이값을 기록합니다. 바탕의 깊이를 유지할 잉크 선에는 `null`을 지정하세요. 모두 그린 뒤 같은 표면에 [UiRelief.Shade](https://github.com/dimohy/Duxel/blob/v0.7.1/src/Duxel.Core/UiRelief.cs)를 호출해 그림자를 드리웁니다. 그림자가 뻗는 방향과 거리는 픽셀 단위 벡터로 지정합니다. 동시에 그리는 렌더러마다 `UiRelief` 인스턴스를 하나씩 만들어 재사용하세요. 0.7.2부터는 [FilmRelief](../src/Duxel.Game/Film/FilmRelief.cs)로 똑같은 그림자를 그래픽 카드에서 그릴 수 있습니다.
+Studio 0.7.3에서는 [FilmCanvas.Cutout](../src/Duxel.Game/Film/FilmCanvas.Cutouts.cs)으로 종이를 뒤에서 앞으로 한 겹씩 그립니다. 깊이는 가장 가까운 면을 0, 배경을 1로 지정합니다. 한 픽셀의 절반 이상을 덮으면 깊이값을 기록합니다. 바탕의 깊이를 유지할 잉크 선에는 `null`을 지정하세요. 모두 그린 뒤 같은 표면에 [UiRelief.Shade](https://github.com/dimohy/Duxel/blob/v0.7.2/src/Duxel.Core/UiRelief.cs)를 호출해 그림자를 드리웁니다. 그림자가 뻗는 방향과 거리는 픽셀 단위 벡터로 지정합니다. 동시에 그리는 렌더러마다 `UiRelief` 인스턴스를 하나씩 만들어 재사용하세요. 0.7.2부터는 [FilmRelief](../src/Duxel.Game/Film/FilmRelief.cs)로 똑같은 그림자를 그래픽 카드에서 그릴 수 있습니다.
 
 픽셀을 C#으로 계산하는 스크립트는 `Gpu.For`를 써서 [반복문을 그래픽 카드에서 실행](gpu-loops.ko.md)할 수 있습니다. 위의 호수 장면도 이 방식으로 그립니다.
 
