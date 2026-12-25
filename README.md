@@ -180,6 +180,7 @@ See the [C# guide](https://github.com/dimohy/Duxel.Game/blob/main/docs/runtime.m
 
 ## Version history
 
+- [0.7.3](https://www.nuget.org/packages/Duxel.Game/0.7.3) uses Duxel 0.7.2. `Lighting3D.LightGrid` lights a world with [lamps, rooms and the visible sky](docs/runtime.md#light-a-world-with-lamps-and-rooms) from cells that the graphics adapter reads, so dusk and new lamps repaint no mesh. `VoxelWorld.CopyTo` reads a box of blocks at once.
 - [0.7.2](https://www.nuget.org/packages/Duxel.Game/0.7.2) uses Duxel 0.7.1. It moves work from the CPU to the graphics adapter and leaves out work that nobody sees.
   - `Gpu.For` [runs C# loops on the graphics adapter](docs/gpu-loops.md) without a separate shader. One 1920 × 1080 picture of the lake film takes 13 ms on an RTX 5070 Ti Laptop and 32 ms on integrated Intel graphics. The CPU took 249 ms.
   - `FilmRelief` casts the paper shadows of `UiRelief` on the graphics adapter with the same pixels. `FilmCanvas.Cutout` looks only at the edges that a line crosses and fills runs of equal coverage at once.

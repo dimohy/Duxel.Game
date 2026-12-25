@@ -190,6 +190,37 @@ public sealed partial class VoxelWorld
         }
     }
 
+    /// <summary>Read a box of blocks at once: X first, then Y, then Z. Everything outside the stored chunks is air.
+    /// Call it on the thread that edits the world. Another thread can then work on the copy, for example to spread light.</summary>
+    /// <param name="first">The block with the lowest coordinates.</param>
+    /// <param name="blocks">Room for exactly one byte for each block of the box.</param>
+    public void CopyTo(VoxelCoord first, VoxelCoord size, Span<byte> blocks)
+    {
+        static bool Valid(int start, int length) => start >= -2 * Limit && length >= 0 && (long)start + length <= 2 * Limit;
+        if (!Valid(first.X, size.X) || !Valid(first.Y, size.Y) || !Valid(first.Z, size.Z))
+            throw new ArgumentOutOfRangeException(nameof(size), "The box lies far outside the world or has a negative size.");
+        if ((double)size.X * size.Y * size.Z != blocks.Length)
+            throw new ArgumentException("Supply room for one byte for each block of the box.", nameof(blocks));
+        if (blocks.IsEmpty) return;
+
+        var end = first + size;
+        var last = new VoxelCoord(end.X - 1, end.Y - 1, end.Z - 1).Chunk;
+        for (int cz = first.Z >> Shift; cz <= last.Z; cz++)
+        for (int cy = first.Y >> Shift; cy <= last.Y; cy++)
+        for (int cx = first.X >> Shift; cx <= last.X; cx++)
+        {
+            _chunks.TryGetValue(new(cx, cy, cz), out var chunk);
+            int left = Math.Max(first.X, cx << Shift), length = Math.Min(end.X, (cx + 1) << Shift) - left;
+            for (int z = Math.Max(first.Z, cz << Shift); z < Math.Min(end.Z, (cz + 1) << Shift); z++)
+            for (int y = Math.Max(first.Y, cy << Shift); y < Math.Min(end.Y, (cy + 1) << Shift); y++)
+            {
+                var row = blocks.Slice(left - first.X + size.X * (y - first.Y + size.Y * (z - first.Z)), length);
+                if (chunk == null) row.Clear();
+                else chunk.Blocks.AsSpan(Index(new(left, y, z)), length).CopyTo(row);
+            }
+        }
+    }
+
     public VoxelMesh GetMesh(VoxelCoord chunk) =>
         _chunks.TryGetValue(chunk, out var data) ? MeshFor(chunk, data) : default;
 

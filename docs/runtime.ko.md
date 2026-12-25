@@ -155,6 +155,7 @@ Console.WriteLine($"{world.BlockCount} blocks, {mesh.Faces} faces, {mesh.Quads} 
 | `SpriteBatch`, `TextureStore`, `TileMap` | 이미지를 보관하고 화면에 보이는 타일과 스프라이트를 그립니다. 물체를 옮길 때 충돌을 검사할 수 있습니다. 텍스처를 만들거나 해제할 때는 화면을 그리는 단계에서 처리하세요. |
 | `PhysicsWorld2D` | 원과 회전한 상자의 충돌을 일정한 간격으로 계산합니다. 센서로 물체의 진입을 감지할 수 있습니다. [Starfall Circuit](../tools/Duxel.GameStudio.Shared/Games/MarbleGame.cs)을 참고하세요. |
 | `Camera3D`, `MeshBatch` | 위쪽이 +Y인 오른손 좌표계를 사용합니다. 프레임마다 같은 메시를 재사용하고 모양과 재질이 같은 물체를 묶어 그리세요. 투영과 광선으로 화면 위치와 3D 물체를 연결할 수 있습니다. |
+| `Lighting3D` | `MeshBatch`의 햇빛과 안개, 그림자, 후처리를 정합니다. 등불과 방이 많으면 [빛 격자](#등불과-실내의-빛-비추기)를 더하세요. |
 | `GltfModel` | `.gltf`와 `.glb`에서 삼각형 메시를 읽습니다. 움직이는 물체마다 `CreatePose()`를 호출하세요. 스킨당 관절은 최대 256개이며 한 정점에 관절 4개까지 영향을 줄 수 있습니다. [OPAQUE 또는 MASK 재질](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#alpha-coverage)을 사용하세요. BLEND 재질과 모프 타깃은 지원하지 않습니다. 움직이는 물체는 프레임마다 같은 자세 객체를 갱신합니다. 관절과 알파 마스크가 그림자에도 반영됩니다. |
 | `SoundClip`, `AudioMixer`, `GameAudioDevice` | 8·16·24·32비트 PCM 또는 32비트 실수 형식의 모노·스테레오 WAV를 섞어 재생합니다. Windows에서는 WaveOut, Linux에서는 PulseAudio를 사용합니다. 사용이 끝나면 장치를 해제하세요. |
 
@@ -165,6 +166,14 @@ Console.WriteLine($"{world.BlockCount} blocks, {mesh.Faces} faces, {mesh.Quads} 
 - [ParticleField2D](../src/Duxel.Game/Graphics/ParticleField2D.cs)는 입자 위치를 GPU에 보관합니다. 카메라별로 `Draw(camera, deltaSeconds)`를 호출해도 한 프레임에 한 번만 시뮬레이션합니다. 일시 정지 중에는 0초를 전달하세요. 장식용 입자는 한 번에 최대 50ms만 진행하며 기본적으로 서로 충돌하지 않습니다. 장면을 닫을 때 타일 레이어와 입자 필드를 해제하세요.
 - [MeshBatch](../src/Duxel.Game/Graphics3D/MeshBatch.cs)는 같은 도형, 텍스처와 골격 자세를 공유하는 인스턴스를 `SubmitMeshBuffer`로 넘깁니다. 현재 프레임이 데이터를 넘겨받으면 비워진 버퍼에 다음 묶음을 채울 수 있습니다. `Lighting3D.SunShadows`로 그림자를 계산할 영역을 정하세요. 빛이 비추는 영역에는 카메라 밖에서 그림자를 드리우는 물체도 남습니다. 바닥 한 면에 투영할 때는 `MeshBatch.Shadow`를 별도로 사용할 수 있습니다.
 - `MeshBatch`는 물체를 필요한 그리기 단계에만 보냅니다. 그림자가 화면에 닿을 수 없는 물체는 그림자 지도에서 빼고, 그림자만 보이는 물체는 색을 칠하는 단계에서 뺍니다. `NearestFirst = true`로 설정하면 `End`가 가까운 묶음부터 그려, 나중에 가려질 면을 GPU가 칠하지 않습니다. 이때 텍스처로 구멍을 내는 묶음은 불투명한 묶음 뒤에 그리고, 바닥에 투영한 그림자는 호출한 순서를 지킵니다. 두 면이 정확히 같은 평면에 있으면 그리는 순서에 따라 보이는 면이 달라지므로, 켜기 전과 후의 그림을 비교해 보세요.
+
+## 등불과 실내의 빛 비추기
+
+0.7.3부터 `Lighting3D.LightGrid`를 지정하면 `MeshBatch`의 메시를 [빛 격자](https://github.com/dimohy/Duxel/blob/main/docs/light-grid.ko.md)로 비춥니다. 격자는 보는 사람 주변의 칸에 등불과 실내의 빛, 하늘이 보이는 정도를 담습니다. 등불을 새로 놓으면 그 주변 칸만 바뀝니다. 해가 지거나 날씨가 바뀔 때는 `UiLightGridView`의 값 몇 개만 바꾸면 되므로 청크의 정점 색을 다시 칠하지 않습니다.
+
+- 등불의 빛을 퍼뜨릴 때는 [`VoxelWorld.CopyTo`](../src/Duxel.Game/Voxels/VoxelWorld.cs)로 주변 블록을 복사하세요. 상자 하나를 한 번에 읽으므로, 계산은 복사한 데이터로 다른 스레드에서 할 수 있습니다.
+- `UiMeshShader.Unlit` 재질은 자기 색을 유지합니다. 등불의 유리에 쓰세요.
+- 창 없이 그리는 `MeshBatch.End`도 CPU로 같은 빛을 그립니다. `FilmPainter`는 격자를 지원하지 않습니다.
 
 ## 장면 파일에 효과 저장하기
 

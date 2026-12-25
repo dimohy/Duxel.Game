@@ -54,6 +54,9 @@ internal static partial class Program
             "No dark wedge beyond sun depth range");
         static Vector4 Visibility(in UiMeshFragment f, in UiMeshView v, float visibility) => new(new Vector3(visibility), 1);
 
+        Throws<ArgumentException>(() => painter.Draw(g, cloth, camera, light with { LightGrid = new(TestCells()) }, 0),
+            "A painter has no light grid");
+
         var joints = new[] { Matrix4x4.Identity, Matrix4x4.CreateTranslation(.18f, 0, 0) };
         target.Clear(default);
         painter.Draw(g, cloth, camera, light, .52, joints: joints);

@@ -14,6 +14,7 @@ internal static class ApiReference
         typeof(UiRect), typeof(UiMeshGeometry), typeof(UiMeshVertex), typeof(UiKey),
         typeof(UiOffscreenSurface), typeof(UiSurfaceView), typeof(UiSurfacePass), typeof(UiImageData),
         typeof(UiMeshFragment), typeof(UiMeshView), typeof(UiMeshInstance),
+        typeof(UiLightGrid), typeof(UiLightGridLevel), typeof(UiLightGridView), typeof(UiLightCell), typeof(UiCell3D), typeof(UiCellBox3D),
         typeof(FilmProject), typeof(FilmDocument), typeof(FilmScene), typeof(FilmCamera), typeof(FilmSound),
         typeof(IFilmScript), typeof(FilmAction), typeof(FilmRequest), typeof(FilmResult), typeof(FilmExport),
         typeof(GltfModel), typeof(GltfPose), typeof(GltfMotion), typeof(GltfModel.Part), typeof(GltfModel.Clip),
