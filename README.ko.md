@@ -4,9 +4,9 @@
 
 Duxel.Game은 Windows와 Linux에서 C#으로 2D·3D 게임을 만드는 엔진입니다. **Duxel Studio**에서 장면을 편집하고 C#으로 게임 규칙을 작성해 바로 실행할 수 있습니다. AI 에이전트도 MCP로 같은 프로젝트를 다룰 수 있습니다. 복셀 섬이나 회로 퍼즐을 고쳐 보고 NativeAOT 실행 파일을 만들어 보세요.
 
-**[Blender와 MCP로 영상 만들기](docs/film.ko.md)** · Studio 0.7.2에서 인물의 걸음을 원하는 각도로 살펴보고 짧은 구간을 저장하세요. 영상을 다시 그리지 않고 소리만 바꿀 수도 있습니다.
+**[Blender와 MCP로 영상 만들기](docs/film.ko.md)** · Studio 0.7.3에서 인물의 걸음을 원하는 각도로 살펴보고 짧은 구간을 저장하세요. 영상을 다시 그리지 않고 소리만 바꿀 수도 있습니다.
 
-**[브라우저에서 게임 실행하기](docs/web.ko.md)** · [Studio 0.7.2](https://www.nuget.org/packages/Duxel.GameStudio/0.7.2)에서 프로젝트를 열고 **Web**을 누르세요. 웹으로 내보낼 때는 Windows x64와 .NET 11의 wasm-tools가 필요합니다. 브라우저에서는 네이티브 WebAssembly와 WebGPU 또는 WebGL 2로 실행합니다. [모아뜰](https://moa.slogs.dev/play/)에서 브라우저와 Windows 플레이어가 같은 마을을 탐험합니다.
+**[브라우저에서 게임 실행하기](docs/web.ko.md)** · [Studio 0.7.3](https://www.nuget.org/packages/Duxel.GameStudio/0.7.3)에서 프로젝트를 열고 **Web**을 누르세요. 웹으로 내보낼 때는 Windows x64와 .NET 11의 wasm-tools가 필요합니다. 브라우저에서는 네이티브 WebAssembly와 WebGPU 또는 WebGL 2로 실행합니다. [모아뜰](https://moa.slogs.dev/play/)에서 브라우저와 Windows 플레이어가 같은 마을을 탐험합니다.
 
 ![우편물을 실은 글라이더가 금빛 고리를 지나 하늘에 떠 있는 섬으로 향하는 윈드포스트 표지 그림](docs/images/duxel-game.png)
 
@@ -19,7 +19,7 @@ Duxel.Game은 Windows와 Linux에서 C#으로 2D·3D 게임을 만드는 엔진�
 .NET 11 SDK와 Vulkan 드라이버가 필요합니다. Linux에서는 X11 또는 Xwayland와 DejaVu 글꼴을 준비하세요. 소리를 재생하려면 PulseAudio 클라이언트 라이브러리(Ubuntu의 `libpulse0`)와 호환 오디오 서버도 필요합니다. 쓰기 권한이 있는 폴더에 설치하세요. 편집할 수 있는 장면과 C# 예제 프로젝트가 함께 설치됩니다.
 
 ```sh
-dotnet tool install Duxel.GameStudio --version 0.7.2 --tool-path ./.tools
+dotnet tool install Duxel.GameStudio --version 0.7.3 --tool-path ./.tools
 ./.tools/duxel-studio
 ```
 
@@ -96,7 +96,7 @@ dotnet run -c Release --project tools/Duxel.GameStudio -- --project Games/Emberw
 
 ## 저장소에서 실행
 
-[저장소](https://github.com/dimohy/Duxel.Game)를 내려받았다면 `global.json`에 맞는 .NET 11 SDK를 준비하고 저장소 루트에서 PowerShell을 여세요. 이 브랜치는 Duxel 0.7.1을 사용합니다. 패키지 원본에 해당 버전이 없으면 [로컬 패키지를 준비하세요](docs/film.ko.md#소스-빌드-준비하기).
+[저장소](https://github.com/dimohy/Duxel.Game)를 내려받았다면 `global.json`에 맞는 .NET 11 SDK를 준비하고 저장소 루트에서 PowerShell을 여세요. 이 브랜치는 Duxel 0.7.2를 사용합니다. 패키지 원본에 해당 버전이 없으면 [로컬 패키지를 준비하세요](docs/film.ko.md#소스-빌드-준비하기).
 
 ```powershell
 dotnet run --project tools/Duxel.GameStudio -c Release
@@ -162,12 +162,12 @@ C# 반복문 하나로 밤 호수의 모든 픽셀을 계산합니다. **스페�
 
 | NuGet | 제공하는 기능 |
 | --- | --- |
-| [Duxel.Game](https://www.nuget.org/packages/Duxel.Game/0.7.2) | 고정 간격 시뮬레이션, 입력 기록·재생, 게임패드, 2D 물리, 소리, 스프라이트, 카메라, 3D 메시와 복셀 지형 |
-| [Duxel.Game.Content](https://www.nuget.org/packages/Duxel.Game.Content/0.7.2) | C# 스크립트, 게임 동작 검사, YAML 장면 편집, glTF 2.0 모델과 골격 애니메이션 |
-| [Duxel.Scenes](https://www.nuget.org/packages/Duxel.Scenes/0.7.2) | Moonlake 경기와 윈드포스트의 섬 등 여러 앱에서 재사용할 수 있는 장면 |
-| [Duxel.GameStudio](https://www.nuget.org/packages/Duxel.GameStudio/0.7.2) | .NET 11 게임 에디터, MCP 서버, 플레이어와 NativeAOT 빌드 도구 |
-| [Duxel.Game.Server](https://www.nuget.org/packages/Duxel.Game.Server/0.7.2) | 게임별 QUIC 서버, 웹 플레이어 연결과 저장소 관리 |
-| [Duxel.GameHost](https://www.nuget.org/packages/Duxel.GameHost/0.7.2) | 게임 모듈을 실행하는 .NET 11 서버 도구 |
+| [Duxel.Game](https://www.nuget.org/packages/Duxel.Game/0.7.3) | 고정 간격 시뮬레이션, 입력 기록·재생, 게임패드, 2D 물리, 소리, 스프라이트, 카메라, 3D 메시와 복셀 지형 |
+| [Duxel.Game.Content](https://www.nuget.org/packages/Duxel.Game.Content/0.7.3) | C# 스크립트, 게임 동작 검사, YAML 장면 편집, glTF 2.0 모델과 골격 애니메이션 |
+| [Duxel.Scenes](https://www.nuget.org/packages/Duxel.Scenes/0.7.3) | Moonlake 경기와 윈드포스트의 섬 등 여러 앱에서 재사용할 수 있는 장면 |
+| [Duxel.GameStudio](https://www.nuget.org/packages/Duxel.GameStudio/0.7.3) | .NET 11 게임 에디터, MCP 서버, 플레이어와 NativeAOT 빌드 도구 |
+| [Duxel.Game.Server](https://www.nuget.org/packages/Duxel.Game.Server/0.7.3) | 게임별 QUIC 서버, 웹 플레이어 연결과 저장소 관리 |
+| [Duxel.GameHost](https://www.nuget.org/packages/Duxel.GameHost/0.7.3) | 게임 모듈을 실행하는 .NET 11 서버 도구 |
 
 Duxel.Game과 Studio, GameHost, 예제는 .NET 11만 지원합니다. Duxel 패키지에서도 `net11.0` 빌드를 사용합니다. 데스크톱 게임은 운영체제에 맞게 `Duxel.Windows.App`과 `Duxel.Linux.App` 중 하나 또는 둘 다 참조하세요. 솔루션은 `src`의 게임 라이브러리와 NuGet의 Duxel 호스트를 사용합니다. Light Trail은 파일 맨 위에 지정한 버전의 패키지를 사용합니다.
 
@@ -181,7 +181,7 @@ dotnet run --project tests/Duxel.Game.Tests -c Release
 ## 버전별 변경 사항
 
 - [0.7.3](https://www.nuget.org/packages/Duxel.Game/0.7.3)은 Duxel 0.7.2를 사용합니다. `Lighting3D.LightGrid`로 [등불과 실내의 빛, 하늘빛](docs/runtime.ko.md#등불과-실내의-빛-비추기)을 칸에 담으면 그래픽 카드가 읽어 비춥니다. 해가 지거나 등불을 새로 놓아도 메시를 다시 칠하지 않습니다. `VoxelWorld.CopyTo`는 상자 안의 블록을 한 번에 읽습니다.
-- [0.7.2](https://www.nuget.org/packages/Duxel.Game/0.7.2)는 Duxel 0.7.1을 사용합니다. CPU가 하던 일을 그래픽 카드로 옮기고, 화면에 보이지 않는 일을 뺐습니다.
+- [0.7.3](https://www.nuget.org/packages/Duxel.Game/0.7.3)는 Duxel 0.7.2를 사용합니다. CPU가 하던 일을 그래픽 카드로 옮기고, 화면에 보이지 않는 일을 뺐습니다.
   - `Gpu.For`를 쓰면 셰이더를 따로 만들지 않고 [C# 반복문을 그래픽 카드에서 실행](docs/gpu-loops.ko.md)할 수 있습니다. 호수 영상 한 장(1920 × 1080)을 그리는 데 CPU로는 249ms, RTX 5070 Ti Laptop으로는 13ms, Intel 내장 그래픽으로는 32ms가 걸립니다.
   - `FilmRelief`는 `UiRelief`의 종이 그림자를 그래픽 카드에서 픽셀 하나까지 똑같이 그립니다. `FilmCanvas.Cutout`은 줄마다 만나는 윤곽선만 확인하고 같은 색이 이어지는 구간을 한 번에 채웁니다.
   - `renderQuality`가 `film`이나 `reference`인 영상은 [빛의 광선](docs/film.ko.md)을 그래픽 카드에서 계산합니다. 걷는 Wayfarer를 720 × 1280으로 한 장 그리는 데 CPU로는 1.5초가 걸렸지만, Intel 내장 그래픽이나 RTX 5070 Ti Laptop에서는 약 0.1초가 걸립니다. `MeshRayScene`은 `Gpu.For` 안에서도 쓸 수 있습니다.

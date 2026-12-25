@@ -4,9 +4,9 @@
 
 Duxel.Game is a C# engine for 2D and 3D games on Windows and Linux. Use **Duxel Studio** to edit a scene, write C# gameplay and run the game. An AI agent can use the same projects through MCP. Try a voxel island or a circuit puzzle, then export a NativeAOT player.
 
-**[Make a film with Blender and MCP](docs/film.md)** · Use Studio 0.7.2. Inspect a walk from any angle, render a short clip and replace the audio without redrawing the film.
+**[Make a film with Blender and MCP](docs/film.md)** · Use Studio 0.7.3. Inspect a walk from any angle, render a short clip and replace the audio without redrawing the film.
 
-**[Play in a browser](docs/web.md)** · Open a project in [Studio 0.7.2](https://www.nuget.org/packages/Duxel.GameStudio/0.7.2) and choose **Web**. Web export requires Windows x64 and the .NET 11 wasm-tools workload. Players use native WebAssembly with WebGPU or WebGL 2. Join Windows players in the same world in [Moatteul](https://moa.slogs.dev/play/).
+**[Play in a browser](docs/web.md)** · Open a project in [Studio 0.7.3](https://www.nuget.org/packages/Duxel.GameStudio/0.7.3) and choose **Web**. Web export requires Windows x64 and the .NET 11 wasm-tools workload. Players use native WebAssembly with WebGPU or WebGL 2. Join Windows players in the same world in [Moatteul](https://moa.slogs.dev/play/).
 
 ![Duxel.Game cover illustration of a Windpost glider carrying mail through a golden ring toward a floating island](https://raw.githubusercontent.com/dimohy/Duxel.Game/main/docs/images/duxel-game.png)
 
@@ -19,7 +19,7 @@ Duxel.Game is a C# engine for 2D and 3D games on Windows and Linux. Use **Duxel 
 Install the .NET 11 SDK and a Vulkan driver. On Linux, use X11 or Xwayland, DejaVu fonts and, for sound, the PulseAudio client library (`libpulse0` on Ubuntu) and a compatible audio server. Install Game Studio once in a writable folder. The tool includes the editable scenes and C# starter projects.
 
 ```sh
-dotnet tool install Duxel.GameStudio --version 0.7.2 --tool-path ./.tools
+dotnet tool install Duxel.GameStudio --version 0.7.3 --tool-path ./.tools
 ./.tools/duxel-studio
 ```
 
@@ -96,7 +96,7 @@ For a blank 2D scene, select **Untitled** in **New scene** or use `Canvas` on th
 
 ## Run from this repository
 
-Install the .NET 11 SDK specified in `global.json` and open PowerShell at the root of your [checkout](https://github.com/dimohy/Duxel.Game). This branch uses Duxel 0.7.1. Follow the [local package setup](docs/film.md#prepare-the-source-build) if your feed does not have that version.
+Install the .NET 11 SDK specified in `global.json` and open PowerShell at the root of your [checkout](https://github.com/dimohy/Duxel.Game). This branch uses Duxel 0.7.2. Follow the [local package setup](docs/film.md#prepare-the-source-build) if your feed does not have that version.
 
 ```powershell
 dotnet run --project tools/Duxel.GameStudio -c Release
@@ -162,12 +162,12 @@ See the [Gallery guide](https://github.com/dimohy/Duxel/blob/main/docs/game.md#p
 
 | NuGet | Use it for |
 | --- | --- |
-| [Duxel.Game](https://www.nuget.org/packages/Duxel.Game/0.7.2) | Fixed-step simulation, recording and replay, gamepads, 2D physics, sound, sprites, cameras, 3D meshes and voxel worlds |
-| [Duxel.Game.Content](https://www.nuget.org/packages/Duxel.Game.Content/0.7.2) | C# scripts, play tests, editable YAML scenes, glTF 2.0 meshes and skeletal animation |
-| [Duxel.Scenes](https://www.nuget.org/packages/Duxel.Scenes/0.7.2) | Reusable scenes including the Moonlake race and the Windpost islands |
-| [Duxel.GameStudio](https://www.nuget.org/packages/Duxel.GameStudio/0.7.2) | .NET 11 editor, MCP server, player and NativeAOT export |
-| [Duxel.Game.Server](https://www.nuget.org/packages/Duxel.Game.Server/0.7.2) | A QUIC server per game, browser connections and persistent storage |
-| [Duxel.GameHost](https://www.nuget.org/packages/Duxel.GameHost/0.7.2) | Run a game module in the .NET 11 server host |
+| [Duxel.Game](https://www.nuget.org/packages/Duxel.Game/0.7.3) | Fixed-step simulation, recording and replay, gamepads, 2D physics, sound, sprites, cameras, 3D meshes and voxel worlds |
+| [Duxel.Game.Content](https://www.nuget.org/packages/Duxel.Game.Content/0.7.3) | C# scripts, play tests, editable YAML scenes, glTF 2.0 meshes and skeletal animation |
+| [Duxel.Scenes](https://www.nuget.org/packages/Duxel.Scenes/0.7.3) | Reusable scenes including the Moonlake race and the Windpost islands |
+| [Duxel.GameStudio](https://www.nuget.org/packages/Duxel.GameStudio/0.7.3) | .NET 11 editor, MCP server, player and NativeAOT export |
+| [Duxel.Game.Server](https://www.nuget.org/packages/Duxel.Game.Server/0.7.3) | A QUIC server per game, browser connections and persistent storage |
+| [Duxel.GameHost](https://www.nuget.org/packages/Duxel.GameHost/0.7.3) | Run a game module in the .NET 11 server host |
 
 Duxel.Game, Studio, GameHost and the samples require .NET 11 and use the net11.0 assets from Duxel. Reference `Duxel.Windows.App`, `Duxel.Linux.App` or both in a desktop game. The solution builds the game libraries under `src` and restores the Duxel hosts from NuGet. Light Trail uses the package versions pinned at the top of its file.
 
@@ -181,7 +181,7 @@ See the [C# guide](https://github.com/dimohy/Duxel.Game/blob/main/docs/runtime.m
 ## Version history
 
 - [0.7.3](https://www.nuget.org/packages/Duxel.Game/0.7.3) uses Duxel 0.7.2. `Lighting3D.LightGrid` lights a world with [lamps, rooms and the visible sky](docs/runtime.md#light-a-world-with-lamps-and-rooms) from cells that the graphics adapter reads, so dusk and new lamps repaint no mesh. `VoxelWorld.CopyTo` reads a box of blocks at once.
-- [0.7.2](https://www.nuget.org/packages/Duxel.Game/0.7.2) uses Duxel 0.7.1. It moves work from the CPU to the graphics adapter and leaves out work that nobody sees.
+- [0.7.3](https://www.nuget.org/packages/Duxel.Game/0.7.3) uses Duxel 0.7.2. It moves work from the CPU to the graphics adapter and leaves out work that nobody sees.
   - `Gpu.For` [runs C# loops on the graphics adapter](docs/gpu-loops.md) without a separate shader. One 1920 × 1080 picture of the lake film takes 13 ms on an RTX 5070 Ti Laptop and 32 ms on integrated Intel graphics. The CPU took 249 ms.
   - `FilmRelief` casts the paper shadows of `UiRelief` on the graphics adapter with the same pixels. `FilmCanvas.Cutout` looks only at the edges that a line crosses and fills runs of equal coverage at once.
   - Films with `renderQuality` `film` or `reference` [cast their light rays](docs/film.md) on the graphics adapter. A 720 × 1280 frame of the walking Wayfarer took 1.5 seconds on the CPU. It takes about 0.1 seconds on integrated Intel graphics or an RTX 5070 Ti Laptop. `MeshRayScene` works inside `Gpu.For` too.
