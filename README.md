@@ -164,6 +164,7 @@ See the [Gallery guide](https://github.com/dimohy/Duxel/blob/main/docs/game.md#p
 | --- | --- |
 | [Duxel.Game](https://www.nuget.org/packages/Duxel.Game/0.7.3) | Fixed-step simulation, recording and replay, gamepads, 2D physics, sound, sprites, cameras, 3D meshes and voxel worlds |
 | [Duxel.Game.Content](https://www.nuget.org/packages/Duxel.Game.Content/0.7.3) | C# scripts, play tests, editable YAML scenes, glTF 2.0 meshes and skeletal animation |
+| Duxel.Game.PathTracing, [not published yet](docs/path-tracer.md) | Films and stills with glass, metal and soft light |
 | [Duxel.Scenes](https://www.nuget.org/packages/Duxel.Scenes/0.7.3) | Reusable scenes including the Moonlake race and the Windpost islands |
 | [Duxel.GameStudio](https://www.nuget.org/packages/Duxel.GameStudio/0.7.3) | .NET 11 editor, MCP server, player and NativeAOT export |
 | [Duxel.Game.Server](https://www.nuget.org/packages/Duxel.Game.Server/0.7.3) | A QUIC server per game, browser connections and persistent storage |
@@ -181,7 +182,7 @@ See the [C# guide](https://github.com/dimohy/Duxel.Game/blob/main/docs/runtime.m
 ## Version history
 
 - [0.7.3](https://www.nuget.org/packages/Duxel.Game/0.7.3) uses Duxel 0.7.2. `Lighting3D.LightGrid` lights a world with [lamps, rooms and the visible sky](docs/runtime.md#light-a-world-with-lamps-and-rooms) from cells that the graphics adapter reads, so dusk and new lamps repaint no mesh. `VoxelWorld.CopyTo` reads a box of blocks at once.
-- [0.7.3](https://www.nuget.org/packages/Duxel.Game/0.7.3) uses Duxel 0.7.2. It moves work from the CPU to the graphics adapter and leaves out work that nobody sees.
+- [0.7.2](https://www.nuget.org/packages/Duxel.Game/0.7.2) uses Duxel 0.7.1. It moves work from the CPU to the graphics adapter and leaves out work that nobody sees.
   - `Gpu.For` [runs C# loops on the graphics adapter](docs/gpu-loops.md) without a separate shader. One 1920 × 1080 picture of the lake film takes 13 ms on an RTX 5070 Ti Laptop and 32 ms on integrated Intel graphics. The CPU took 249 ms.
   - `FilmRelief` casts the paper shadows of `UiRelief` on the graphics adapter with the same pixels. `FilmCanvas.Cutout` looks only at the edges that a line crosses and fills runs of equal coverage at once.
   - Films with `renderQuality` `film` or `reference` [cast their light rays](docs/film.md) on the graphics adapter. A 720 × 1280 frame of the walking Wayfarer took 1.5 seconds on the CPU. It takes about 0.1 seconds on integrated Intel graphics or an RTX 5070 Ti Laptop. `MeshRayScene` works inside `Gpu.For` too.

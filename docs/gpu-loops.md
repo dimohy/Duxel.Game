@@ -135,6 +135,7 @@ Gpu.For(width, height, (x, y) =>
 - When the meshes move, call `Begin`, `Add` and `End` again. The next loop sends the new triangles once.
 - Pass a function as the last argument to let rays through, for example where a leaf texture is transparent.
 - Adapters with ray tracing hardware search the triangles there. On others the shader searches the same tree as the CPU, which is slower but still ahead of the CPU.
+- For whole pictures with materials and lamps use the [path tracer](path-tracer.md).
 - Intel's driver prepares its ray tracing at the first ray loop of a program. That took up to 15 seconds on the notebook above. For a short test run set `DUXEL_GPU` to `off`.
 
 ## Paper shadows

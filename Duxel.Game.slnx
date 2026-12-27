@@ -3,6 +3,7 @@
     <Project Path="src/Duxel.Game.Server/Duxel.Game.Server.csproj" />
     <Project Path="src/Duxel.Game/Duxel.Game.csproj" />
     <Project Path="src/Duxel.Game.Content/Duxel.Game.Content.csproj" />
+    <Project Path="src/Duxel.Game.PathTracing/Duxel.Game.PathTracing.csproj" />
     <Project Path="src/Duxel.Scenes/Duxel.Scenes.csproj" />
   </Folder>
   <Folder Name="/samples/">

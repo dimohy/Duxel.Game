@@ -164,6 +164,7 @@ C# 반복문 하나로 밤 호수의 모든 픽셀을 계산합니다. **스페�
 | --- | --- |
 | [Duxel.Game](https://www.nuget.org/packages/Duxel.Game/0.7.3) | 고정 간격 시뮬레이션, 입력 기록·재생, 게임패드, 2D 물리, 소리, 스프라이트, 카메라, 3D 메시와 복셀 지형 |
 | [Duxel.Game.Content](https://www.nuget.org/packages/Duxel.Game.Content/0.7.3) | C# 스크립트, 게임 동작 검사, YAML 장면 편집, glTF 2.0 모델과 골격 애니메이션 |
+| Duxel.Game.PathTracing, [아직 공개 전](docs/path-tracer.ko.md) | 유리와 금속, 부드러운 빛이 있는 영상과 그림 |
 | [Duxel.Scenes](https://www.nuget.org/packages/Duxel.Scenes/0.7.3) | Moonlake 경기와 윈드포스트의 섬 등 여러 앱에서 재사용할 수 있는 장면 |
 | [Duxel.GameStudio](https://www.nuget.org/packages/Duxel.GameStudio/0.7.3) | .NET 11 게임 에디터, MCP 서버, 플레이어와 NativeAOT 빌드 도구 |
 | [Duxel.Game.Server](https://www.nuget.org/packages/Duxel.Game.Server/0.7.3) | 게임별 QUIC 서버, 웹 플레이어 연결과 저장소 관리 |
@@ -181,7 +182,7 @@ dotnet run --project tests/Duxel.Game.Tests -c Release
 ## 버전별 변경 사항
 
 - [0.7.3](https://www.nuget.org/packages/Duxel.Game/0.7.3)은 Duxel 0.7.2를 사용합니다. `Lighting3D.LightGrid`로 [등불과 실내의 빛, 하늘빛](docs/runtime.ko.md#등불과-실내의-빛-비추기)을 칸에 담으면 그래픽 카드가 읽어 비춥니다. 해가 지거나 등불을 새로 놓아도 메시를 다시 칠하지 않습니다. `VoxelWorld.CopyTo`는 상자 안의 블록을 한 번에 읽습니다.
-- [0.7.3](https://www.nuget.org/packages/Duxel.Game/0.7.3)는 Duxel 0.7.2를 사용합니다. CPU가 하던 일을 그래픽 카드로 옮기고, 화면에 보이지 않는 일을 뺐습니다.
+- [0.7.2](https://www.nuget.org/packages/Duxel.Game/0.7.2)는 Duxel 0.7.1을 사용합니다. CPU가 하던 일을 그래픽 카드로 옮기고, 화면에 보이지 않는 일을 뺐습니다.
   - `Gpu.For`를 쓰면 셰이더를 따로 만들지 않고 [C# 반복문을 그래픽 카드에서 실행](docs/gpu-loops.ko.md)할 수 있습니다. 호수 영상 한 장(1920 × 1080)을 그리는 데 CPU로는 249ms, RTX 5070 Ti Laptop으로는 13ms, Intel 내장 그래픽으로는 32ms가 걸립니다.
   - `FilmRelief`는 `UiRelief`의 종이 그림자를 그래픽 카드에서 픽셀 하나까지 똑같이 그립니다. `FilmCanvas.Cutout`은 줄마다 만나는 윤곽선만 확인하고 같은 색이 이어지는 구간을 한 번에 채웁니다.
   - `renderQuality`가 `film`이나 `reference`인 영상은 [빛의 광선](docs/film.ko.md)을 그래픽 카드에서 계산합니다. 걷는 Wayfarer를 720 × 1280으로 한 장 그리는 데 CPU로는 1.5초가 걸렸지만, Intel 내장 그래픽이나 RTX 5070 Ti Laptop에서는 약 0.1초가 걸립니다. `MeshRayScene`은 `Gpu.For` 안에서도 쓸 수 있습니다.

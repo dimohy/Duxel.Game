@@ -2,12 +2,13 @@ using System.Reflection;
 using Duxel.Core;
 using Duxel.Game;
 using Duxel.Game.Content;
+using Duxel.Game.PathTracing;
 
 namespace Duxel.GameStudio.Mcp;
 
 internal static class ApiReference
 {
-    private static readonly Type[] Types = [.. typeof(GameScene).Assembly.GetExportedTypes(),
+    private static readonly Type[] Types = [.. typeof(GameScene).Assembly.GetExportedTypes(), .. typeof(PathTracer).Assembly.GetExportedTypes(),
         typeof(GameScript), typeof(GameEffects), typeof(GameStep), typeof(GameObservation), typeof(GameMismatch), typeof(GamePlayResult),
         typeof(GamePlayTest), typeof(SceneDocument), typeof(SceneNode), typeof(CompiledScene), typeof(Pose), typeof(PoseKey),
         typeof(UiImmediateContext), typeof(UiDrawListBuilder), typeof(UiColor), typeof(UiVector2),

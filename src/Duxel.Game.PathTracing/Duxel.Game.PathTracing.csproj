@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <Description>A path tracer on the graphics adapter for films and stills with glass, metal and soft light. Games do not need it.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Duxel.Game.Content/Duxel.Game.Content.csproj" />
+    <ProjectReference Include="../Duxel.Game/Duxel.Game.csproj" />
+  </ItemGroup>
+</Project>

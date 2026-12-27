@@ -15,7 +15,7 @@ internal static partial class PlayerCompiler
     // so a local engine change is visible without publishing or restoring candidate packages.
     private static readonly string[] FilmLibraries =
     [
-        "Duxel.Game", "Duxel.Game.Content", "Duxel.Core", "Duxel.App", "Duxel.Platform.Windows",
+        "Duxel.Game", "Duxel.Game.Content", "Duxel.Game.PathTracing", "Duxel.Core", "Duxel.App", "Duxel.Platform.Windows",
         "Duxel.Platform.Linux", "Duxel.Scenes", "Duxel.Vulkan", "FreeTypeSharp", "LibTessDotNet",
         "LibTessDotNet.Double", "Clipper2Lib", "Markdig", "SharpGLTF.Core", "StbImageSharp", "YamlDotNet",
         "System.IO.Hashing"

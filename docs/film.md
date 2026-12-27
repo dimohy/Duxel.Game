@@ -186,7 +186,7 @@ Choose `Moonlight`, `Daybreak` or `Morning`. Omit the name to render all three. 
 
 In Studio 0.7.3, draw paper layers back to front with [FilmCanvas.Cutout](../src/Duxel.Game/Film/FilmCanvas.Cutouts.cs). Use 0 for the nearest sheet and 1 for the background. Coverage of at least half a pixel writes depth. Use `null` for ink that should keep the underlying depth. After drawing, call [UiRelief.Shade](https://github.com/dimohy/Duxel/blob/v0.7.2/src/Duxel.Core/UiRelief.cs) on the same surface for shadows. The cast vector is in pixels. Reuse one `UiRelief` per concurrent renderer. From 0.7.2, [FilmRelief](../src/Duxel.Game/Film/FilmRelief.cs) casts the same shadows on the graphics adapter.
 
-Scripts that calculate pixels in C# can [run their loops on the graphics adapter](gpu-loops.md) with `Gpu.For`. The lake scenes above do so.
+Scripts that calculate pixels in C# can [run their loops on the graphics adapter](gpu-loops.md) with `Gpu.For`. The lake scenes above do so. For glass, metal and soft shadows without Blender, [render scenes with the path tracer](path-tracer.md).
 
 | Task | Entry point |
 | --- | --- |

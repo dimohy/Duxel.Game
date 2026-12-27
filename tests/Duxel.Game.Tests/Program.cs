@@ -1,4 +1,5 @@
 using Duxel.Core;
+using Duxel.Game;
 
 internal static partial class Program
 {
@@ -56,6 +57,15 @@ internal static partial class Program
             Console.WriteLine($"PASS {_passes} ray checks.");
             return 0;
         }
+        if (args is ["--path-tracer", ..])
+        {
+            // "cpu" or "adapter" runs one half.
+            PathFilmTests();
+            if (!args.Contains("adapter")) PathTracerTests(false);
+            if (!args.Contains("cpu")) AdapterPaths();
+            Console.WriteLine($"PASS {_passes} path tracer checks.");
+            return 0;
+        }
         RuntimeTests();
         ScriptTests();
         GamepadTests();
@@ -64,6 +74,8 @@ internal static partial class Program
         MeshTests();
         FilmTests();
         GpuLoopTests();
+        PathFilmTests();
+        PathTracerTests(false);
         VoxelTests();
         TerrainTests();
         MotionTests();
@@ -121,6 +133,7 @@ internal static partial class Program
             MeshSceneTests(4);
             StudioControlTests();
             MeshRayGpuTests();
+            AdapterPaths();
         }
         Console.WriteLine($"PASS {_passes} game checks.");
         return 0;

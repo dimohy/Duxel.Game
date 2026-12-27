@@ -39,7 +39,7 @@ try {
     if (!$NoBuild) { dotnet build Duxel.Game.slnx -c Release -m:4 -warnaserror }
     Assert-DesktopExecutable (Join-Path $root 'tools/Duxel.GameStudio/bin/Release/net11.0/Duxel.GameStudio.exe')
     dotnet pack Duxel.Game.slnx -c Release --no-build "-p:PackageOutputPath=$feed" -warnaserror
-    $expected = 'Duxel.Game', 'Duxel.Game.Content', 'Duxel.Scenes', 'Duxel.GameStudio', 'Duxel.Game.Server', 'Duxel.GameHost'
+    $expected = 'Duxel.Game', 'Duxel.Game.Content', 'Duxel.Game.PathTracing', 'Duxel.Scenes', 'Duxel.GameStudio', 'Duxel.Game.Server', 'Duxel.GameHost'
     foreach ($id in $expected) {
         $nupkg = Join-Path $feed "$id.$version.nupkg"
         $zip = [IO.Compression.ZipFile]::OpenRead($nupkg)
@@ -99,7 +99,7 @@ try {
     }
     if (!$managed.report.dynamicCode -or !$managed.build.cached -or !$managed.report.result.passed -or
         $managed.report.result.observations.Count -ne 11) { throw 'Installed CLI did not replay the saved MCP test.' }
-    foreach ($dll in 'Duxel.Game.Content','Duxel.GameStudio','ModelContextProtocol.Core','YamlDotNet','SharpGLTF.Core') {
+    foreach ($dll in 'Duxel.Game.Content','Duxel.Game.PathTracing','Duxel.GameStudio','ModelContextProtocol.Core','YamlDotNet','SharpGLTF.Core') {
         if (Test-Path -LiteralPath (Join-Path $managed.build.directoryPath "$dll.dll")) { throw "Editor dependency in player: $dll" }
     }
     if ($NativeAot) {

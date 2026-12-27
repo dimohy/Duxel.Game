@@ -186,7 +186,7 @@ dotnet run --project samples/Duxel.Film -c Release -- loop "$out/lakes" Daybreak
 
 Studio 0.7.3에서는 [FilmCanvas.Cutout](../src/Duxel.Game/Film/FilmCanvas.Cutouts.cs)으로 종이를 뒤에서 앞으로 한 겹씩 그립니다. 깊이는 가장 가까운 면을 0, 배경을 1로 지정합니다. 한 픽셀의 절반 이상을 덮으면 깊이값을 기록합니다. 바탕의 깊이를 유지할 잉크 선에는 `null`을 지정하세요. 모두 그린 뒤 같은 표면에 [UiRelief.Shade](https://github.com/dimohy/Duxel/blob/v0.7.2/src/Duxel.Core/UiRelief.cs)를 호출해 그림자를 드리웁니다. 그림자가 뻗는 방향과 거리는 픽셀 단위 벡터로 지정합니다. 동시에 그리는 렌더러마다 `UiRelief` 인스턴스를 하나씩 만들어 재사용하세요. 0.7.2부터는 [FilmRelief](../src/Duxel.Game/Film/FilmRelief.cs)로 똑같은 그림자를 그래픽 카드에서 그릴 수 있습니다.
 
-픽셀을 C#으로 계산하는 스크립트는 `Gpu.For`를 써서 [반복문을 그래픽 카드에서 실행](gpu-loops.ko.md)할 수 있습니다. 위의 호수 장면도 이 방식으로 그립니다.
+픽셀을 C#으로 계산하는 스크립트는 `Gpu.For`를 써서 [반복문을 그래픽 카드에서 실행](gpu-loops.ko.md)할 수 있습니다. 위의 호수 장면도 이 방식으로 그립니다. 유리와 금속, 부드러운 그림자가 있는 장면은 Blender 없이 [경로 추적으로 그릴 수 있습니다](path-tracer.ko.md).
 
 | 작업 | 시작할 코드 |
 | --- | --- |

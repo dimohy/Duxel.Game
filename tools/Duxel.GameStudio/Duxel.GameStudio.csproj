@@ -33,6 +33,7 @@
     </EmbeddedResource>
     <EmbeddedResource Include="Assets/Studio.ico" LogicalName="Duxel.GameStudio.ico" />
     <None Update="Assets/Studio.png" Pack="true" PackagePath="$(PackageIcon)" />
+    <ProjectReference Include="../../src/Duxel.Game.PathTracing/Duxel.Game.PathTracing.csproj" />
     <ProjectReference Include="../Duxel.GameStudio.Shared/Duxel.GameStudio.Shared.csproj" />
     <PackageReference Include="Duxel.Windows.App" Version="$(DuxelRuntimeVersion)" />
     <PackageReference Include="Duxel.Linux.App" Version="$(DuxelRuntimeVersion)" />

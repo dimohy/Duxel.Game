@@ -12,6 +12,7 @@
     <ProjectReference Include="../../tools/Duxel.GameStudio/Duxel.GameStudio.csproj" />
     <ProjectReference Include="../../src/Duxel.Game/Duxel.Game.csproj" />
     <ProjectReference Include="../../src/Duxel.Game.Content/Duxel.Game.Content.csproj" />
+    <ProjectReference Include="../../src/Duxel.Game.PathTracing/Duxel.Game.PathTracing.csproj" />
     <ProjectReference Include="../../src/Duxel.Scenes/Duxel.Scenes.csproj" />
     <PackageReference Include="Duxel.Windows.App" Version="$(DuxelRuntimeVersion)" />
     <PackageReference Include="Duxel.Linux.App" Version="$(DuxelRuntimeVersion)" />

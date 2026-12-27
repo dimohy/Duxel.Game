@@ -6,6 +6,7 @@ Create C# games, test scenes and publish players with .NET 11. Use the [Studio g
 
 - [Duxel.Game](https://www.nuget.org/packages/Duxel.Game) handles simulation, input, replay, cameras, physics, voxel worlds and offline film rendering.
 - [Duxel.Game.Content](https://www.nuget.org/packages/Duxel.Game.Content) adds editable scenes, C# behaviors, glTF assets, image sequences and film projects.
+- [Duxel.Game.PathTracing](https://www.nuget.org/packages/Duxel.Game.PathTracing) renders films and stills with glass, metal and soft light. Games do not need it.
 - [Duxel.Scenes](https://www.nuget.org/packages/Duxel.Scenes) brings Moonlake and Windpost into a Duxel screen.
 - [Duxel.Game.Server](https://www.nuget.org/packages/Duxel.Game.Server) provides game instances, QUIC, browser connections, storage and backups.
 
