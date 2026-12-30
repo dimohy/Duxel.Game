@@ -58,13 +58,13 @@ public sealed partial class VoxelWorld
             var origin = id.Origin * RegionSize;
             if (region.Dirty)
             {
-                var bounds = Matrix4x4.CreateTranslation(origin) * transform;
+                var bounds = MatrixProduct.Multiply(Matrix4x4.CreateTranslation(origin), transform);
                 if (!batch.Visible(Vector3.Zero, new(RegionSize), bounds)) continue;
                 built += RebuildRegion(region, origin);
             }
             foreach (var part in region.Parts)
             {
-                var world = Matrix4x4.CreateTranslation(origin + part.Offset) * transform;
+                var world = MatrixProduct.Multiply(Matrix4x4.CreateTranslation(origin + part.Offset), transform);
                 if (!batch.Draw(part.Geometry, world, white)) continue;
                 drawn += part.Chunks;
                 faces += part.Faces;

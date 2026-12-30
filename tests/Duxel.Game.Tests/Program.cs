@@ -6,6 +6,12 @@ internal static partial class Program
 
     public static int Main(string[] args)
     {
+        if (args is ["--compiled-scene"])
+        {
+            ScriptTests();
+            Console.WriteLine($"PASS {_passes} compiled scene and script checks.");
+            return 0;
+        }
         if (args is ["--film-mp4", var folder] && OperatingSystem.IsWindowsVersionAtLeast(6, 2))
         {
             FilmMp4Tests(folder);

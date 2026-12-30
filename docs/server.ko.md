@@ -21,11 +21,11 @@ stone_host --data ./artifacts/one --bind 127.0.0.1 --port 32781 --services 32782
   --cert /path/to/server.pem --key /path/to/private.key
 ```
 
-`dotnet tool install Duxel.GameHost --version 0.7.3 --tool-path ./.tools`로 설치한 경우 `./.tools/duxel-gamehost`에 같은 옵션을 전달하세요. ID는 영문 소문자, 숫자, 하이픈으로 1~40자까지 쓸 수 있습니다. 모듈과 의존 파일, .deps.json을 함께 배치하고 운영체제와 CPU에 맞는 네이티브 라이브러리를 사용하세요. 모듈은 서버 프로세스의 권한으로 실행되므로 신뢰하는 코드만 등록합니다.
+`dotnet tool install Duxel.GameHost --version 0.7.4 --tool-path ./.tools`로 설치한 경우 `./.tools/duxel-gamehost`에 같은 옵션을 전달하세요. ID는 영문 소문자, 숫자, 하이픈으로 1~40자까지 쓸 수 있습니다. 모듈과 의존 파일, .deps.json을 함께 배치하고 운영체제와 CPU에 맞는 네이티브 라이브러리를 사용하세요. 모듈은 서버 프로세스의 권한으로 실행되므로 신뢰하는 코드만 등록합니다.
 
 ### 게임 모듈 등록하기
 
-.NET 11 프로젝트에서 `Duxel.Game.Server` 0.7.3을 참조하고 `IServerGame`을 구현하세요. 0.5.0부터 호스트가 실행할 게임은 [모듈 초기화 메서드](../src/Duxel.Game.Server/ServerGameModule.cs)에서 한 번만 등록합니다. 이전 모듈은 아래 예제의 `MyGame`을 실제 구현 클래스로 바꿔 추가한 뒤 다시 빌드하세요. 호스트는 등록한 함수로 인스턴스를 만들고, 등록이 없거나 중복되면 시작을 중단합니다.
+.NET 11 프로젝트에서 `Duxel.Game.Server` 0.7.4를 참조하고 `IServerGame`을 구현하세요. 0.5.0부터 호스트가 실행할 게임은 [모듈 초기화 메서드](../src/Duxel.Game.Server/ServerGameModule.cs)에서 한 번만 등록합니다. 이전 모듈은 아래 예제의 `MyGame`을 실제 구현 클래스로 바꿔 추가한 뒤 다시 빌드하세요. 호스트는 등록한 함수로 인스턴스를 만들고, 등록이 없거나 중복되면 시작을 중단합니다.
 
 ```csharp
 using Duxel.Game.Server;

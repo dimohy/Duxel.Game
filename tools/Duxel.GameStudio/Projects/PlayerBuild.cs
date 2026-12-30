@@ -183,7 +183,6 @@ internal static partial class PlayerCompiler
                 .Replace("/*__VOICE_DEVICE__*/", voice ? "voice: voiceDevice()," : "")
                 .Replace("/*__VERIFY__*/", verification ? Starters.Resource(template + "verification.js") : ""));
         }
-        File.WriteAllBytes(Path.Combine(dir, "game.scene"), CompiledScene.Encode(scene));
         var source = new StringBuilder("""
             using Duxel.Game;
             using Duxel.Game.Content;
@@ -191,13 +190,18 @@ internal static partial class PlayerCompiler
             internal static partial class Entry
             {
             """).AppendLine();
+        // A UTF-8 literal is static data in both the desktop and WASM players.
+        // Quote the JSON as a string, including user labels, backslashes and line breaks.
+        void EmbedJson(string name, byte[] bytes)
+        {
+            var literal = JsonSerializer.Serialize(ProjectFiles.Utf8.GetString(bytes));
+            source.AppendLine($"    private static ReadOnlySpan<byte> {name} => {literal}u8;");
+        }
+        EmbedJson("SceneData", CompiledScene.Encode(scene));
         if (web)
             source.AppendLine($"    private const string ReleaseVersion = \"{release?.Version}\";");
         else
-        {
-            string metadata = config == null ? "" : Convert.ToBase64String(config);
-            source.AppendLine($"    private const string ReleaseData = \"{metadata}\";");
-        }
+            EmbedJson("ReleaseData", config ?? []);
         source.AppendLine($"    private const bool HasGameIcon = {(files.Files.ContainsKey("Assets/game.ico") ? "true" : "false")};");
         source.AppendLine($"    private const string Project = \"{files.Name}\";");
         if (verification) source.AppendLine($"    private const string Revision = \"{files.Revision}\";");

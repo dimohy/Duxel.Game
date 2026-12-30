@@ -60,8 +60,7 @@ internal static partial class Entry
     public static void Main()
     {
         BrowserApp.Initialize();
-        using var data = BrowserApp.OpenResource("game.scene");
-        var scene = CompiledScene.Decode(data);
+        var scene = CompiledScene.Decode(SceneData);
         Restore();
         var game = new global::Game
         {

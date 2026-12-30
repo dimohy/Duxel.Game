@@ -6,7 +6,7 @@
 
 .NET 11을 설치한 뒤 저장소 루트에서 `dotnet run --file samples/fba/LightTrail.cs`를 실행합니다. 방향키나 WASD로 불빛 다섯 개를 모으세요. **R**로 다시 시작할 수 있습니다. [LightTrail.cs](../samples/fba/LightTrail.cs) 파일 하나에서 게임 규칙과 카메라, 데스크톱 앱을 시작하는 코드를 함께 살펴볼 수 있습니다.
 
-프로젝트에서 사용하려면 `Duxel.Game`과 운영체제에 맞는 호스트를 참조하세요. `Duxel.Windows.App`과 `Duxel.Linux.App`을 함께 참조할 수도 있습니다. 게임 패키지는 0.7.3, 호스트 패키지는 0.7.2를 사용하세요. 장면 파일과 glTF 모델을 불러올 때는 `Duxel.Game.Content`가 필요합니다. [Moonlake와 윈드포스트](../src/Duxel.Scenes)를 넣으려면 `Duxel.Scenes`를 추가하세요. Duxel 갤러리는 게임 런타임과 장면 라이브러리를 직접 참조합니다. 게임을 쓰지 않는 Duxel 앱은 게임 패키지를 설치할 필요가 없습니다.
+프로젝트에서 사용하려면 `Duxel.Game`과 운영체제에 맞는 호스트를 참조하세요. `Duxel.Windows.App`과 `Duxel.Linux.App`을 함께 참조할 수도 있습니다. 게임 패키지는 0.7.4, 호스트 패키지는 0.7.11을 사용하세요. 장면 파일과 glTF 모델을 불러올 때는 `Duxel.Game.Content`가 필요합니다. [Moonlake와 윈드포스트](../src/Duxel.Scenes)를 넣으려면 `Duxel.Scenes`를 추가하세요. Duxel 갤러리는 게임 런타임과 장면 라이브러리를 직접 참조합니다. 게임을 쓰지 않는 Duxel 앱은 게임 패키지를 설치할 필요가 없습니다.
 
 ## Studio 프로젝트
 
@@ -76,7 +76,7 @@ movingBlocks.Draw(batch, transform * world);
 ```csharp
 #:property TargetFramework=net11.0
 #:property PublishAot=false
-#:package Duxel.Game.Content@0.7.3
+#:package Duxel.Game.Content@0.7.4
 
 using System.Numerics;
 using Duxel.Game;

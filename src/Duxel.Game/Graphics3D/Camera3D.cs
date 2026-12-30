@@ -34,7 +34,7 @@ public readonly struct Camera3D
             throw new ArgumentOutOfRangeException(nameof(viewport));
         Eye = eye;
         Viewport = viewport;
-        ViewProjection = Matrix4x4.CreateLookAt(eye, target, up) * projection;
+        ViewProjection = MatrixProduct.Multiply(Matrix4x4.CreateLookAt(eye, target, up), projection);
         if (!float.IsFinite(ViewProjection.GetDeterminant()) || !Matrix4x4.Invert(ViewProjection, out var inverse))
             throw new ArgumentException("Camera basis or projection is degenerate.");
         Inverse = inverse;
@@ -74,7 +74,7 @@ public readonly struct Camera3D
         => Visible(minimum, maximum, world, ViewProjection);
 
     internal static bool Visible(Vector3 minimum, Vector3 maximum, in Matrix4x4 world, in Matrix4x4 viewProjection)
-        => new ClipReach(minimum, maximum, world * viewProjection).Visible;
+        => new ClipReach(minimum, maximum, MatrixProduct.Multiply(world, viewProjection)).Visible;
 }
 
 /// <summary>How far a box reaches into the visible side of the clip planes. A negative reach puts all of it outside.</summary>

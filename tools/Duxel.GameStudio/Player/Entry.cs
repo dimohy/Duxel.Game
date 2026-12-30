@@ -21,16 +21,11 @@ internal static partial class Entry
         Play(handoff, Path.Combine(GameWindow.LocalDataRoot, "Duxel", "Games", Project));
     }
 
-    private static SceneDocument LoadScene()
-    {
-        using var stream = typeof(Entry).Assembly.GetManifestResourceStream("game.scene")
-            ?? throw new InvalidDataException("The compiled scene is missing.");
-        return CompiledScene.Decode(stream);
-    }
+    private static SceneDocument LoadScene() => CompiledScene.Decode(SceneData);
 
     private static global::Game CreateGame() => new()
     {
-        ReleaseInfo = ReleaseData.Length == 0 ? null : GameRelease.Parse(Convert.FromBase64String(ReleaseData)),
+        ReleaseInfo = ReleaseData.IsEmpty ? null : GameRelease.Parse(ReleaseData),
         HasGameIcon = HasGameIcon
     };
 

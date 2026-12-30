@@ -50,7 +50,7 @@ public readonly record struct Lighting3D(Vector3 ToLight, Vector3 LightColor, fl
         view.M41 = MathF.Round(view.M41 / texel) * texel;
         view.M42 = MathF.Round(view.M42 / texel) * texel;
         var projection = Matrix4x4.CreateOrthographic(width, width, .01f, 2 * width);
-        var matrix = view * projection;
+        var matrix = MatrixProduct.Multiply(view, projection);
         if (!Matrix4x4.Invert(matrix, out _) || !float.IsFinite(matrix.GetDeterminant()))
             throw new ArgumentException("Degenerate sun shadow projection.");
         return new(matrix, strength, .5f / resolution, texel * 1.5f, resolution);
@@ -157,7 +157,7 @@ public sealed partial class MeshBatch
 
     private UiMeshPasses Passes(Vector3 minimum, Vector3 maximum, in Matrix4x4 world, out float nearest)
     {
-        var reach = new ClipReach(minimum, maximum, world * _view.ViewProjection);
+        var reach = new ClipReach(minimum, maximum, MatrixProduct.Multiply(world, _view.ViewProjection));
         nearest = reach.Nearest;
         if (!_view.ShadowMap.Enabled) return reach.Visible ? UiMeshPasses.All : 0;
         bool casts = reach.Inside(_casterSides, _casterEnds)
@@ -227,7 +227,7 @@ public sealed partial class MeshBatch
                 var crop = Matrix4x4.CreateScale(area.Width / clip.Width, area.Height / clip.Height, 1)
                     * Matrix4x4.CreateTranslation((2 * (area.X - x) + area.Width) / clip.Width - 1,
                         1 - (2 * (area.Y - y) + area.Height) / clip.Height, 0);
-                view = view with { ViewProjection = view.ViewProjection * crop };
+                view = view with { ViewProjection = MatrixProduct.Multiply(view.ViewProjection, crop) };
             }
             var scene = new UiLayer3D(Matrix4x4.Identity) { Viewport = clip, DepthScopeId = depthScope, LightGrid = Lighting.LightGrid };
             bool visible = ui.BeginLayer(layer, new(false, 1, default) { Scene3D = scene });

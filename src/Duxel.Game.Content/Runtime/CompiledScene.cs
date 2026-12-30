@@ -10,6 +10,10 @@ public static class CompiledScene
     public static byte[] Encode(SceneDocument document) =>
         JsonSerializer.SerializeToUtf8Bytes(document.Validate(), SceneJson.Default.SceneDocument);
 
+    public static SceneDocument Decode(ReadOnlySpan<byte> utf8) =>
+        JsonSerializer.Deserialize(utf8, SceneJson.Default.SceneDocument)?.Validate()
+            ?? throw new InvalidDataException("Missing compiled scene.");
+
     public static SceneDocument Decode(Stream stream) =>
         JsonSerializer.Deserialize(stream, SceneJson.Default.SceneDocument)?.Validate()
             ?? throw new InvalidDataException("Missing compiled scene.");

@@ -6,7 +6,7 @@
 
 Run `dotnet run --file samples/fba/LightTrail.cs` from the repository root with .NET 11. Use the arrow keys or WASD to collect five lights and **R** to start again. [LightTrail.cs](../samples/fba/LightTrail.cs) contains the simulation, an interactive camera view and the desktop entry point.
 
-For a project, reference `Duxel.Game` and the relevant desktop host (`Duxel.Windows.App`, `Duxel.Linux.App` or both). Use 0.7.3 for the game packages and 0.7.2 for Duxel host packages. Add `Duxel.Game.Content` for scene files and glTF, or `Duxel.Scenes` to embed [Moonlake or Windpost](../src/Duxel.Scenes). The Duxel Gallery references the runtime and scenes directly. The game libraries depend on the UI host, so a normal Duxel app can omit all game packages.
+For a project, reference `Duxel.Game` and the relevant desktop host (`Duxel.Windows.App`, `Duxel.Linux.App` or both). Use 0.7.4 for the game packages and 0.7.11 for Duxel host packages. Add `Duxel.Game.Content` for scene files and glTF, or `Duxel.Scenes` to embed [Moonlake or Windpost](../src/Duxel.Scenes). The Duxel Gallery references the runtime and scenes directly. The game libraries depend on the UI host, so a normal Duxel app can omit all game packages.
 
 ## Studio projects
 
@@ -76,7 +76,7 @@ Save this as `Replay.cs` in the repository root and run `dotnet run --file Repla
 ```csharp
 #:property TargetFramework=net11.0
 #:property PublishAot=false
-#:package Duxel.Game.Content@0.7.3
+#:package Duxel.Game.Content@0.7.4
 
 using System.Numerics;
 using Duxel.Game;

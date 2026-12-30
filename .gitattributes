@@ -17,3 +17,7 @@ tools/Duxel.GameStudio/ThirdParty/ModelContextProtocol.Core-*.txt text eol=lf
 *.png binary
 *.glb binary
 *.wav binary
+
+# Preserve the packaged license and attribution bytes on every platform.
+/LICENSE text eol=lf
+/NOTICE text eol=lf

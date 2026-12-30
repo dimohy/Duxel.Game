@@ -18,7 +18,6 @@
   __VOICE__
   <ItemGroup>
     <Compile Include="Entry.cs;Bindings.g.cs;Scripts/**/*.cs;Runtime/*.cs" />
-    <EmbeddedResource Include="game.scene" LogicalName="game.scene" />
     <Reference Include="Duxel.Game" HintPath="lib/Duxel.Game.dll" />
     <PackageReference Include="Duxel.Windows.App" Condition="$([MSBuild]::IsOSPlatform('Windows'))" Version="[__RUNTIME__]" />
     <PackageReference Include="Duxel.Linux.App" Condition="$([MSBuild]::IsOSPlatform('Linux'))" Version="[__RUNTIME__]" />

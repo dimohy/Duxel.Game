@@ -9,7 +9,7 @@
 .NET 11 SDK와 Vulkan 드라이버를 설치하세요. Linux에서는 [데스크톱 실행 환경](../README.ko.md#에디터-실행)도 확인하세요. 쓰기 권한이 있는 폴더에서 아래 명령을 실행하면 Studio를 설치하고 복셀 섬 프로젝트를 만들어 에디터에서 엽니다.
 
 ```sh
-dotnet tool install Duxel.GameStudio --version 0.7.3 --tool-path ./.tools
+dotnet tool install Duxel.GameStudio --version 0.7.4 --tool-path ./.tools
 ./.tools/duxel-studio --new Games/Tidekeep --starter voxel
 ./.tools/duxel-studio --project Games/Tidekeep
 ```

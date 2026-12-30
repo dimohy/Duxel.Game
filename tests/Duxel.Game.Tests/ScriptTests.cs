@@ -40,13 +40,21 @@ internal static partial class Program
             {
                 Effects = new() { SunAngle = -30, Post = new(.2f, -.1f, .2f, .1f), Particles = false }
             };
-            var copy = CompiledScene.Decode(new MemoryStream(CompiledScene.Encode(doc)));
-            Check(SceneYaml.Write(doc) == SceneYaml.Write(copy), $"Compiled scene retains {name} data and effects");
+            var encoded = CompiledScene.Encode(doc);
+            var copy = CompiledScene.Decode(encoded);
+            Check(SceneYaml.Write(doc) == SceneYaml.Write(copy) &&
+                SceneYaml.Write(copy) == SceneYaml.Write(CompiledScene.Decode(new MemoryStream(encoded))),
+                $"Compiled scene bytes and stream retain {name} data and effects");
         }
         var scene = new SceneDocument("Demo", [
             new("Hero", "Agent", new(new(10, 9, 8))) { Behavior = "Walker", Keys = [new(0, new(new(3, 2, 1)))] },
             new("Lamp", "Light", new(new(4, 5, 6))) { Parent = "Hero", Tint = new(0xabcdefffu) }]);
-        var loaded = CompiledScene.Decode(new MemoryStream(CompiledScene.Encode(scene)));
+        var loaded = CompiledScene.Decode(CompiledScene.Encode(scene));
+        const string label = "한글 日本語 \"quoted\" \\ 🏝";
+        Check(CompiledScene.Decode(CompiledScene.Encode(scene with { Name = label })).Name == label,
+            "Compiled scene preserves Unicode and escape characters");
+        Throws<InvalidDataException>(() => CompiledScene.Decode("null"u8), "Reject missing compiled scenes");
+        Throws<System.Text.Json.JsonException>(() => CompiledScene.Decode("{"u8), "Reject truncated compiled scenes");
         Check(SceneYaml.Write(scene) == SceneYaml.Write(loaded), "Named script, parent, key and color survive baking");
         var bindings = new Dictionary<string, Func<SceneNode, GameBehavior>> { ["Walker"] = _ => new Walker() };
         using var game = new ProbeGame();

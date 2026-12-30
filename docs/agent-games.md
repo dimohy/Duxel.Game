@@ -9,7 +9,7 @@ Start from an empty game, a circuit puzzle or a voxel island. Your C# code defin
 Install the .NET 11 SDK and a Vulkan driver. On Linux, see the [desktop requirements](../README.md#try-the-editor). From a writable folder, run the following commands once to install Studio, create the island and open its editor.
 
 ```sh
-dotnet tool install Duxel.GameStudio --version 0.7.3 --tool-path ./.tools
+dotnet tool install Duxel.GameStudio --version 0.7.4 --tool-path ./.tools
 ./.tools/duxel-studio --new Games/Tidekeep --starter voxel
 ./.tools/duxel-studio --project Games/Tidekeep
 ```

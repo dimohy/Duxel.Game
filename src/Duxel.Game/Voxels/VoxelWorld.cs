@@ -244,7 +244,7 @@ public sealed partial class VoxelWorld
         foreach (var (key, chunk) in _chunks)
         {
             if (!chunk.Dirty && chunk.Mesh.Geometry == null) continue;
-            var world = Matrix4x4.CreateTranslation(key.Origin * ChunkSize) * transform;
+            var world = MatrixProduct.Multiply(Matrix4x4.CreateTranslation(key.Origin * ChunkSize), transform);
             // For cached meshes Draw already tests the tighter geometry bounds.
             if (chunk.Dirty)
             {
