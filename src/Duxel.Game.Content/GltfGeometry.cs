@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Duxel.Core;
+using Sdcb.SimdCodecs.Webp;
 using SharpGLTF.Schema2;
 using StbImageSharp;
 
@@ -8,6 +9,10 @@ namespace Duxel.Game.Content;
 
 public sealed partial class GltfModel
 {
+    private static bool HasFlag(System.Text.Json.Nodes.JsonNode? extras, string name) =>
+        extras is System.Text.Json.Nodes.JsonObject properties &&
+        properties[name] is System.Text.Json.Nodes.JsonValue flag && flag.TryGetValue<bool>(out var on) && on;
+
     private static Part Import(MeshPrimitive primitive, bool skinned,
         Dictionary<(Image, bool Opaque), int> imageIndices, List<UiImageData> images, bool displayColors)
     {
@@ -41,7 +46,11 @@ public sealed partial class GltfModel
         }
         var normalMap = displayColors ? source?.FindChannel("Normal") : null;
         var metalMap = displayColors ? metal : null;
-        var mapping = color?.Texture != null ? color : normalMap?.Texture != null ? normalMap : metalMap;
+        var anisotropy = displayColors ? source?.FindChannel("Anisotropy") : null;
+        float strength = anisotropy?.GetFactor("AnisotropyStrength") ?? 0;
+        var directionMap = strength > 0 ? anisotropy : null;
+        var mapping = color?.Texture != null ? color : normalMap?.Texture != null ? normalMap :
+            metalMap?.Texture != null ? metalMap : directionMap ?? metalMap;
         var transform = mapping?.TextureTransform;
         int channel = transform?.TextureCoordinateOverride ?? mapping?.TextureCoordinate ?? 0;
         var positions = primitive.GetVertexAccessor("POSITION")?.AsVector3Array()
@@ -60,7 +69,7 @@ public sealed partial class GltfModel
             if (uvs == null) throw new InvalidDataException("Missing texture coordinates.");
             if ((layer.TextureTransform?.TextureCoordinateOverride ?? layer.TextureCoordinate) != channel ||
                 (layer.TextureTransform?.Matrix ?? Matrix3x2.Identity) != (transform?.Matrix ?? Matrix3x2.Identity))
-                throw new NotSupportedException("Use the same UV mapping for color, normals and metallic-roughness.");
+                throw new NotSupportedException("Use the same UV mapping for color, normals, metallic-roughness and anisotropy.");
             var key = (texture, opaque);
             if (imageIndices.TryGetValue(key, out int existing)) return existing;
             int index = images.Count;
@@ -128,6 +137,11 @@ public sealed partial class GltfModel
             SpecularColor = new(specular.X, specular.Y, specular.Z),
             SheenColor = new(sheen.X, sheen.Y, sheen.Z),
             SheenRoughness = source?.FindChannel("SheenRoughness")?.GetFactor("RoughnessFactor") ?? 0,
+            AnisotropyStrength = strength,
+            CyclesAnisotropy = strength > 0 && HasFlag(source?.Extras, "duxelCyclesAnisotropy"),
+            AnisotropyRotation = anisotropy?.GetFactor("AnisotropyRotation") ?? 0,
+            AnisotropyImage = ReadMap(directionMap, true),
+            Tangents = directionMap != null ? primitive.GetVertexAccessor("TANGENT")?.AsVector4Array().ToArray() : null,
             Ior = source?.IndexOfRefraction ?? 1.5f,
             Shapes = Targets(primitive, vertices.Length)
         };
@@ -145,13 +159,30 @@ public sealed partial class GltfModel
 
     private static UiImageData Decode(Image image)
     {
-        using var data = new MemoryStream(image.Content.Content.ToArray(), writable: false);
+        static void ValidateSize(int width, int height)
+        {
+            if (width <= 0 || height <= 0 || (long)width * height > 4096L * 4096)
+                throw new InvalidDataException("Invalid model texture or texture exceeds 16 megapixels.");
+        }
+
+        var content = image.Content;
+        if (content.IsWebp)
+        {
+            var bytes = content.Content.Span;
+            if (!WebpDecoder.TryReadInfo(bytes, out var header) || header.FrameCount != 1)
+                throw new InvalidDataException("Expected a single-frame WebP model texture.");
+            ValidateSize(header.Width, header.Height);
+            var rgba = new byte[header.Width * header.Height * 4];
+            if (!WebpDecoder.TryDecodeTo(bytes, rgba))
+                throw new InvalidDataException("Cannot decode WebP model texture.");
+            return new(header.Width, header.Height, rgba);
+        }
+
+        using var data = new MemoryStream(content.Content.ToArray(), writable: false);
         try
         {
             var info = ImageInfo.FromStream(data);
-            if (!info.HasValue || info.Value.Width <= 0 || info.Value.Height <= 0 ||
-                (long)info.Value.Width * info.Value.Height > 4096L * 4096)
-                throw new InvalidDataException("Invalid model texture or texture exceeds 16 megapixels.");
+            ValidateSize(info?.Width ?? 0, info?.Height ?? 0);
             data.Position = 0;
             var decoded = ImageResult.FromStream(data, ColorComponents.RedGreenBlueAlpha);
             return new(decoded.Width, decoded.Height, decoded.Data);

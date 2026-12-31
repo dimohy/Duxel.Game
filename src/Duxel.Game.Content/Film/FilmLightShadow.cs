@@ -44,7 +44,7 @@ internal sealed class FilmLightShadow
     {
         _map.Depth.Fill(1);
         _batch.Begin(_camera, Lighting3D.Daylight);
-        pose.Draw(_batch, Matrix4x4.Identity, textures);
+        pose.DrawFilm(_batch, textures, shadowPass: true);
         _batch.EndDepth(_map, pixels);
     }
 

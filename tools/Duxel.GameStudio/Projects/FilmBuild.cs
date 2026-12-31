@@ -18,7 +18,7 @@ internal static partial class PlayerCompiler
         "Duxel.Game", "Duxel.Game.Content", "Duxel.Core", "Duxel.App", "Duxel.Platform.Windows",
         "Duxel.Platform.Linux", "Duxel.Scenes", "Duxel.Vulkan", "FreeTypeSharp", "LibTessDotNet",
         "LibTessDotNet.Double", "Clipper2Lib", "Markdig", "SharpGLTF.Core", "StbImageSharp", "YamlDotNet",
-        "System.IO.Hashing"
+        "Sdcb.SimdCodecs.Webp", "Sdcb.SimdCodecs.Abstractions", "System.IO.Hashing"
     ];
 
     public static async Task<FilmRun> FilmAsync(StudioWorkspace workspace, ProjectFiles files, FilmRequest request,

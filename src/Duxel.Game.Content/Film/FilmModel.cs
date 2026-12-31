@@ -48,6 +48,8 @@ internal sealed class FilmModel
             throw new InvalidDataException("A model needs a nonzero sun, nonnegative lighting and shadows in [0,1].");
         if (scene.Lighting is { } lamps)
         {
+            if (lamps.Subsurface is { Length: > 0 } && scene.Shadows <= 0)
+                throw new InvalidDataException("Subsurface diffusion requires a positive shadow strength.");
             if (lamps.IndirectSamples > 0 && scene.Shadows <= 0)
                 throw new InvalidDataException("Indirect rays require a positive shadow strength.");
             if (lamps.Denoise && (_samples == null || scene.ShowSkeleton))
@@ -63,6 +65,7 @@ internal sealed class FilmModel
             Vector3 min = new(float.MaxValue), max = new(float.MinValue);
             foreach (var part in model.Parts)
             {
+                if (_lamps != null && part.CameraOnly) continue;
                 var m = _pose.NodeTransforms[part.Node];
                 foreach (ref readonly var v in part.Geometry.Vertices)
                 {
@@ -71,6 +74,7 @@ internal sealed class FilmModel
                     max = Vector3.Max(max, p);
                 }
             }
+            if (min.X > max.X) min = max = Vector3.Zero;
             Vector3 center = (min + max) * .5f;
             float extent = MathF.Max(.05f, Vector3.Distance(min, max) * 1.15f);
             if (_lamps != null) _lamps.PrepareShadows(center, extent, scene.Shadows);

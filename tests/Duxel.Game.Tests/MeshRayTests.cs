@@ -16,6 +16,64 @@ internal static partial class Program
         var rigid = BoxFace(false);
         var skinned = BoxFace(true);
         var down = new Ray3D(new(.31f, .41f, 8), -Vector3.UnitZ);
+        var direct = new MeshRayScene();
+        Vector3[] points = [new(-1, -1, 0), new(1, -1, 0), new(1, 1, 0), new(-1, 1, 0)];
+        int[] corners = [0, 1, 2, 2, 3, 0];
+        Throws<InvalidOperationException>(() => direct.AddTriangles(1, points, corners), "Direct submission needs Begin.");
+        for (int frame = 0; frame < 2; frame++)
+        {
+            direct.Begin();
+            Throws<ArgumentOutOfRangeException>(() => direct.AddTriangles(1, points, [1, 2, -1]), "Reject negative vertex.");
+            Throws<ArgumentException>(() => direct.AddTriangles(1, points, [0, 1]), "Reject partial triangle.");
+            Throws<ArgumentException>(() => direct.AddTriangles(1, [new(float.NaN)], [0, 0, 0]), "Reject invalid vertex.");
+            direct.AddTriangles(7, points, corners);
+            for (int v = 0; v < points.Length; v++) points[v].Z++;
+            direct.End();
+            Check(direct.Triangles == 2 && direct.Intersect(down, 0, 10, out var at) &&
+                at.Part == 7 && at.FirstIndex == 3 && at.Distance == 8 - frame,
+                "Direct submission copies positions, keeps face IDs and refits after animation.");
+        }
+        var layer = new MeshRayScene();
+        for (int frame = 0; frame < 2; frame++)
+        {
+            direct.Begin();
+            Throws<InvalidOperationException>(() => direct.AddTriangles(points, corners, [new(3, 3, 3, layer)]),
+                "Submitting to a closed layer is invalid.");
+            layer.Begin();
+            Throws<InvalidOperationException>(() => direct.AddTriangles(points, corners, [new(3, 3, 3, direct)]),
+                "Layer cannot be its own shadow scene.");
+            Throws<ArgumentOutOfRangeException>(() => direct.AddTriangles(points, corners, [new(0, 0, 3, layer), new(3, 3, 6)]),
+                "Validate every range before copying to any layer.");
+            Throws<ArgumentOutOfRangeException>(() => direct.AddTriangles(points, [0, 1, 2, 2, 3, 4], [new(0, 0, 3, layer), new(3, 3, 3)]),
+                "Reject an invalid vertex in the second group.");
+            Check(layer.Triangles == 0 && direct.Triangles == 0, "A rejected group cannot leave a partial frame.");
+            direct.AddTriangles(points, corners, [new(8, 0, 3), new(42, 3, 3, layer)]);
+            for (int v = 0; v < points.Length; v++) points[v].Z++;
+            direct.End(rebuild: false, deferCpuTree: true);
+            layer.End(rebuild: false, deferCpuTree: true);
+            int matches = 0;
+            Parallel.For(0, 128, _ =>
+            {
+                if (direct.Intersect(down, 0, 10, out var rayHit) && rayHit.Distance == 6 - frame)
+                    Interlocked.Increment(ref matches);
+            });
+            Check(matches == 128, "Concurrent first CPU queries see a complete deferred tree.");
+            Check(direct.Triangles == 2 && layer.Triangles == 1 &&
+                direct.Intersect(down, 0, 10, out var whole) && layer.Intersect(down, 0, 10, out var one) &&
+                whole == one && one.Part == 42 && one.FirstIndex == 0 && one.Distance == 6 - frame,
+                "Shared submission preserves the local triangle index, hit and copied positions.");
+        }
+        direct.Begin();
+        direct.AddTriangles(9, points, corners.AsSpan(0, 3));
+        direct.End(rebuild: false, deferCpuTree: true);
+        direct.Begin();
+        direct.AddTriangles(12, points, corners);
+        direct.End(rebuild: false, deferCpuTree: true);
+        Check(direct.Intersect(down, 0, 10, out var resized) && resized.Part == 12 && resized.Distance == 4,
+            "A skipped CPU frame with different topology invalidates the old tree.");
+        direct.Begin();
+        direct.End(rebuild: false, deferCpuTree: true);
+        Check(!direct.Occluded(down, 0, 10), "An empty submission has no deferred hits.");
         for (int j = 0; j < 2; ++j)
         {
             scene.Begin();

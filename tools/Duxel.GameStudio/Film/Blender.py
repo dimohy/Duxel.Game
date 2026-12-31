@@ -8,6 +8,15 @@ from pathlib import Path
 import bpy
 
 
+def png_output(fmt, transparent=False):
+    # Blender 5 restricts the available file formats to the selected media type.
+    if hasattr(fmt, "media_type"):
+        fmt.media_type = "IMAGE"
+    fmt.file_format = "PNG"
+    fmt.color_mode = "RGBA" if transparent else "RGB"
+    fmt.color_depth = "8"
+
+
 def display_cube(scene, target, info):
     """Sample the chosen view transform in scene-linear space, independent of geometry or frame."""
     from array import array
@@ -28,7 +37,7 @@ def display_cube(scene, target, info):
     dither, exposure = render.dither_intensity, scene.view_settings.exposure
     render.dither_intensity = 0.
     scene.view_settings.exposure = 0.
-    fmt.file_format, fmt.color_mode, fmt.color_depth = "PNG", "RGB", "8"
+    png_output(fmt)
     path = str(target.parent / "view.png")
     chart.save_render(path, scene=scene)
     render.dither_intensity, scene.view_settings.exposure = dither, exposure
@@ -81,7 +90,7 @@ def environment(scene):
             elif mode == 'GAUSSIAN' and .25 <= width * .25 <= 1.:
                 lighting.update(pixelFilter='gaussian', filterWidth=width * .25)
     if scene.world and scene.world.use_nodes:
-        output = scene.world.node_tree.get_output_node('ALL')
+        output = scene.world.node_tree.get_output_node('CYCLES')
         if output and output.inputs['Surface'].is_linked:
             node = output.inputs['Surface'].links[0].from_node
             if node.type == 'BACKGROUND' and not any(inp.is_linked for inp in node.inputs):
@@ -105,7 +114,11 @@ def export(scene, target, bake_colors, texture_size):
         script = Path(__file__).with_name("BlenderMaterials.py")
         materials = runpy.run_path(str(script))
         count = materials["bake"](scene, texture_size)
-        materials["prepare_gltf"](scene)
+        profiles, tangents = materials["prepare_gltf"](scene)
+        if profiles and info.get("lighting"):
+            info["lighting"]["subsurface"] = profiles
+        if tangents:
+            options["export_tangents"] = True
         print(f"Material color bake on {count} meshes", flush=True)
         if count:
             options.update(export_vertex_color='ACTIVE', export_all_vertex_colors=False)
@@ -189,15 +202,14 @@ def render(scene, target, frames, request, update):
     settings = scene.render
     if settings.use_border or settings.use_multiview:
         raise ValueError("Use a full-frame, single-view camera for a PNG sequence.")
-    settings.image_settings.file_format = "PNG"
-    settings.image_settings.color_mode = "RGBA" if settings.film_transparent else "RGB"
-    settings.image_settings.color_depth = "8"
+    png_output(settings.image_settings, settings.film_transparent)
     settings.use_file_extension = True
     settings.use_overwrite = False
     settings.use_persistent_data = True
     # The Studio import only collects the composite image, not compositor file-output slots.
-    if scene.use_nodes:
-        for node in scene.node_tree.nodes:
+    tree = getattr(scene, "compositing_node_group", None) or getattr(scene, "node_tree", None)
+    if tree is not None:
+        for node in tree.nodes:
             if node.type == "OUTPUT_FILE":
                 node.mute = True
     def pose(number):
@@ -284,4 +296,5 @@ def main():
     (root / "source.json").write_text(json.dumps(report), encoding="utf-8")
 
 
-main()
+if __name__ == '__main__':
+    main()

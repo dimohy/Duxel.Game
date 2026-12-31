@@ -11,15 +11,19 @@ internal sealed partial class FilmLighting
         private readonly Vector3 _pigment, _f0, _f90, _velvet;
         private readonly float _normalReflectance, _grazing, _sheenExponent, _baseWeight;
 
+        public readonly Vector3 Scattered;
+
         public Reflectance(in Surface part, Vector3 color, float metallic, float nv)
         {
             float r = (part.Ior - 1) / (part.Ior + 1);
             var dielectric = Vector3.Min(Vector3.One, part.SpecularColor * (r * r)) * part.SpecularFactor;
-            _pigment = color * (1 - metallic);
+            var diffuse = color * (1 - metallic);
+            _pigment = diffuse * (1 - part.Scatter.Weight);
             _f0 = Vector3.Lerp(dielectric, color, metallic);
             _f90 = new(part.SpecularFactor + metallic * (1 - part.SpecularFactor));
             _normalReflectance = MaxRgb(dielectric);
             _grazing = part.SpecularFactor - _normalReflectance;
+            Scattered = diffuse * ((1 - _normalReflectance) * part.Scatter.Weight);
             if (part.SheenColor == Vector3.Zero)
             {
                 _baseWeight = 1;
@@ -28,9 +32,16 @@ internal sealed partial class FilmLighting
             _sheenExponent = .5f / Math.Max(.001f, part.SheenRoughness * part.SheenRoughness);
             _velvet = part.SheenColor * (1 + _sheenExponent);
             _baseWeight = 1 - MaxRgb(part.SheenColor) * SheenEnergy.Lookup(nv, part.SheenRoughness);
+            Scattered *= _baseWeight;
         }
 
         private static float MaxRgb(Vector3 v) => Math.Max(v.X, Math.Max(v.Y, v.Z));
+
+        public Vector3 Fresnel(float vh)
+        {
+            float edge = 1 - Math.Clamp(vh, 0, 1), square = edge * edge;
+            return Vector3.Lerp(_f0, _f90, square * square * edge) * _baseWeight;
+        }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public Vector3 Direct(float nv, float nl, float nh, float vh, float ggx)

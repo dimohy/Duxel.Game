@@ -193,9 +193,20 @@ internal static class BlenderImport
                     lights = quality switch
                     {
                         "film" => lights with { TraceShadows = true, AreaSamples = 12, IndirectSamples = 6 },
-                        "reference" => lights with { TraceShadows = true, AreaSamples = 24, IndirectSamples = 12 },
-                        _ => lights
+                        "reference" => lights with
+                        {
+                            TraceShadows = true, AreaSamples = 24, IndirectSamples = 12,
+                            IndirectBounces = 3, GlossyReflections = true, StandardSrgb = true
+                        },
+                        _ => lights with { Subsurface = null }
                     };
+                // Blender may leave unused material slots behind when exporting a subset of the scene.
+                if (lights?.Subsurface is { Length: > 0 } profiles)
+                {
+                    var used = gltf.Parts.ToArray().Where(part => part.Material.Shader == Duxel.Core.UiMeshShader.Lit)
+                        .Select(part => part.MaterialName).ToHashSet(StringComparer.Ordinal);
+                    lights = lights with { Subsurface = profiles.Where(profile => used.Contains(profile.Material)).ToArray() };
+                }
                 int scale = quality switch { "reference" => 4, "film" => 3, _ => request.BakeColors ? 2 : 1 };
                 long pixels = (long)scene.Width * scene.Height;
                 while (scale > 1 && pixels * scale * scale > 40_000_000) --scale;

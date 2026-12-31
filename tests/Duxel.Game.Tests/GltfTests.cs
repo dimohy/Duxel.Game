@@ -46,6 +46,18 @@ internal static partial class Program
             Check(GltfModel.Read(sidecar, uri => uri == "wing.bin" ? bytes : throw new InvalidDataException()).Parts.Length == 1,
                 "glTF external binary resolved once");
         buffer.AsObject().Remove("uri");
+        var binaryModel = PackGlb(root, bytes);
+        using var glb = new MemoryStream(binaryModel);
+        var packed = GltfModel.Read(glb);
+        Check(packed.Parts[0].Geometry.Vertices.SequenceEqual(model.Parts[0].Geometry.Vertices) &&
+            packed.Parts[0].Geometry.Indices.SequenceEqual(model.Parts[0].Geometry.Indices), "GLB and embedded glTF import identical geometry");
+        CompressedGlbTests(binaryModel, packed);
+        GltfTextureTests();
+        GltfShapeTests();
+    }
+
+    private static byte[] PackGlb(JsonNode root, byte[] bytes)
+    {
         using var glb = new MemoryStream();
         using (var binary = new BinaryWriter(glb, Encoding.UTF8, true))
         {
@@ -53,22 +65,18 @@ internal static partial class Program
             int aligned = (text.Length + 3) & ~3;
             binary.Write(0x46546C67);
             binary.Write(2);
-            binary.Write(28 + aligned + bytes.Length);
+            int binLength = (bytes.Length + 3) & ~3;
+            binary.Write(28 + aligned + binLength);
             binary.Write(aligned);
             binary.Write(0x4E4F534A);
             binary.Write(text);
             for (int i = text.Length; i < aligned; i++) binary.Write((byte)32);
-            binary.Write(bytes.Length);
+            binary.Write(binLength);
             binary.Write(0x004E4942);
             binary.Write(bytes);
+            for (int i = bytes.Length; i < binLength; i++) binary.Write((byte)0);
         }
-        glb.Position = 0;
-        var packed = GltfModel.Read(glb);
-        Check(packed.Parts[0].Geometry.Vertices.SequenceEqual(model.Parts[0].Geometry.Vertices) &&
-            packed.Parts[0].Geometry.Indices.SequenceEqual(model.Parts[0].Geometry.Indices), "GLB and embedded glTF import identical geometry");
-        CompressedGlbTests(glb.ToArray(), packed);
-        GltfTextureTests();
-        GltfShapeTests();
+        return glb.ToArray();
     }
 
     private static void CompressedGlbTests(byte[] source, GltfModel original)
@@ -154,6 +162,50 @@ internal static partial class Program
             model.Images[opaque.Image].RgbaPixels.AsSpan().SequenceEqual(new byte[] {224, 48, 32, 255}) &&
             model.Images[mask.Image].RgbaPixels.AsSpan().SequenceEqual(new byte[] {224, 48, 32, 128}),
             "One external PNG can supply both opaque and masked materials");
+        // Independent libwebp fixtures: a 4x4 solid RGBA (224, 48, 32, 128) in VP8L and VP8 + ALPH.
+        var lossless = Convert.FromBase64String("UklGRh4AAABXRUJQVlA4TBEAAAAvA8AAEAdQmIIXpICBiOh/AAA=");
+        var lossy = Convert.FromBase64String("UklGRl4AAABXRUJQVlA4WAoAAAAQAAAAAwAAAwAAQUxQSAoAAAABB1DAiAhERP8DVlA4IC4AAADQAQCdASoEAAQAAgA0JaACdLoB+AADsAD+7L2P/Cr43IWt//bQ/sHHsHH68AAA");
+        GltfModel Webp(byte[] bytes, bool embedded = false)
+        {
+            var json = JsonNode.Parse(triangle)!;
+            json["extensionsUsed"] = new JsonArray("EXT_texture_webp");
+            json["extensionsRequired"] = new JsonArray("EXT_texture_webp");
+            json["textures"]![0] = JsonNode.Parse("""{"extensions":{"EXT_texture_webp":{"source":0}}}""");
+            if (embedded)
+            {
+                var mesh = Resolve("triangle.bin");
+                json["buffers"]![0] = new JsonObject { ["byteLength"] = mesh.Length + bytes.Length };
+                var views = json["bufferViews"]!.AsArray();
+                json["images"]![0] = new JsonObject { ["mimeType"] = "image/webp", ["bufferView"] = views.Count };
+                views.Add(new JsonObject { ["buffer"] = 0, ["byteOffset"] = mesh.Length, ["byteLength"] = bytes.Length });
+                using var glb = new MemoryStream(PackGlb(json, [.. mesh, .. bytes]));
+                return GltfModel.Read(glb, null, displayColors: true);
+            }
+            json["images"]![0]!["uri"] = "leaf.webp";
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(json.ToJsonString()));
+            return GltfModel.Read(stream, path => path == "leaf.webp" ? bytes : Resolve(path));
+        }
+        var webp = Webp(lossless);
+        var cutout = webp.Images[webp.Parts[1].Image];
+        Check(cutout is { Width: 4, Height: 4 } &&
+            cutout.RgbaPixels.Chunk(4).All(p => p is [224, 48, 32, 128]) &&
+            webp.Images[webp.Parts[0].Image].RgbaPixels[3] == 255, "Preserve WebP alpha only on masked materials");
+        var embedded = Webp(lossless, embedded: true);
+        Check(embedded.Images[embedded.Parts[1].Image].RgbaPixels.AsSpan().SequenceEqual(cutout.RgbaPixels),
+            "Read the same WebP pixels from a GLB buffer view and an external glTF texture");
+        var photo = Webp(lossy);
+        var pixel = photo.Images[photo.Parts[1].Image].RgbaPixels;
+        Check(pixel[0] is >= 218 and <= 230 && pixel[1] is >= 42 and <= 54 &&
+            pixel[2] is >= 26 and <= 38 && pixel[3] == 128, "Decode lossy WebP with an alpha plane");
+        Throws<InvalidDataException>(() => Webp(lossless[..25]), "Reject truncated WebP textures");
+        var oversized = lossless.ToArray();
+        // VP8L stores width-1 and height-1 in consecutive 14-bit fields.
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(oversized.AsSpan(21), 4096 | (4095 << 14));
+        Throws<InvalidDataException>(() => Webp(oversized), "Reject WebP above the model texture pixel limit");
+        using var jpeg = new MemoryStream(Encoding.UTF8.GetBytes(triangle.Replace("leaf.png", "leaf.jpg")));
+        var jpg = GltfModel.Read(jpeg, path => path == "leaf.jpg" ? Convert.FromBase64String(
+            "/9j//gAQTGF2YzYyLjI4LjEwMgD/2wBDAAgEBAQEBAUFBQUFBQYGBgYGBgYGBgYGBgYHBwcICAgHBwcGBgcHCAgICAkJCQgICAgJCQoKCgwMCwsODg4RERT/xABNAAEBAAAAAAAAAAAAAAAAAAAABQEBAQEAAAAAAAAAAAAAAAAAAAYHEAEAAAAAAAAAAAAAAAAAAAAAEQEAAAAAAAAAAAAAAAAAAAAA/8AAEQgABAAEAwESAAISAAMSAP/aAAwDAQACEQMRAD8AhCZGsj//2Q==") : Resolve(path));
+        Check(jpg.Images[0] is { Width: 4, Height: 4 } && jpg.Images[0].RgbaPixels[3] == 255, "Decode JPEG model textures");
         Check(mask.Geometry.Vertices[2].UV == Vector2.UnitY && mask.Geometry.Vertices[1].Normal == Vector3.UnitZ,
             "Import UVs and generate missing triangle normals");
         using var mapped = new MemoryStream(Encoding.UTF8.GetBytes(triangle.Replace("\"pbrMetallicRoughness\":",

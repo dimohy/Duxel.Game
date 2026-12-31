@@ -30,6 +30,9 @@ SharpGLTF.Core 1.0.6
 Copyright (c) 2025 Vicente Penades
 https://github.com/vpenades/SharpGLTF/blob/5153478a209ca2e276d8092f7166ff9d7ae4974f/LICENSE
 
+Sdcb.SimdCodecs.Webp and Sdcb.SimdCodecs.Abstractions 2.1.0
+https://github.com/sdcb/SimdCodecs/tree/8d628105dd545c0cba22d6388220068a12820b03
+
 StbImageSharp 2.30.16
 https://github.com/StbSharp/StbImageSharp/blob/125af70cb557033f2c46aec8e82eaaf72ac49817/README.md#license
 

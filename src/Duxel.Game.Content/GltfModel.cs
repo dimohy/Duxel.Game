@@ -19,6 +19,8 @@ public sealed partial class GltfModel
     public readonly record struct Part(int Node, int Skin, UiMeshGeometry Geometry, Material3D Material, int Image)
     {
         public string? MaterialName { get; init; }
+        /// <summary>A backdrop visible to the film camera but excluded from shadow and secondary rays.</summary>
+        public bool CameraOnly { get; init; }
         public int NormalImage { get; init; } = -1;
         /// <summary>Linear roughness in G and metallic in B. Multiply by Material's factors before shading.</summary>
         public int MetallicRoughnessImage { get; init; } = -1;
@@ -28,6 +30,12 @@ public sealed partial class GltfModel
         public Vector3 SpecularColor { get; init; } = Vector3.One;
         public Vector3 SheenColor { get; init; }
         public float SheenRoughness { get; init; }
+        /// <summary>KHR_materials_anisotropy. Rotation is in radians in the mesh tangent plane.</summary>
+        public float AnisotropyStrength { get; init; }
+        public float AnisotropyRotation { get; init; }
+        public int AnisotropyImage { get; init; } = -1;
+        internal bool CyclesAnisotropy { get; init; }
+        internal Vector4[]? Tangents { get; init; }
         public float Ior { get; init; } = 1.5f;
         internal Delta[][] Shapes { get; init; } = [];
         public int MorphTargetCount => Shapes?.Length ?? 0;
@@ -143,6 +151,7 @@ public sealed partial class GltfModel
                 });
             }
             if (node.Mesh == null) continue;
+            bool cameraOnly = HasFlag(node.Extras, "duxelCameraOnly");
             foreach (var primitive in node.Mesh.Primitives)
             {
                 var key = (primitive, node.Skin != null);
@@ -153,7 +162,7 @@ public sealed partial class GltfModel
                 }
                 if (imported.Geometry.RequiredJoints > (node.Skin?.JointsCount ?? 0))
                     throw new InvalidDataException("A vertex refers to a missing skin joint.");
-                parts.Add(imported with { Node = node.LogicalIndex, Skin = node.Skin?.LogicalIndex ?? -1 });
+                parts.Add(imported with { Node = node.LogicalIndex, Skin = node.Skin?.LogicalIndex ?? -1, CameraOnly = cameraOnly });
             }
         }
         if (parts.Count == 0) throw new InvalidDataException("No drawable meshes in the default scene.");

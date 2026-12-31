@@ -83,7 +83,10 @@ internal sealed partial class FilmLighting
         _mark.CopyFrom([1]);
         _stride = target.Width;
         _eye = eye;
-        int rays = _hemisphere.Length / Variants * (1 + _lights.Length) + _lights.Sum(light => Math.Max(1, light.Samples));
+        int paths = _hemisphere.Length / Variants * (_glossy ? 2 : 1);
+        int rays = paths * _bounces * (1 + _lights.Length) + _lights.Sum(light => Math.Max(1, light.Samples));
+        if (_diffusion.Length > 0 || _tangents.Length > 0)
+            rays += _surfaces.Max(surface => surface.Scatter.Count * (1 + _lights.Length) + (surface.Anisotropy > 0 ? 1 : 0));
         _chunkSize = 1 << BitOperations.Log2((uint)Math.Clamp(RaysPerChunk / rays, 256, LargestChunk));
         _open.Dispose();
         _open = new();

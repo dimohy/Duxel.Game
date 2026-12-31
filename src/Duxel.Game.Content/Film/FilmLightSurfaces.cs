@@ -7,7 +7,7 @@ namespace Duxel.Game.Content;
 // The parts of the model that light depends on, as plain numbers that loops on the graphics adapter can read.
 internal sealed partial class FilmLighting
 {
-    private readonly struct Surface(in GltfModel.Part part, int first)
+    private readonly struct Surface(in GltfModel.Part part, int first, int tangent, Diffusion profile)
     {
         public readonly Vector4 Color = part.Material.Color;
         public readonly Vector3 Emission = part.Emission, SpecularColor = part.SpecularColor, SheenColor = part.SheenColor;
@@ -18,6 +18,12 @@ internal sealed partial class FilmLighting
         public readonly int Image = part.Image, Factors = part.MetallicRoughnessImage;
         /// <summary>The first corner of the part.</summary>
         public readonly int First = first;
+        public readonly Diffusion Scatter = profile;
+        public readonly int Tangent = tangent, DirectionMap = part.AnisotropyImage;
+        public readonly float Anisotropy = part.AnisotropyStrength;
+        public readonly bool CyclesAnisotropy = part.CyclesAnisotropy;
+        public readonly bool VertexTangents = part.Tangents != null;
+        public readonly Vector2 Rotation = new(MathF.Cos(part.AnisotropyRotation), MathF.Sin(part.AnisotropyRotation));
     }
 
     private readonly record struct Corner(Vector2 UV, UiColor Color);
@@ -29,14 +35,19 @@ internal sealed partial class FilmLighting
     /// <summary>The pixels of all pictures for the adapter. The CPU reads them from the model.</summary>
     private GpuArray<uint>? _texels;
 
-    private static Surface[] Surfaces(GltfModel model)
+    private static Surface[] Surfaces(GltfModel model, Dictionary<string, Diffusion> profiles, out int tangents)
     {
         var surfaces = new Surface[model.Parts.Length];
+        tangents = 0;
         int first = 0;
         for (int i = 0; i < surfaces.Length; i++)
         {
-            surfaces[i] = new(model.Parts[i], first);
-            first += model.Parts[i].Geometry.Indices.Length;
+            ref readonly var part = ref model.Parts[i];
+            profiles.TryGetValue(part.MaterialName ?? "", out var profile);
+            surfaces[i] = new(part, first, tangents, profile);
+            int count = part.Geometry.Indices.Length;
+            if (part.AnisotropyStrength > 0) tangents = checked(tangents + (part.Tangents == null ? count / 3 : count));
+            first += count;
         }
         return surfaces;
     }

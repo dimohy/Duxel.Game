@@ -1,4 +1,4 @@
-"""Bake base pigments and tangent-space relief on a disposable Blender scene for direct glTF rendering.
+"""Bake base pigments, roughness and tangent-space relief on a disposable Blender scene for direct glTF rendering.
 
 The generated colors live on surfaces, independent of the target camera.
 No rendered background, screen-space projection or movie frames are used.
@@ -13,7 +13,7 @@ def pigment(mat):
     if not mat.use_nodes:
         return None, mat.diffuse_color[:], mat.roughness, mat.metallic, False
     tree = mat.node_tree
-    output = tree.get_output_node("ALL")
+    output = tree.get_output_node("CYCLES")
     if output is None or not output.inputs["Surface"].is_linked:
         raise ValueError(f"Missing material surface on {mat.name}")
     shader = output.inputs["Surface"].links[0].from_node
@@ -56,7 +56,7 @@ def diffuse(materials, links, size=0):
         base, value, _, _, _ = links[mat]
         mat.use_nodes = True
         tree = mat.node_tree
-        surface = tree.get_output_node('ALL').inputs['Surface']
+        surface = tree.get_output_node('CYCLES').inputs['Surface']
         outputs[mat] = surface.links[0].from_socket
         emit = tree.nodes.new('ShaderNodeEmission')
         if base and base.is_linked:
@@ -67,15 +67,20 @@ def diffuse(materials, links, size=0):
     bake_pass('EMIT', size)
     for mat, original in outputs.items():
         tree = mat.node_tree
-        surface = tree.get_output_node('ALL').inputs['Surface']
+        surface = tree.get_output_node('CYCLES').inputs['Surface']
         emit = surface.links[0].from_node
         tree.links.new(original, surface)
         tree.nodes.remove(emit)
 
 
+def textured_roughness(info):
+    base, _, _, _, unlit = info
+    return base is not None and not unlit and base.node.inputs['Roughness'].is_linked
+
+
 def atlas(objects, materials, links, size):
     # Reserve a unique UV region per island in rest space. Keep the old UVs and graph
-    # alive until both passes finish. A shared material can also be used on a different mesh.
+    # alive until all passes finish. A shared material can also be used on a different mesh.
     select(objects)
     states = []
     for obj in objects:
@@ -122,6 +127,11 @@ def atlas(objects, materials, links, size):
             nodes.active = tex
         return image
 
+    roughness = None
+    if any(textured_roughness(links[mat]) for mat in materials):
+        roughness = target("Duxel Roughness", True)
+        bake_pass("ROUGHNESS", size)
+        roughness.pack()
     normal = target("Duxel Relief", True)
     bake_pass("NORMAL", size)
     normal.pack()
@@ -140,7 +150,7 @@ def atlas(objects, materials, links, size):
         # Neither the original UVs nor paint attributes should modulate the baked image again.
         while len(mesh.color_attributes):
             mesh.color_attributes.remove(mesh.color_attributes[0])
-    return color, normal
+    return color, normal, roughness
 
 
 def replacement(mat, info, images):
@@ -156,13 +166,16 @@ def replacement(mat, info, images):
         # Export standard glTF specular and sheen factors rather than resetting them on conversion.
         for key in ('IOR', 'Specular IOR Level', 'Specular Tint', 'Sheen Weight', 'Sheen Roughness',
                     'Sheen Tint', 'Subsurface Weight', 'Subsurface Radius', 'Subsurface Scale',
+                    'Anisotropic', 'Anisotropic IOR Level', 'Anisotropic Rotation',
                     'Emission Color', 'Emission Strength'):
             if key in base.node.inputs and not base.node.inputs[key].is_linked:
                 shader.inputs[key].default_value = base.node.inputs[key].default_value
     elif unlit:
         raise ValueError(f"Use a constant emission color for {mat.name} or render a plate.")
     if images:
-        color, normal = images
+        color, normal, grain = images
+        if grain is not None and textured_roughness(info):
+            link_roughness(tree, shader, grain)
         tex = tree.nodes.new('ShaderNodeTexImage')
         tex.image = color
         tree.links.new(tex.outputs['Color'], shader.inputs['Base Color'])
@@ -172,6 +185,15 @@ def replacement(mat, info, images):
         tree.links.new(relief.outputs['Color'], detail.inputs['Color'])
         tree.links.new(detail.outputs['Normal'], shader.inputs['Normal'])
     return dst
+
+
+def link_roughness(tree, shader, image):
+    # The glTF exporter packs the green channel with metallic. Keep this map in linear space.
+    tex = tree.nodes.new('ShaderNodeTexImage')
+    tex.image = image
+    channels = tree.nodes.new('ShaderNodeSeparateColor')
+    tree.links.new(tex.outputs['Color'], channels.inputs[0])
+    tree.links.new(channels.outputs[1], shader.inputs['Roughness'])
 
 
 def local_pigment(obj, links):
@@ -275,23 +297,45 @@ def prepare_gltf(scene):
     # Blender 4.5 exports a constant sheen tint as KHR_materials_sheen.sheenColorFactor,
     # using the weight as an on/off switch. In glTF the strength is encoded in that color.
     seen = set()
+    profiles = []
+    tangents = False
     for obj in scene.objects:
         if obj.type != 'MESH':
             continue
+        # Cycles backdrops that have no light transport must not tint the scene or cast shadows.
+        if obj.visible_camera and not any((obj.visible_diffuse, obj.visible_glossy, obj.visible_transmission,
+                                          obj.visible_volume_scatter, obj.visible_shadow)):
+            obj['duxelCameraOnly'] = True
         for mat in obj.data.materials:
             if not mat or mat in seen or not mat.use_nodes:
                 continue
             seen.add(mat)
-            output = mat.node_tree.get_output_node("ALL")
+            output = mat.node_tree.get_output_node("CYCLES")
             if not output or not output.inputs['Surface'].is_linked:
                 continue
             bs = output.inputs['Surface'].links[0].from_node
             if bs.type != 'BSDF_PRINCIPLED':
                 continue
+            aniso = bs.inputs.get('Anisotropic') or bs.inputs.get('Anisotropic IOR Level')
+            if aniso and (aniso.is_linked or aniso.default_value > 0):
+                tangents = True
+                # The exporter writes the Principled slider directly. Film converts the two
+                # widths after reading roughness and anisotropy textures at the shading point.
+                mat['duxelCyclesAnisotropy'] = True
+            amount = bs.inputs.get('Subsurface Weight')
+            scale = bs.inputs.get('Subsurface Scale')
+            radius = bs.inputs.get('Subsurface Radius')
+            if (amount and scale and radius and not any(s.is_linked for s in (amount, scale, radius))
+                    and amount.default_value > 0 and scale.default_value > 0):
+                # Match the mean radial distance of the two-exponential profile (2.5 d).
+                distance = [r * scale.default_value / 2.5 for r in radius.default_value]
+                if all(.000001 <= d <= 1 for d in distance):
+                    profiles.append(dict(material=mat.name, distance=distance, weight=amount.default_value))
             weight, tint = bs.inputs['Sheen Weight'], bs.inputs['Sheen Tint']
             if not weight.is_linked and not tint.is_linked and weight.default_value:
                 tint.default_value = (*[v * weight.default_value for v in tint.default_value[:3]], 1.)
                 weight.default_value = 1.
+    return profiles, tangents
 
 
 def bake(scene, texture_size=0):
@@ -314,15 +358,17 @@ def bake(scene, texture_size=0):
             if mat and mat not in inputs:
                 inputs[mat] = pigment(mat)
     procedural = {mat for mat, (base, *_) in inputs.items() if base and base.is_linked}
+    textured_maps = procedural | {mat for mat, info in inputs.items() if textured_roughness(info)}
+    textured_maps.update(mat for mat in inputs if mat.use_nodes and any(
+        n.type in ('BUMP', 'NORMAL_MAP') for n in mat.node_tree.nodes))
     marked = {mesh for mesh, obj in objects.items() if obj.get("duxelDetail")}
     textured = {}
     colored = []
     for mesh, obj in objects.items():
         if not mesh.materials:
             continue
-        wants_texture = texture_size and (mesh in marked if marked else any(
-            mat and mat.use_nodes and any(node.type in ('BUMP','NORMAL_MAP') for node in mat.node_tree.nodes)
-            or mat in procedural for mat in mesh.materials))
+        wants_texture = texture_size and (mesh in marked if marked else
+                                           not textured_maps.isdisjoint(mesh.materials))
         if not wants_texture and not procedural.intersection(mesh.materials):
             continue
         if not all(mesh.materials):

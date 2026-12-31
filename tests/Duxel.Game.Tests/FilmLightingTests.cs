@@ -25,6 +25,43 @@ internal static partial class Program
             Lighting = rig with { Environment = [0, 0, 0], Lamps = [light with { Energy = 0 }] }
         })).Preview(0);
         Check(!black.RgbaPixels.SequenceEqual(first.RgbaPixels), "A model responds to the exported lamps and environment");
+        UiImageData Render(FilmLightRig lighting) =>
+            project.Create(Document(shot with { Lighting = lighting })).Preview(0);
+        var extra = rig with { IndirectBounces = 3 };
+        var bounced = Render(extra);
+        Check(!bounced.RgbaPixels.SequenceEqual(first.RgbaPixels), "Additional diffuse paths transport light through the scene");
+        var glossy = extra with { GlossyReflections = true };
+        var reflected = Render(glossy);
+        Check(!reflected.RgbaPixels.SequenceEqual(bounced.RgbaPixels), "Glossy paths change the lit material");
+        var standard = glossy with { StandardSrgb = true };
+        var linear = Render(standard);
+        Check(!linear.RgbaPixels.SequenceEqual(reflected.RgbaPixels) && linear.RgbaPixels.SequenceEqual(Render(standard).RgbaPixels),
+            "Standard sRGB preserves bright values deterministically");
+        var roundTrip = FilmProject.Parse(FilmProject.Serialize(Document(shot with { Lighting = standard })));
+        Check(roundTrip.Scenes[0].Lighting is { IndirectBounces: 3, GlossyReflections: true, StandardSrgb: true },
+            "Keep indirect and display settings in film JSON");
+        var profile = new FilmSubsurface("Bodice", [.016f, .008f, .004f], .72f, 6);
+        var diffused = standard with { Subsurface = [profile] };
+        var scattered = Render(diffused);
+        Check(!scattered.RgbaPixels.SequenceEqual(linear.RgbaPixels) &&
+              scattered.RgbaPixels.SequenceEqual(Render(diffused).RgbaPixels),
+            "Surface diffusion changes only the configured rendering and repeats deterministically");
+        var copy = FilmProject.Parse(FilmProject.Serialize(Document(shot with { Lighting = diffused })));
+        Check(copy.Scenes[0].Lighting?.Subsurface is [{ Material: "Bodice", Weight: .72f, Samples: 6 } received] &&
+              received.Distance.SequenceEqual(profile.Distance), "Keep per-material light transport in film JSON");
+        foreach (var invalid in new[]
+        {
+            profile with { Material = "missing" }, profile with { Distance = [1, 1] },
+            profile with { Distance = [0, .01f, .02f] }, profile with { Distance = [.01f, float.NaN, .02f] },
+            profile with { Weight = -1 }, profile with { Weight = 1.1f }, profile with { Samples = 2 }, profile with { Samples = 33 }
+        })
+            Throws<InvalidDataException>(() => Render(rig with { Subsurface = [invalid] }), "Invalid diffusion settings rejected");
+        Throws<InvalidDataException>(() => Render(rig with { Subsurface = [profile, profile] }), "Reject duplicate diffusion settings");
+        Throws<InvalidDataException>(() => Render(rig with { TraceShadows = false, IndirectSamples = 0, Subsurface = [profile] }),
+            "Surface diffusion requires live triangles");
+        Throws<InvalidDataException>(() => project.Create(Document(shot with
+            { Shadows = 0, Lighting = rig with { IndirectSamples = 0, Subsurface = [profile] } })), "Require shadows for diffusion");
+        FilmTransportTests();
         if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DUXEL_OIDN")))
         {
             var denoised = project.Create(Document(shot with { Lighting = rig with { Denoise = true } }));
@@ -35,6 +72,8 @@ internal static partial class Program
         foreach (var invalid in new[]
         {
             rig with { TraceShadows = false }, rig with { IndirectSamples = -1 }, rig with { IndirectSamples = 33 },
+            rig with { IndirectBounces = 0 }, rig with { IndirectBounces = 5 },
+            rig with { IndirectBounces = 2, IndirectSamples = 0 }, rig with { GlossyReflections = true, IndirectSamples = 0 },
             rig with { Environment = [0, 1] }, rig with { Environment = [-1, 0, 0] }, rig with { Environment = [float.NaN, 0, 0] },
             rig with { PixelFilter = "blur" }, rig with { FilterWidth = 0 }, rig with { PixelFilter = "gaussian" },
             rig with { AreaSamples = 257 }, rig with { Lamps = [light with { Energy = -1 }] }

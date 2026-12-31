@@ -15,8 +15,16 @@ public sealed record FilmLightRig(FilmLight[] Lamps, float Exposure = 0, float B
     /// <summary>Test the deformed triangles between each surface sample and each lamp. A graphics adapter does this work when
     /// there is one. See <see cref="Gpu.Mode"/>.</summary>
     public bool TraceShadows { get; init; }
-    /// <summary>Cosine-weighted paths for one diffuse bounce per subpixel. Zero uses the approximate Bounce term.</summary>
+    /// <summary>Cosine-weighted diffuse paths per subpixel. Zero uses the approximate Bounce term.</summary>
     public int IndirectSamples { get; init; }
+    /// <summary>Maximum traced segments per indirect path, including the first ray leaving the visible surface.</summary>
+    public int IndirectBounces { get; init; } = 1;
+    /// <summary>Also trace a GGX reflection at the visible surface for each indirect sample.</summary>
+    public bool GlossyReflections { get; init; }
+    /// <summary>Use standard sRGB output without the preview highlight shoulder. An embedded view transform takes precedence.</summary>
+    public bool StandardSrgb { get; init; }
+    /// <summary>Optional direct-light diffusion by glTF material name. Requires traced shadows.</summary>
+    public FilmSubsurface[]? Subsurface { get; init; }
     /// <summary>Constant environment radiance, in linear RGB. Only used by indirect rays.</summary>
     public float[]? Environment { get; init; }
     /// <summary>Resolve scene radiance before grading. Choose box, gaussian (sigma) or blackmanHarris (radius).
@@ -27,7 +35,7 @@ public sealed record FilmLightRig(FilmLight[] Lamps, float Exposure = 0, float B
 }
 
 /// <summary>Diffuse with a finite source, GGX highlights and a soft highlight roll-off.
-/// Indirect illumination supports one diffuse interaction with live geometry.</summary>
+/// Indirect illumination samples the environment and the live scene.</summary>
 internal sealed partial class FilmLighting
 {
     /// <summary>First and Samples tell which emitter points a pixel tests. No samples stand for a single point.</summary>
@@ -42,12 +50,18 @@ internal sealed partial class FilmLighting
     private readonly FilmViewTransform? _display;
     private readonly GltfModel _model;
     private readonly bool _trace;
+    private readonly bool _standardSrgb;
     internal bool NeedsDepthPass => _rays != null;
 
     public FilmLighting(FilmLightRig rig, GltfModel model)
     {
         _model = model;
         _trace = rig.TraceShadows;
+        _standardSrgb = rig.StandardSrgb;
+        _bounces = rig.IndirectBounces;
+        _glossy = rig.GlossyReflections;
+        if (_bounces is < 1 or > 4 || (rig.IndirectSamples == 0 && (_bounces > 1 || _glossy)))
+            throw new InvalidDataException("Use 1–4 indirect bounces. Extra bounces and glossy reflections need indirect samples.");
         _display = model.ViewTransform;
         _filter = rig.PixelFilter switch
         {
@@ -93,7 +107,10 @@ internal sealed partial class FilmLighting
             _lights[i] = light with { Samples = points.Length / Variants };
         }
         _emitters = new(CollectionsMarshal.AsSpan(emitters));
-        _surfaces = Surfaces(model);
+        var profiles = DiffusionProfiles(rig, model, out _diffusion);
+        _surfaces = Surfaces(model, profiles, out int tangents);
+        // Even the empty binding needs a CPU copy after a device reset.
+        _tangents = tangents == 0 ? new(ReadOnlySpan<Vector4>.Empty) : new(tangents);
         _pictures = Pictures(model);
         _shade = ShadeSample;
 
@@ -168,17 +185,19 @@ internal sealed partial class FilmLighting
         float metallic = surface.Metallic * factors.Y;
         var reflectance = new Reflectance(surface, albedo, metallic, nv);
         var ambient = Vector3.Lerp(new(1.05f, .73f, .6f), new(.61f, .81f, 1.23f), n.Y * .5f + .5f);
-        var rgb = _hemisphere.Length > 0
-            ? albedo * (1 - metallic) * Indirect(hit)
-            : albedo * ambient * _bounce;
         float rough = Math.Max(.07f, surface.Roughness * factors.X);
+        var lobe = Anisotropy(hit, surface, rough);
+        if (lobe.ConvertedRoughness > 0) rough = lobe.ConvertedRoughness;
+        var rgb = _hemisphere.Length > 0
+            ? Indirect(hit, eye, reflectance, lobe, rough, albedo * (1 - metallic))
+            : albedo * ambient * _bounce;
         for (int i = 0; i < _lights.Length; i++)
         {
             ref readonly var source = ref _lights[i];
             if (source.Samples > 0)
             {
                 var center = Vector3.Normalize(source.Position - hit.Position);
-                rgb += Integrate(hit, eye, nv, reflectance, rough, source) * MapVisibility(i, hit, center);
+                rgb += Integrate(hit, eye, nv, reflectance, lobe, rough, source) * MapVisibility(i, hit, center);
                 continue;
             }
             Vector3 l = -source.Forward;
@@ -203,14 +222,19 @@ internal sealed partial class FilmLighting
             float a = Math.Min(1, rough * rough + radius * .52f);
             float den = 1 + nh * nh * (a * a - 1);
             float distribution = a * a / Math.Max(1e-8f, den * den);
+            if (lobe.Stretch > 0) distribution = lobe.Distribution(h, n, nh, a);
             float k = (rough + 1) * (rough + 1) * .125f;
             float masking = .25f / ((nv * (1 - k) + k) * (smooth * (1 - k) + k));
+            if (lobe.Stretch > 0)
+                masking = .5f / Math.Max(1e-7f, smooth * lobe.Mask(eye, nv, a) + nv * lobe.Mask(l, smooth, a));
             var direct = reflectance.Direct(nv, smooth, nh, vh, distribution * masking);
             float visible = _rays == null ? MapVisibility(i, hit, l) : Visibility(hit.Position, hit.Face, l,
                 source.Sun ? float.PositiveInfinity : (source.Position - hit.Position).Length());
             float weight = factor * smooth * visible;
             rgb += source.Radiance * direct * weight;
         }
+        if (surface.Scatter.Count > 0)
+            rgb += reflectance.Scattered * DiffuseTransport(hit, surface.Scatter);
         return rgb + surface.Emission;
     }
 
@@ -232,6 +256,7 @@ internal sealed partial class FilmLighting
     {
         rgb *= _exposure;
         if (_display != null) return _display.Display(rgb);
+        if (_standardSrgb) return UiSrgb.ToDisplay(Vector3.Clamp(rgb, Vector3.Zero, Vector3.One));
         // Keep dark pigments linear and compress highlights as they approach white.
         var shoulder = Vector3.Max(Vector3.Zero, rgb - new Vector3(.4f));
         rgb = Vector3.Min(rgb, new Vector3(.4f)) + shoulder / (Vector3.One + shoulder * (1 / .6f));

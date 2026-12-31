@@ -27,11 +27,11 @@ internal sealed partial class FilmLighting
 
     // Average over the emitting disc. Do not blur a central reflection by inflating material roughness.
     // Correlated Smith masking and GGX share the same squared-roughness parameter.
-    private Vector3 Integrate(in Sample hit, Vector3 eye, float nv, in Reflectance reflectance, float roughness, in Light light)
+    private Vector3 Integrate(in Sample hit, Vector3 eye, float nv, in Reflectance reflectance, in Lobe lobe, float roughness, in Light light)
     {
         Vector3 n = hit.Normal;
         float a = roughness * roughness, a2 = a * a;
-        float vMask = MathF.Sqrt(nv * nv * (1 - a2) + a2);
+        float vMask = lobe.Mask(eye, nv, a);
         Vector3 sum = default;
         int first = light.First + hit.Variant * light.Samples;
         for (int i = 0; i < light.Samples; i++)
@@ -50,8 +50,8 @@ internal sealed partial class FilmLighting
             float nh = Math.Clamp(Vector3.Dot(n, h), 0, 1);
             float vh = Math.Clamp(Vector3.Dot(eye, h), 0, 1);
             float den = 1 + nh * nh * (a2 - 1);
-            float distribution = a2 / (den * den);
-            float masking = .5f / (nl * vMask + nv * MathF.Sqrt(nl * nl * (1 - a2) + a2));
+            float distribution = lobe.Stretch > 0 ? lobe.Distribution(h, n, nh, a) : a2 / (den * den);
+            float masking = .5f / (nl * vMask + nv * lobe.Mask(l, nl, a));
             var direct = reflectance.Direct(nv, nl, nh, vh, distribution * masking);
             sum += direct * (nl * cos * visible / d2);
         }

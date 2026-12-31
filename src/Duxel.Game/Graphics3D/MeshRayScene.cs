@@ -94,6 +94,8 @@ public sealed class MeshRayScene
     private int[] _order = [];
     private int _count, _previous, _used;
     private bool _building;
+    private readonly object _treeGate = new();
+    private volatile bool _treePending;
     public int Triangles => _count;
 
     /// <summary>Rises with every finished submission, so that a copy of the triangles knows when it is outdated.</summary>
@@ -124,27 +126,93 @@ public sealed class MeshRayScene
             if (!float.IsFinite(position.LengthSquared())) throw new ArgumentException("Nonfinite transformed vertex.");
             _positions[n++] = position;
         }
-        var indices = mesh.Indices;
-        int next = checked(_count + indices.Length / 3);
+        Append(part, _positions.AsSpan(0, n), MemoryMarshal.Cast<uint, int>(mesh.Indices));
+    }
+
+    /// <summary>Adds already deformed world-space triangles, without building a temporary display mesh.
+    /// The inputs can be reused as soon as the call returns. Hit indices refer to the given index span.</summary>
+    public void AddTriangles(int part, ReadOnlySpan<Vector3> positions, ReadOnlySpan<int> indices)
+        => AddTriangles(positions, indices, [new TriangleGroup(part, 0, indices.Length)]);
+
+    /// <summary>Index range for one part. A second scene can receive the same triangles for an isolated layer.</summary>
+    public readonly record struct TriangleGroup(int Part, int First, int Count, MeshRayScene? Layer = null);
+
+    /// <summary>Submit multiple parts of a shared vertex buffer. Validate the complete submission
+    /// before appending to any scene. Each part keeps its own local hit index. All receiving scenes
+    /// must be open on this producer and the input buffers can be reused on return.</summary>
+    public void AddTriangles(ReadOnlySpan<Vector3> positions, ReadOnlySpan<int> indices, ReadOnlySpan<TriangleGroup> groups)
+    {
+        if (!_building) throw new InvalidOperationException("Call Begin before submitting geometry.");
+        foreach (var p in positions)
+            if (!float.IsFinite(p.LengthSquared())) throw new ArgumentException("Nonfinite vertex.", nameof(positions));
+        foreach (ref readonly var g in groups)
+        {
+            if (g.Layer != null && (g.Layer == this || !g.Layer._building))
+                throw new InvalidOperationException("Each additional layer must be a separate open scene.");
+            if (g.Count % 3 != 0) throw new ArgumentException("Incomplete triangle.", nameof(groups));
+            foreach (int index in indices.Slice(g.First, g.Count))
+                if ((uint)index >= (uint)positions.Length) throw new ArgumentOutOfRangeException(nameof(indices));
+        }
+        foreach (ref readonly var g in groups)
+        {
+            int begin = _count;
+            Append(g.Part, positions, indices.Slice(g.First, g.Count));
+            if (g.Layer is not { } layer) continue;
+            int length = _count - begin;
+            layer.Reserve(length);
+            _triangles.AsSpan(begin, length).CopyTo(layer._triangles.AsSpan(layer._count));
+            layer._count += length;
+        }
+    }
+
+    private void Reserve(int count)
+    {
+        int next = checked(_count + count);
         if (_triangles.Length < next) Array.Resize(ref _triangles, Math.Max(next, Math.Max(64, _triangles.Length * 2)));
+    }
+
+    private void Append(int part, ReadOnlySpan<Vector3> positions, ReadOnlySpan<int> indices)
+    {
+        Reserve(indices.Length / 3);
         for (int i = 0; i < indices.Length; i += 3)
         {
             ref var tri = ref _triangles[_count++];
-            tri.A = _positions[indices[i]];
-            tri.B = _positions[indices[i + 1]];
-            tri.C = _positions[indices[i + 2]];
+            tri.A = positions[indices[i]];
+            tri.B = positions[indices[i + 1]];
+            tri.C = positions[indices[i + 2]];
             tri.First = i;
             tri.Part = part;
         }
     }
 
-    public void End(bool rebuild = false)
+    public void End(bool rebuild = false) => End(rebuild, deferCpuTree: false);
+
+    /// <summary>Close the submission. Hardware ray queries build a separate tree from the
+    /// triangles. Defer the CPU tree until the first software query to avoid building both.
+    /// This also handles a software fallback after a hardware-only frame.</summary>
+    public void End(bool rebuild, bool deferCpuTree)
     {
         if (!_building) throw new InvalidOperationException("No submission to finish.");
         _building = false;
         Version++;
-        if (_count == 0) { _used = 0; return; }
-        if (_count != _previous || rebuild || _used == 0)
+        if (_count == 0 || _count != _previous || rebuild) _used = 0;
+        _treePending = _count != 0;
+        if (_treePending && !deferCpuTree) EnsureTree();
+    }
+
+    private void EnsureTree()
+    {
+        lock (_treeGate)
+        {
+            if (!_treePending) return;
+            BuildTree();
+            _treePending = false;
+        }
+    }
+
+    private void BuildTree()
+    {
+        if (_used == 0)
         {
             if (_nodes.Length < checked(_count * 2)) _nodes = new Bounds[_count * 2];
             if (_order.Length < _count) _order = new int[_count];
@@ -256,6 +324,7 @@ public sealed class MeshRayScene
     {
         if (_building) throw new InvalidOperationException("Finish the mesh submission before casting rays.");
         if (!IsSegment(ray, near, far)) throw new ArgumentException("Expected a finite ray and a valid forward segment.");
+        if (_treePending) EnsureTree();
         static float Inverse(float f) => MathF.Abs(f) > 1e-30f ? 1 / f : MathF.CopySign(1e30f, f);
         var inverse = new Vector3(Inverse(ray.Direction.X), Inverse(ray.Direction.Y), Inverse(ray.Direction.Z));
         bool found = false;

@@ -14,9 +14,13 @@ internal sealed partial class FilmLighting
         for (int i = 0; i < _model.Parts.Length; ++i)
         {
             ref readonly var part = ref _model.Parts[i];
+            if (part.CameraOnly) continue;
             if (part.Material.AlphaCutoff > 0) _alpha ??= Opaque;
             var transform = part.Skin < 0 ? pose.NodeTransforms[part.Node] : Matrix4x4.Identity;
-            rays.Add(i, pose.Geometry(i), transform, part.Skin < 0 ? default : pose.Palette(part.Skin));
+            var joints = part.Skin < 0 ? default : pose.Palette(part.Skin);
+            rays.Add(i, pose.Geometry(i), transform, joints);
+            if (part.AnisotropyStrength > 0)
+                UpdateTangents(i, pose.Geometry(i), transform, joints);
         }
         rays.End();
     }

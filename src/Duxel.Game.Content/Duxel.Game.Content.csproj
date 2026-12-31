@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Duxel.Game/Duxel.Game.csproj" />
+    <PackageReference Include="Sdcb.SimdCodecs.Webp" Version="2.1.0" />
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
     <PackageReference Include="SharpGLTF.Core" Version="1.0.6" />
     <PackageReference Include="StbImageSharp" Version="2.30.16" />

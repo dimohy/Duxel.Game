@@ -156,7 +156,7 @@ Console.WriteLine($"{world.BlockCount} blocks, {mesh.Faces} faces, {mesh.Quads} 
 | `PhysicsWorld2D` | 원과 회전한 상자의 충돌을 일정한 간격으로 계산합니다. 센서로 물체의 진입을 감지할 수 있습니다. [Starfall Circuit](../tools/Duxel.GameStudio.Shared/Games/MarbleGame.cs)을 참고하세요. |
 | `Camera3D`, `MeshBatch` | 위쪽이 +Y인 오른손 좌표계를 사용합니다. 프레임마다 같은 메시를 재사용하고 모양과 재질이 같은 물체를 묶어 그리세요. 투영과 광선으로 화면 위치와 3D 물체를 연결할 수 있습니다. |
 | `Lighting3D` | `MeshBatch`의 햇빛과 안개, 그림자, 후처리를 정합니다. 등불과 방이 많으면 [빛 격자](#등불과-실내의-빛-비추기)를 더하세요. |
-| `GltfModel` | `.gltf`와 `.glb`에서 삼각형 메시를 읽습니다. 움직이는 물체마다 `CreatePose()`를 호출하세요. 스킨당 관절은 최대 256개이며 한 정점에 관절 4개까지 영향을 줄 수 있습니다. [OPAQUE 또는 MASK 재질](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#alpha-coverage)을 사용하세요. BLEND 재질과 모프 타깃은 지원하지 않습니다. 움직이는 물체는 프레임마다 같은 자세 객체를 갱신합니다. 관절과 알파 마스크가 그림자에도 반영됩니다. |
+| `GltfModel` | `.gltf`와 `.glb`에서 삼각형 메시를 읽습니다. 모델에 포함하거나 외부 파일로 연결한 텍스처는 PNG, JPEG, 단일 프레임 WebP(`EXT_texture_webp`)를 지원합니다. 텍스처 한 장당 최대 16,777,216픽셀까지 읽을 수 있습니다. 움직이는 물체마다 `CreatePose()`를 호출하세요. 스킨당 관절은 최대 256개이며 한 정점에 관절 4개까지 영향을 줄 수 있습니다. [OPAQUE 또는 MASK 재질](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#alpha-coverage)을 사용하세요. BLEND 재질은 지원하지 않습니다. 움직이는 물체는 프레임마다 같은 자세 객체를 갱신합니다. 관절과 알파 마스크가 그림자에도 반영됩니다. |
 | `SoundClip`, `AudioMixer`, `GameAudioDevice` | 8·16·24·32비트 PCM 또는 32비트 실수 형식의 모노·스테레오 WAV를 섞어 재생합니다. Windows에서는 WaveOut, Linux에서는 PulseAudio를 사용합니다. 사용이 끝나면 장치를 해제하세요. |
 
 ## 같은 데이터를 여러 프레임에서 그리기

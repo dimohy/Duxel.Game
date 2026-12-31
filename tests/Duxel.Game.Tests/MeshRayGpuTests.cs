@@ -220,6 +220,21 @@ internal static partial class Program
             }
         };
         SameFilm(new(folder, text), new(128, 96, 30, 8, [room]), "pictures, cutouts and all kinds of materials");
+        var studio = room with { Lighting = room.Lighting! with
+        {
+            IndirectBounces = 3, GlossyReflections = true, StandardSrgb = true, PixelFilter = "gaussian"
+        }};
+        SameFilm(new(folder, text), new(128, 96, 30, 8, [studio]), "multi-bounce lighting and glossy reflections");
+
+        var surface = studio with { Lighting = studio.Lighting! with
+        {
+            Subsurface = [new("Floor", [.11f, .055f, .025f], .65f, 6)]
+        }};
+        SameFilm(new(folder, text), new(128, 96, 30, 8, [surface]), "surface diffusion and directional highlights");
+
+        WriteSurface(folder, "combed", false, .8f, true);
+        var brushed = studio with { Model = "combed.gltf", View = new([0, 0, 3], [0, 0, 0], 32) };
+        SameFilm(new(folder, text), new(96, 96, 30, 8, [brushed]), "authored vertex tangents and rotated anisotropy");
 
         // Another loop of the program finds out that the adapter was reset. The film goes on without an error in any scene.
         var film = new FilmProject(folder, text).Create(new(96, 96, 30, 8, [room with { End = 4 }, room with { Name = "Night", Start = 4, Shadows = .3f }]));
@@ -320,7 +335,7 @@ internal static partial class Program
         File.WriteAllText(Path.Join(folder, "room.gltf"), """
             {
               "asset": {"version":"2.0"}, "scene": 0, "scenes": [{"nodes":[0,1,2,3,4,5,6]}],
-              "extensionsUsed": ["KHR_materials_sheen","KHR_materials_specular","KHR_materials_emissive_strength","KHR_materials_unlit"],
+              "extensionsUsed": ["KHR_materials_anisotropy","KHR_materials_sheen","KHR_materials_specular","KHR_materials_emissive_strength","KHR_materials_unlit"],
               "nodes": [
                 {"mesh":0,"rotation":[-0.70710678,0,0,0.70710678],"scale":[3,3,3]},
                 {"mesh":1,"translation":[-0.7,0.9,-0.3],"scale":[0.6,0.6,0.6]},
@@ -332,10 +347,10 @@ internal static partial class Program
               ],
               "meshes": [SQUARES],
               "materials": [
-                {"normalTexture":{"index":0,"scale":0.3},"pbrMetallicRoughness":{"baseColorTexture":{"index":0},"metallicRoughnessTexture":{"index":0},"metallicFactor":0.7,"roughnessFactor":0.9}},
+                {"name":"Floor","normalTexture":{"index":0,"scale":0.3},"pbrMetallicRoughness":{"baseColorTexture":{"index":0},"metallicRoughnessTexture":{"index":0},"metallicFactor":0.7,"roughnessFactor":0.9}},
                 {"alphaMode":"MASK","alphaCutoff":0.5,"doubleSided":true,"pbrMetallicRoughness":{"baseColorTexture":{"index":0},"metallicFactor":0}},
                 {"doubleSided":true,"pbrMetallicRoughness":{"baseColorFactor":[0.5,0.1,0.2,1],"metallicFactor":0,"roughnessFactor":0.7},
-                 "extensions":{"KHR_materials_sheen":{"sheenColorFactor":[0.9,0.6,0.7],"sheenRoughnessFactor":0.4},"KHR_materials_specular":{"specularFactor":0.8,"specularColorFactor":[1,0.8,0.6]}}},
+                 "extensions":{"KHR_materials_anisotropy":{"anisotropyStrength":0.77,"anisotropyRotation":0.42,"anisotropyTexture":{"index":0}},"KHR_materials_sheen":{"sheenColorFactor":[0.9,0.6,0.7],"sheenRoughnessFactor":0.4},"KHR_materials_specular":{"specularFactor":0.8,"specularColorFactor":[1,0.8,0.6]}}},
                 {"doubleSided":true,"pbrMetallicRoughness":{"baseColorFactor":[0,0,0,1],"metallicFactor":0},"emissiveFactor":[1,0.6,0.3],"extensions":{"KHR_materials_emissive_strength":{"emissiveStrength":5}}},
                 {"pbrMetallicRoughness":{"baseColorTexture":{"index":0}},"extensions":{"KHR_materials_unlit":{}}}
               ],

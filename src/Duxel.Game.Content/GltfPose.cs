@@ -114,17 +114,19 @@ public sealed class GltfPose
         Vector4? tint = null, UiMeshShader? shader = null, float? shadowHeight = null, UiColor? shadowColor = null) =>
         Submit(batch, world, textures, tint, shader, shadowHeight, shadowColor, false);
 
-    internal void DrawFilm(MeshBatch batch, ReadOnlySpan<UiTextureId> textures) =>
-        Submit(batch, Matrix4x4.Identity, textures, null, null, null, null, true);
+    internal void DrawFilm(MeshBatch batch, ReadOnlySpan<UiTextureId> textures, bool shadowPass = false) =>
+        Submit(batch, Matrix4x4.Identity, textures, null, null, null, null, true, shadowPass);
 
     private void Submit(MeshBatch batch, in Matrix4x4 world, ReadOnlySpan<UiTextureId> textures,
-        Vector4? tint, UiMeshShader? shader, float? shadowHeight, UiColor? shadowColor, bool identifyParts)
+        Vector4? tint, UiMeshShader? shader, float? shadowHeight, UiColor? shadowColor, bool identifyParts,
+        bool shadowPass = false)
     {
         if (textures.Length < Model.Images.Length)
             throw new ArgumentException("Upload each model image before drawing.", nameof(textures));
         for (int i = 0; i < Model.Parts.Length; ++i)
         {
             ref readonly var part = ref Model.Parts[i];
+            if (shadowPass && part.CameraOnly) continue;
             var geometry = _geometry[i];
             // The skin already maps to scene space. Applying its mesh node a second time would double the motion.
             var transform = part.Skin >= 0 ? world : _world[part.Node] * world;
