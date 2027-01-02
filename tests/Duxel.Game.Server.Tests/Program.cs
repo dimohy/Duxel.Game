@@ -10,6 +10,11 @@ if (args is ["--persist", var path])
     StorageTests.CommitBeforeExit(path);
     return;
 }
+if (args is ["--receipts", var receipts])
+{
+    RequestJournalTests.Verify(receipts);
+    return;
+}
 if (args is not [var testRoot] || string.IsNullOrWhiteSpace(testRoot))
     throw new ArgumentException("Specify a fresh directory for the server tests.");
 VoiceCodecTests.Verify();
@@ -29,6 +34,7 @@ try
 catch (InvalidOperationException ex) when (ex.Message.Contains("ServerGameModule.Register", StringComparison.Ordinal)) { }
 Console.WriteLine("PASS explicit module registration, duplicate rejection, missing factory and independent loads");
 StorageTests.Verify(Path.Combine(testRoot, "storage"));
+RequestJournalTests.Verify(Path.Combine(testRoot, "receipts"));
 ScanTests.Verify(Path.Combine(testRoot, "scans"));
 await WebPlayerTests.VerifyIdle(Path.Combine(testRoot, "idle"));
 using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(25));
@@ -38,7 +44,10 @@ var names = new SubjectAlternativeNameBuilder();
 names.AddIpAddress(IPAddress.Loopback);
 request.CertificateExtensions.Add(names.Build());
 using var local = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddDays(1));
-using var cert = X509CertificateLoader.LoadPkcs12(local.Export(X509ContentType.Pkcs12), null);
+// Reimporting the test certificate into a macOS keychain with the default
+// flags prevents MsQuic from reading it. Keep the original in-memory key.
+using var imported = OperatingSystem.IsMacOS() ? null : X509CertificateLoader.LoadPkcs12(local.Export(X509ContentType.Pkcs12), null);
+var cert = imported ?? local;
 string pin = cert.GetCertHashString(HashAlgorithmName.SHA256);
 var traffic = new TrafficGame();
 var hosts = new Dictionary<string, GameHost>();

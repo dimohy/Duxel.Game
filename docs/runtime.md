@@ -6,7 +6,25 @@
 
 Run `dotnet run --file samples/fba/LightTrail.cs` from the repository root with .NET 11. Use the arrow keys or WASD to collect five lights and **R** to start again. [LightTrail.cs](../samples/fba/LightTrail.cs) contains the simulation, an interactive camera view and the desktop entry point.
 
-For a project, reference `Duxel.Game` and the relevant desktop host (`Duxel.Windows.App`, `Duxel.Linux.App` or both). Use 0.7.4 for the game packages and 0.7.11 for Duxel host packages. Add `Duxel.Game.Content` for scene files and glTF, or `Duxel.Scenes` to embed [Moonlake or Windpost](../src/Duxel.Scenes). The Duxel Gallery references the runtime and scenes directly. The game libraries depend on the UI host, so a normal Duxel app can omit all game packages.
+For a project, reference `Duxel.Game` and the relevant desktop host (`Duxel.Windows.App`, `Duxel.Linux.App` or both). Use 0.7.5 for the game packages and 0.7.17 for Duxel host packages. Add `Duxel.Game.Content` for scene files and glTF, or `Duxel.Scenes` to embed [Moonlake or Windpost](../src/Duxel.Scenes). The Duxel Gallery references the runtime and scenes directly. The game libraries depend on the UI host, so a normal Duxel app can omit all game packages.
+
+## Test the macOS host from source
+
+On a Mac, build Studio 0.7.5 from source to include `Duxel.MacOS.App` for the editor and its players. Use the .NET SDK selected by `global.json` and the Xcode Command Line Tools. Run these commands from the repository root on a Mac.
+
+```bash
+dotnet run --project tools/Duxel.GameStudio -c Release -- --project samples/Studio/voxel --build-test
+dotnet run --project tests/Duxel.Game.Tests -c Release -- --mesh-batch
+dotnet run --project tests/Duxel.Game.Tests -c Release -- --audio-device
+```
+
+Use `--build-test --native` to check a NativeAOT player. Keep the player with its output files, including `libDuxelMac.dylib`. A test player accepts control commands. Build a separate player for distribution.
+
+Games that use `GameConnection` also need [MsQuic for macOS](https://learn.microsoft.com/dotnet/fundamentals/networking/quic/quic-overview). If you installed it with `brew install libmsquic`, run the player from a terminal with `DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix)/lib${DYLD_FALLBACK_LIBRARY_PATH:+:$DYLD_FALLBACK_LIBRARY_PATH}" ./MyGame`. Replace `./MyGame` with the path to the executable. Check `GameConnection.Supported` before connecting. A Finder launch does not inherit this terminal setting.
+
+AppKit applies display changes on its main queue. Check `Display.AppliedMode` on a later presentation pass. `FullWindow` fills the work area, `Fullscreen` uses a borderless window on the current display and `Windowed` restores the original window. For right-button camera motion and keyboard focus in borderless mode, use the macOS host from Duxel 0.7.17 or later. On macOS the player plays sound effects, music and incoming voice through Audio Queue Services. Microphone capture is unavailable on macOS.
+
+Build Studio with `-p:DuxelRuntimeVersion=<version>` to select a host package. The default is 0.7.17. With this runtime, `GameScript.Show` stops advancing the local game clock when the host suspends drawing for a hidden window. Restoring the window resumes at the current tick. A server clock can continue to run independently. Build `Duxel.Game.Tests` against the same version and run `--live-clock` to check both a restored window and a slow visible frame.
 
 ## Studio projects
 
@@ -76,7 +94,7 @@ Save this as `Replay.cs` in the repository root and run `dotnet run --file Repla
 ```csharp
 #:property TargetFramework=net11.0
 #:property PublishAot=false
-#:package Duxel.Game.Content@0.7.4
+#:package Duxel.Game.Content@0.7.5
 
 using System.Numerics;
 using Duxel.Game;
@@ -113,6 +131,18 @@ sealed class Walk : GameBehavior
 ```
 
 Start recording before the first tick. Replay needs the same starting state, simulation rate and random seed. The tape stores inputs. If game logic consults a separate clock or an unseeded random generator, the result can differ.
+
+### Trace motion and cue effects
+
+Create one [`GameMotionHistory`](../src/Duxel.Game/Runtime/GameMotionHistory.cs) per tracked actor. In the draw callback, call `history.Submit(ui, pose)` with the input tick, drawn position, camera and optional `RemoteMotion.ServerMilliseconds`. Pass the renderer's frame metrics to `history.Record(metrics)` on the same thread. Inspect indexed frames or call `Read()`. Each successful presentation is matched once by draw ID. A displayed-sequence callback can lag behind. The trace cannot measure physical input latency. Mark teleports and origin changes. Set `ExpectedVelocity` only during constant-speed travel and keep `StopTarget` set until the stop ends. A missing interval or evicted start can leave the stop time unknown.
+
+Use [`MotionCueCursor`](../src/Duxel.Game/Runtime/MotionCueCursor.cs) to catch effects between updates. Pass a `MotionTrack` and increasing millisecond offsets, then call `Start(state)` and `Advance(nowMilliseconds, emit)`. Repeating tracks use the end of a cycle for the wrap. Supply a join time to skip earlier events. The default maximum age is 250 ms. Call `Cancel()` when interrupted. Keep rewards and damage on the server.
+
+### Switch scenes and update regions
+
+In 0.7.5, [`RegionWorkQueue`](../src/Duxel.Game/Runtime/RegionWorkQueue.cs) accepts a complete snapshot per key. Use a single key for the entire scene or one key per affected region. Return a task promptly from the preparation callback. Attach a resource with an independent lifetime on the render thread. The queue releases disposable preparation data after use.
+
+Call `Request` on that thread, then `Process(budget)` each frame. The budget caps starts and completions separately. Occlusion comes first, followed by visible and background work. A newer snapshot supersedes older work. Draw `Visible(key)` during a load or after an error. Only `Current(key)` can supply current collision and selection data. Inspect `LastError(key)`, retry with a fresh request and call `Remove(key)` when leaving a region. On shutdown, poll `TryClose()` on the render thread until it returns true before disposing the queue and renderer. See [scene and grid tests](../tests/Duxel.Game.Tests/RegionTests.cs).
 
 ## Scenes and assets
 
@@ -175,6 +205,42 @@ From 0.7.3, set `Lighting3D.LightGrid` to light the meshes of a `MeshBatch` with
 - `UiMeshShader.Unlit` materials keep their color. Use them for the glass of a lamp.
 - `MeshBatch.End` for an offscreen surface draws the same light on the CPU. `FilmPainter` does not support a grid.
 
+### Water and animated meshes
+
+Use [`EnvironmentFrame3D`](../src/Duxel.Game/Graphics3D/EnvironmentFrame3D.cs) to sample sun, moon, wind, wave time and the regional origin once. Supply a separate shadow direction to reuse the shadow map while the sun moves. Build water vertices with `WaterUv(localXZ)` and use `Water(color, fullStrengthSpeed)`. The origin wraps every 32 metres. `Lighting(settings)` keeps the existing shadow map and updates the sky direction.
+
+Check `Material3D.SupportsWater` for glints. If `Material3D.SupportsReflectiveWater` is available, supply the texture from Core's `UiWaterReflection` to `ReflectiveWater(color, fullStrengthSpeed, texture)`. Use its quad in fixed scene coordinates. That patch has normalized UVs. Submit transparent layers from back to front. Where the reflection texture is transparent, the near surface has the same wave motion as plain water at the same world XZ. Set the horizon color even when direct sunlight is weak.
+
+To move a floating object, call `material.TrySampleWater(frame.WaterUv(localXZ), out float height, out Vector3 normal)` on the material returned by `frame.Water(...)`. Add the height in metres to the still level and use the normal for tilt. The sample uses the material's strength and phase. Both `ReflectiveWater` and `RefractiveWater` take world XZ directly for this query. If the runtime lacks `Material3D.SupportsWaterHeight`, the call returns false, zero height and an upward normal.
+
+For a wake, build one [`WaterDisturbance3D`](../src/Duxel.Game/Graphics3D/WaterDisturbance3D.cs) per simulation time and share it across patches and floating objects. `WaterImpulse3D(Center, Height, Radius, Age, Speed, Lifetime)` takes a fixed scene XZ centre, signed height and initial half-width in metres, age in seconds, radial speed in metres per second and lifetime in seconds. Leave past centres in place while the emitter moves. On a change of origin, shift the centres and the mesh translation together.
+
+```csharp
+var surface = original;
+var material = frame.Water(tint, fullStrengthSpeed);
+#if DUXEL_DISTURBED_WATER
+if (Material3D.SupportsDisturbedWater)
+{
+    var field = new WaterDisturbance3D(impulses);
+    surface = field.Deform(original, translation);
+    if (!ReferenceEquals(surface, original))
+        material = Material3D.DisturbedWater(tint, material.Roughness, frame.WavePhase);
+
+    var sceneXZ = localXZ + translation;
+    if (material.TrySampleWater(frame.WaterUv(sceneXZ), field, sceneXZ, out var height, out var normal))
+        PlaceFloat(level + height, normal);
+}
+#endif
+```
+
+In this one-patch example, `PlaceFloat` positions the object in your application. Move field construction outside the loop for multiple patches. `Deform` takes the original level rectangles and an XZ translation. Store each rectangle's four vertices in order from minimum XZ along +Z, +X, then −Z, with indices `012, 023`. Use continuous metre UVs. The default spacing is 0.125 m. Flat gaps stay coarse and untouched geometry can be reused. For custom grids use `field.Displace(vertex, translation, refractive: true)` with `RefractiveWater` to adjust a positive bed depth as well.
+
+The desktop and web templates in Studio 0.7.5 set `DUXEL_DISTURBED_WATER` for runtime versions 0.7.17 and later. Check `SupportsDisturbedWater` with the loaded Core as well. In a standalone project, enable the symbol when building against a Game assembly that contains these APIs. An older runtime can keep the original mesh and material.
+
+When `Material3D.SupportsRefractiveWater` is true, draw a subdivided horizontal grid with `frame.RefractiveWater(color, fullStrengthSpeed, bed)`. Set the vertex UVs to the depth in metres below still water and a wave multiplier from 0 at a fixed bank to 1 in open water. Supply a separate premultiplied RGBA8 view of submerged objects from the same camera. Clear texels preserve the background. The grid moves vertically and refracts this view. Older runtimes ignore the texture and draw a still sheet.
+
+For a crowd of differently posed instances, set `MeshBatch.BatchPoses = true` when `MeshBatch.SupportsPoseBatching` is true. The default keeps separate poses. The latest Core and renderer can draw compatible opaque or cutout instances together. Leave each joint array unchanged until `End`. Reuse the same array for identical poses. Compare shadows, frame times and uploads with separate draws using the [pose tests](../tests/Duxel.Game.Tests/PoseBatchTests.cs).
+
 ## Save effects with a scene
 
 [SceneEffects](../src/Duxel.Game/Graphics/SceneEffects.cs) stores the settings independently of camera matrices. Older scenes can omit `effects`. Try these top-level settings in a Windpost scene.
@@ -209,3 +275,15 @@ dotnet run --project tools/Duxel.GameStudio -c Release -- --benchmark 1800 --sce
 Give `--verify` a new or empty directory. It writes five YAML files, an editor and play PNG per template, and `result.txt`. Inspect the images as well as the test results. Benchmark runs warm up for 60 frames and accept 120 to 10,000 measured presentations. City also posts key taps to its own window. Timing ends at the presentation call and excludes display scanout. Compare runs with the same driver, window size, rendering settings and workload.
 
 To keep the editor window open, run with `--scene Windpost` alone. The `--verify` command renders both modes for each scene and exits automatically. [DuxelFrameCapture](https://github.com/dimohy/Duxel/blob/main/src/Duxel.App/DuxelFrameCapture.cs) reads RGBA pixels from the app's Vulkan frame and saves them as PNG. Other windows and the desktop are outside the capture.
+
+### Check the renderer and WebP packages
+
+Use PowerShell 7.4 or later and a new output directory. The [rendering checks](../tests/Test-Rendering.ps1) build the solution in Release mode, test external glTF and embedded GLB WebP textures with alpha, inspect the packaged codec DLLs and license, and run the CPU film tests when a font is available.
+
+```powershell
+./tests/Test-Rendering.ps1 -OutputDirectory ./artifacts/render-check
+```
+
+On Windows the script uses Malgun Gothic if installed. Elsewhere pass a font file with `-Font`. Use `-Blender` for the Blender executable and `-Oidn` for the Open Image Denoise library, or set `DUXEL_BLENDER` and `DUXEL_OIDN`. The script also looks for Blender on PATH. Use `-SkipGpu` to run without GPU tests. Each entry in `results.json` reports `passed`, `failed` or `skipped`. A missing optional dependency skips that check. An invalid path you supply fails it. Add `-RequireAll` to fail on skips as well.
+
+For an existing Release build, use `-NoBuild` and pass the original `--artifacts-path` as `-ArtifactsPath` if you used one. For packages alone, run `./tests/Test-StudioMcp.ps1 -Output ./artifacts/package-check -PackagesOnly`.

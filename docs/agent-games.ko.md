@@ -9,7 +9,7 @@
 .NET 11 SDK와 Vulkan 드라이버를 설치하세요. Linux에서는 [데스크톱 실행 환경](../README.ko.md#에디터-실행)도 확인하세요. 쓰기 권한이 있는 폴더에서 아래 명령을 실행하면 Studio를 설치하고 복셀 섬 프로젝트를 만들어 에디터에서 엽니다.
 
 ```sh
-dotnet tool install Duxel.GameStudio --version 0.7.4 --tool-path ./.tools
+dotnet tool install Duxel.GameStudio --version 0.7.5 --tool-path ./.tools
 ./.tools/duxel-studio --new Games/Tidekeep --starter voxel
 ./.tools/duxel-studio --project Games/Tidekeep
 ```
@@ -97,7 +97,23 @@ Studio는 프로젝트를 만들 때 [Island.cs](../samples/Studio/voxel/Island.
 3. 실시간으로 움직이려면 `resume`에 `buttons:"Right,Primary"`를 지정합니다. 버튼 없이 `input`을 보내면 손을 뗍니다. `pause`로 멈추고 `inspect`에 `capture:true`를 넣으면 그때의 화면을 봅니다. 메모리와 갱신 시간, 수집된 프레임 지표도 확인할 수 있습니다. 측정값이 비어 있으면 아직 측정되지 않았다는 뜻입니다. MCP 연결당 플레이어 하나를 제어할 수 있습니다. 코드를 고치기 전에 `stop`으로 닫으세요.
 4. `game_replay`에 `{"captureSteps":[1,3]}`을 보내 저장된 테스트의 첫째와 셋째 단계를 캡처합니다. 수정 후에는 새 리비전과 앞서 받은 `baseline`, 같은 입력과 캡처 단계를 보냅니다. 그러면 관측값과 화면 픽셀의 차이가 나옵니다. 캡처 단계는 1부터 오름차순으로 최대 8개까지 지정합니다. 같은 컴퓨터와 창 크기, 그래픽 환경에서 비교하세요. 온라인 게임은 다른 사람의 활동 때문에 실행할 때마다 달라질 수 있습니다.
 
+Windows에서 플레이어 창을 최소화하면 게임 시간이 멈춥니다. 이때도 `inspect`, `pause`, `step`, `stop`을 사용할 수 있습니다. 최소화한 뒤 캡처를 함께 요청하면 명령을 실행하지 않고 오류와 현재 상태를 돌려줍니다. 캡처 도중 최소화했다면 명령이 이미 실행됐을 수 있으니 응답의 틱을 먼저 확인하세요. 창을 복원하고 같은 세션에서 `inspect`에 `capture:true`를 지정하면 화면을 다시 볼 수 있습니다.
+
 `--new Games/Emberwatch --starter survival`로 생존 게임을 만들 수 있습니다. [저장된 테스트](../samples/Studio/survival/playtest.json)는 건축과 저장, 밤을 지낸 뒤 구조되는 과정까지 다룹니다. 네트워크 게임에는 [공용 QUIC 서버](server.ko.md)를 사용할 수 있습니다.
+
+## Studio와 플레이어의 빌드 정보 확인하기
+
+Studio 0.7.5에서 **MCP → Copy Studio and player build details**를 선택하세요. 현재 실행 중인 Studio와 이번에 프로젝트를 연 뒤 마지막으로 빌드한 플레이어의 정보가 클립보드에 복사됩니다. 아직 빌드하지 않았다면 `lastPlayer`는 `null`입니다. 상태 표시줄의 짧은 커밋 ID 뒤에 `*`가 있으면 빌드 당시 커밋하지 않은 변경이 있었다는 뜻입니다. `?`는 변경 여부를 확인할 수 없다는 뜻입니다.
+
+프로젝트를 열지 않고 설치한 도구의 정보를 보려면 `./.tools/duxel-studio --build-info`를 실행하세요. MCP에서는 편집만 허용해도 `game_workspace` 응답의 `host`에서 같은 내용을 볼 수 있습니다.
+
+| 결과 항목 | 확인할 내용 |
+| --- | --- |
+| `buildInfo.host` | 에디터가 사용하는 Studio, Game, Content, Duxel.Core의 정보입니다. `runtimePackageVersion`은 플레이어를 빌드할 때 요청한 패키지 버전입니다. |
+| `buildInfo.player` | 플레이어 빌드에 실제로 사용한 Duxel.Game과 Duxel.Core의 정보입니다. NativeAOT와 웹 빌드에서도 확인할 수 있습니다. 버전과 커밋이 같아도 파일별 `sha256`을 비교하면 내용이 다른지 알 수 있습니다. |
+| `sha256`과 `buildInfo.outputSha256` | 앞의 값은 실행 파일(웹은 `index.html`), 뒤의 값은 출력 폴더 전체의 해시입니다. 이미지 하나만 바꿔도 뒤의 값은 달라질 수 있습니다. |
+
+`game_build`, `game_publish`, `game_play`의 시작·조회 응답과 `game_replay`에서 위 항목을 확인하세요. `game_test`에서는 `build` 안에 있습니다. 각 어셈블리에는 버전, 커밋, 변경 여부와 SHA-256이 표시됩니다. 확인할 수 없는 커밋이나 변경 여부는 `null`입니다. Studio는 생성한 `Game.csproj` 옆에 `build-info.json`을 저장하고 빌드를 재사용하기 전에 이 파일과 출력 폴더를 검사합니다. 내용이 달라졌다면 해당 빌드 폴더를 다른 곳에 옮겨 두고 다시 빌드하세요.
 
 ## 게임 규칙 작성하기
 

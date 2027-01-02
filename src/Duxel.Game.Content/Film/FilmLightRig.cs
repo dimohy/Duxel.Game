@@ -109,8 +109,8 @@ internal sealed partial class FilmLighting
         _emitters = new(CollectionsMarshal.AsSpan(emitters));
         var profiles = DiffusionProfiles(rig, model, out _diffusion);
         _surfaces = Surfaces(model, profiles, out int tangents);
-        // Even the empty binding needs a CPU copy after a device reset.
-        _tangents = tangents == 0 ? new(ReadOnlySpan<Vector4>.Empty) : new(tangents);
+        _tangents = tangents == 0 ? [] : new Vector4[tangents];
+        if (tangents > 0 && RasterTriangle == null) _legacyParts = new MeshRayScene?[model.Parts.Length];
         _pictures = Pictures(model);
         _shade = ShadeSample;
 
@@ -134,8 +134,8 @@ internal sealed partial class FilmLighting
 
     public void DrawShadows(GltfPose pose, ReadOnlySpan<UiTextureId> textures, Func<UiTextureId, UiImageData> pixels)
     {
-        if (_rays != null) UpdateTriangles(pose);
-        else foreach (var map in _maps) map.Draw(pose, textures, pixels);
+        if (_rays != null || _tangents.Length > 0) UpdateTriangles(pose);
+        foreach (var map in _maps) map.Draw(pose, textures, pixels);
     }
 
     public Vector3 Key(Vector3 center)
@@ -167,14 +167,15 @@ internal sealed partial class FilmLighting
             Position = hit.Position, Surface = hit.SurfaceIndex, Normal = hit.Normal, Face = hit.FaceNormal, UV = hit.UV,
             Variant = (hit.X * 193 + hit.Y * 146) & (Variants - 1), Color = new(hit.BaseColor.X, hit.BaseColor.Y, hit.BaseColor.Z)
         };
-        if (!_records) return Output(pixel, Illuminate(point, view.Eye));
-        Record(point, pixel);
+        var tangent = _tangents.Length == 0 ? default : Tangent(hit);
+        if (!_records) return Output(pixel, Illuminate(point, view.Eye, tangent));
+        Record(point, pixel, tangent);
         return Vector4.UnitW;
     }
 
     /// <summary>The light that leaves a visible point towards the eye. The CPU and loops on the graphics adapter share this method
     /// and everything it calls.</summary>
-    private Vector3 Illuminate(in Sample hit, Vector3 origin)
+    private Vector3 Illuminate(in Sample hit, Vector3 origin, Vector4 tangent)
     {
         ref readonly var surface = ref _surfaces[hit.Surface];
         var albedo = UiSrgb.ToLinear(hit.Color);
@@ -186,7 +187,7 @@ internal sealed partial class FilmLighting
         var reflectance = new Reflectance(surface, albedo, metallic, nv);
         var ambient = Vector3.Lerp(new(1.05f, .73f, .6f), new(.61f, .81f, 1.23f), n.Y * .5f + .5f);
         float rough = Math.Max(.07f, surface.Roughness * factors.X);
-        var lobe = Anisotropy(hit, surface, rough);
+        var lobe = Anisotropy(hit, surface, rough, tangent);
         if (lobe.ConvertedRoughness > 0) rough = lobe.ConvertedRoughness;
         var rgb = _hemisphere.Length > 0
             ? Indirect(hit, eye, reflectance, lobe, rough, albedo * (1 - metallic))

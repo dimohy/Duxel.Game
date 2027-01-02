@@ -11,6 +11,13 @@ internal static partial class Program
             .GetType("Duxel.GameStudio.Projects.ProjectBrowser", true)!, true)!;
         using (var project = browser.Open(Path.Combine(workspace, "Idle"), "blank")!)
         {
+            using var details = JsonDocument.Parse(project.BuildDetails()!);
+            var host = details.RootElement.GetProperty("host");
+            Check(details.RootElement.GetProperty("lastPlayer").ValueKind == JsonValueKind.Null &&
+                host.GetProperty("studio").GetProperty("name").GetString() == "Duxel.GameStudio" &&
+                host.GetProperty("duxel").GetProperty("name").GetString() == "Duxel.Core" &&
+                host.GetProperty("game").GetProperty("sha256").GetString()?.Length == 64,
+                "A newly opened project shows the installed engines without claiming a player was built");
             int thrown = 0, thread = Environment.CurrentManagedThreadId;
             void Count(object? sender, FirstChanceExceptionEventArgs e)
             {

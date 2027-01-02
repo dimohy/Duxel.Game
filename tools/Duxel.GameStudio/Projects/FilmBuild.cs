@@ -7,7 +7,7 @@ namespace Duxel.GameStudio.Projects;
 
 internal sealed record FilmRun(string RunId, string Project, string Revision, FilmResult Result, string? ImagePath,
     string? MoviePath, string? SubtitlePath, string? MovieSha256, string? SubtitleSha256, long ElapsedMs,
-    string? FrameHashesPath = null, string? FrameHashesSha256 = null);
+    string? FrameHashesPath = null, string? FrameHashesSha256 = null, StudioBuild? Host = null);
 
 internal static partial class PlayerCompiler
 {
@@ -118,7 +118,7 @@ internal static partial class PlayerCompiler
             if (Directory.EnumerateFileSystemEntries(output).Any(p => !keep.Contains(Path.GetFileName(p))))
                 throw new InvalidDataException("Unexpected files in film output.");
             var result = new FilmRun(id, files.Name, files.Revision, report, image, movie, captions,
-                movieHash, subtitleHash, watch.ElapsedMilliseconds, hashes, frameDigest);
+                movieHash, subtitleHash, watch.ElapsedMilliseconds, hashes, frameDigest, HostBuild);
             File.WriteAllBytes(Path.Join(output, "render.json"), JsonSerializer.SerializeToUtf8Bytes(result, Json));
             // Only make a complete run visible, and only if its inputs still match the requested revision.
             workspace.Read(files.Name, files.Revision);

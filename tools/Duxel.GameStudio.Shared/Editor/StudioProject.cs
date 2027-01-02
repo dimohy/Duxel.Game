@@ -27,6 +27,7 @@ public interface IStudioProject : IDisposable
     string[] Assets { get; }
     bool HasTest { get; }
     string McpConfig(bool allowCode);
+    string? BuildDetails() => null;
     (string Text, string Revision) ReadScript(string file);
     string SaveScript(string file, string revision, string text);
     bool Busy { get; }
@@ -116,10 +117,19 @@ public sealed partial class StudioScreen
             return;
         }
         if (r.Width >= 530 && Button(new(end - 317, y, 61, 30), "MCP",
-            hint: "Copy an MCP client configuration for this workspace"))
+            hint: "Copy an MCP client configuration or inspect the engine build"))
         {
-            Choose("Connect an AI agent", ["Copy settings for editing only", "Copy settings to run trusted C# too"], index =>
+            var details = project.BuildDetails();
+            string[] options = ["Copy settings for editing only", "Copy settings to run trusted C# too"];
+            if (details != null) options = [.. options, "Copy Studio and player build details"];
+            Choose("Studio and MCP", options, index =>
             {
+                if (index == 2 && details != null)
+                {
+                    _ui.SetClipboardText(details);
+                    Report("Copied the Studio build and the latest player build, if available.");
+                    return;
+                }
                 _ui.SetClipboardText(project.McpConfig(index == 1));
                 Report(index == 1 ? "MCP settings copied. C# runs with your account permissions." :
                     "MCP settings copied. Code execution is disabled.");

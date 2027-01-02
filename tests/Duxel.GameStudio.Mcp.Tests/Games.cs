@@ -73,6 +73,7 @@ internal static partial class Program
     private static async Task Exercise(McpClient client, string project, string revision, int count, string key, long value)
     {
         var managed = await Call(client, "game_test", new { project, revision, capture = _graphics }, image: _graphics);
+        CheckBuildFiles(managed.GetProperty("build"));
         var baseline = managed.GetProperty("report");
         var observations = baseline.GetProperty("result").GetProperty("observations");
         Check(baseline.Revision() == revision && baseline.GetProperty("dynamicCode").GetBoolean() &&
@@ -82,6 +83,7 @@ internal static partial class Program
         {
             await InvalidInput(client, "game_publish", new { project, revision, target = "unknown" });
             var web = await Call(client, "game_publish", new { project, revision, target = "web" });
+            CheckBuildFiles(web);
             var root = web.GetProperty("directoryPath").GetString()!;
             Check(File.ReadAllText(Path.Join(_workspace, "global.json")).Contains("1.0.100", StringComparison.Ordinal) &&
                 !new FileInfo(web.GetProperty("projectFile").GetString()!).Directory!.Parent!
@@ -107,6 +109,7 @@ internal static partial class Program
         }
         if (!_native) return;
         var publish = await Call(client, "game_publish", new { project, revision });
+        CheckBuildFiles(publish);
         string folder = publish.GetProperty("directoryPath").GetString()!;
         string exe = publish.GetProperty("executable").GetString()!;
         Check(File.Exists(exe) && !File.Exists(Path.Combine(folder, project + ".dll")) &&

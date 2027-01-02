@@ -1,9 +1,18 @@
 using Duxel.Core;
 using Duxel.Game.Content;
+using Duxel.Platform.Linux;
+using Duxel.Platform.Windows;
 
 internal static partial class Program
 {
-    private static void FilmLightingTests(FilmProject project)
+    private static void DenoiserTests()
+    {
+        using var linux = OperatingSystem.IsLinux() ? new LinuxPlatformTextBackend() : null;
+        IPlatformTextBackend text = linux == null ? WindowsPlatformTextBackend.Instance : linux;
+        FilmLightingTests(new FilmProject(AppContext.BaseDirectory, text), denoiseOnly: true);
+    }
+
+    private static void FilmLightingTests(FilmProject project, bool denoiseOnly = false)
     {
         var light = new FilmLight("AREA", [-1, 3, 1], [.35f, -.42f, -.74f], [1, .75f, .55f], 24, 1.4f);
         var rig = new FilmLightRig([light], AreaSamples: 3, FilterWidth: 1.5f)
@@ -18,6 +27,14 @@ internal static partial class Program
         FilmDocument Document(FilmScene scene) => new(72, 128, 30, 8, [scene]);
         var film = project.Create(Document(shot));
         var first = film.Preview(0);
+        if (denoiseOnly || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DUXEL_OIDN")))
+        {
+            var denoised = project.Create(Document(shot with { Lighting = rig with { Denoise = true } }));
+            var photo = denoised.Preview(0);
+            Check(!photo.RgbaPixels.SequenceEqual(first.RgbaPixels) && photo.RgbaPixels.AsSpan(0, 4).SequenceEqual(first.RgbaPixels.AsSpan(0, 4)),
+                "Denoise the live model without replacing the custom background.");
+        }
+        if (denoiseOnly) return;
         Check(!film.Preview(7).RgbaPixels.SequenceEqual(first.RgbaPixels), "Refit lighting rays to the current animation");
         Check(film.Preview(0).RgbaPixels.SequenceEqual(first.RgbaPixels), "Rewinding the pose restores the same lighting");
         var black = project.Create(Document(shot with
@@ -62,13 +79,6 @@ internal static partial class Program
         Throws<InvalidDataException>(() => project.Create(Document(shot with
             { Shadows = 0, Lighting = rig with { IndirectSamples = 0, Subsurface = [profile] } })), "Require shadows for diffusion");
         FilmTransportTests();
-        if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DUXEL_OIDN")))
-        {
-            var denoised = project.Create(Document(shot with { Lighting = rig with { Denoise = true } }));
-            var photo = denoised.Preview(0);
-            Check(!photo.RgbaPixels.SequenceEqual(first.RgbaPixels) && photo.RgbaPixels.AsSpan(0, 4).SequenceEqual(first.RgbaPixels.AsSpan(0, 4)),
-                "Denoise the live model without replacing the custom background.");
-        }
         foreach (var invalid in new[]
         {
             rig with { TraceShadows = false }, rig with { IndirectSamples = -1 }, rig with { IndirectSamples = 33 },

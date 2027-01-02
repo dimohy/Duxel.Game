@@ -13,6 +13,7 @@
   </PropertyGroup>
   <ItemGroup>
     <AssemblyMetadata Include="DuxelRuntime" Value="$(DuxelRuntimeVersion)" />
+    <EmbeddedResource Include="Player/BuildInfo.targets" LogicalName="player/BuildInfo.targets" />
     <EmbeddedResource Include="../../global.json" LogicalName="build/global.json" />
     <Compile Remove="Player/Entry.cs;Player/Control.cs;Player/Update.cs;Player/Verification.cs;Player/Web/Entry.cs;Film/Entry.cs" />
     <EmbeddedResource Include="Film/Entry.cs;Film/Runner.csproj.txt;Film/Blender.py;Film/BlenderMaterials.py" LogicalName="film/%(Filename)%(Extension)" />
@@ -36,6 +37,7 @@
     <ProjectReference Include="../Duxel.GameStudio.Shared/Duxel.GameStudio.Shared.csproj" />
     <PackageReference Include="Duxel.Windows.App" Version="$(DuxelRuntimeVersion)" />
     <PackageReference Include="Duxel.Linux.App" Version="$(DuxelRuntimeVersion)" />
+    <PackageReference Include="Duxel.MacOS.App" Condition="$([MSBuild]::IsOSPlatform('OSX'))" Version="$(DuxelRuntimeVersion)" />
     <PackageReference Include="ModelContextProtocol.Core" Version="$(StudioMcpVersion)" />
     <PackageReference Include="System.IO.Hashing" Version="10.0.13" GeneratePathProperty="true" />
     <None Update="ThirdParty/*.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

@@ -16,6 +16,7 @@ internal static partial class Program
         public bool Busy => false;
         public bool HasTest => true;
         public string McpConfig(bool allowCode) => allowCode ? "trusted" : "edit-only";
+        public string BuildDetails() => "studio-and-player";
         public StudioProjectFrame? Frame => null;
         public string Source = "// This is the first script.";
         public (string Text, string Revision) ReadScript(string file) => (Source, Revision);
@@ -121,6 +122,12 @@ internal static partial class Program
         Key(UiKey.DownArrow);
         Key(UiKey.Enter);
         Check(clipboard.GetText() == "trusted", "Copy settings for a trusted C# workspace on request");
+        Click(842, 76);
+        Key(UiKey.DownArrow);
+        Key(UiKey.DownArrow);
+        Key(UiKey.Enter);
+        Check(clipboard.GetText() == "studio-and-player" && project.Action == StudioProjectAction.Publish,
+            "Copy build details from the MCP menu without starting a player");
         Click(920, 76);
         Check(project.Action == StudioProjectAction.Test, "Replay the same project test as the MCP client");
         Click(996, 76);

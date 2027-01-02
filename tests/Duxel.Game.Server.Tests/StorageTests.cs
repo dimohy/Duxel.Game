@@ -17,6 +17,7 @@ internal static class StorageTests
         // Leave a committed write in the WAL without running the normal close path.
         var db = GameDatabase.Open(path, "one", "stones", create: true);
         db.Update(1, data => { data.Put([8], [5]); data.Put([9], [7]); data.PutPage(3, 1, [22, 11]); return 0; });
+        RequestJournalTests.CommitBeforeExit(db);
         Environment.Exit(0);
         GC.KeepAlive(db);
     }
@@ -252,6 +253,7 @@ internal static class StorageTests
         using var child = Process.Start(start)!;
         if (!child.WaitForExit(15000) || child.ExitCode != 0) throw new Exception("WAL child");
         using var reopened = GameDatabase.Open(wal, "one", "stones");
+        RequestJournalTests.VerifyRecovery(reopened);
         if (!reopened.Read(view => view.Get([8]) is [5] && view.Get([9]) is [7] && view.GetPage(1, 3)?.Data is [22, 11])) throw new Exception("WAL recovery");
         Console.WriteLine("PASS DB identity, transaction rollback, ordered batch, snapshot, 64 increments, verified backup, corrupt archive rejection and WAL recovery");
     }

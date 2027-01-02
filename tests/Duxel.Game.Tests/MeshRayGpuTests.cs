@@ -292,6 +292,12 @@ internal static partial class Program
         var film = project.Create(document);
         var actual = film.Preview(0).RgbaPixels;
         Check(Gpu.Report.Sum(loop => loop.Runs) > before, $"The adapter lights {name}");
+        var shot = ((Array)Hidden(typeof(Film), "_scenes").GetValue(film)!).GetValue(0)!;
+        var model = ((FilmDraw)shot.GetType().GetProperty("Draw")!.GetValue(shot)!).Target!;
+        var lighting = Hidden(model.GetType(), "_lamps").GetValue(model)!;
+        var tree = (MeshRayScene)Hidden(lighting.GetType(), "_rays").GetValue(lighting)!;
+        bool Pending() => (bool)Hidden(typeof(MeshRayScene), "_treePending").GetValue(tree)!;
+        Check(Pending() == Gpu.SupportsRayQueries, $"Only hardware lighting defers the CPU tree: {name}");
         int others = 0, largest = 0;
         for (int i = 0; i < expected.Length; i++)
         {
@@ -301,6 +307,10 @@ internal static partial class Program
         }
         Check(others <= expected.Length / 2000, $"The picture is the one of the CPU: {name} ({others} of {expected.Length} values differ by more than 1, at most by {largest})");
         film.Preview(7);
+        Gpu.Mode = GpuMode.Cpu;
+        Check(!Gpu.SupportsRayQueries && film.Preview(0).RgbaPixels.SequenceEqual(expected) && !Pending(),
+            $"Switching to the CPU rebuilds the current pose: {name}");
+        Gpu.Mode = GpuMode.Adapter;
         Check(film.Preview(0).RgbaPixels.SequenceEqual(actual), $"The same frame has the same pixels again: {name}");
 
         // The driver may reset the adapter in the middle of a film.

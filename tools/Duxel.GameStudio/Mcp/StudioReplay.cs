@@ -57,6 +57,7 @@ internal sealed partial class StudioMcp
             {
                 bool capture = captureSteps.Contains(end);
                 var (reply, path) = await player.SendAsync("step", steps[offset..end], capture, cancellationToken);
+                if (reply.CaptureUnavailable) throw new InvalidOperationException("Cannot capture a minimized replay window.");
                 observations.AddRange(reply.Result.Observations);
                 mismatches.AddRange(reply.Result.Mismatches.Select(m => m with { Step = m.Step + offset }));
                 if (path != null)
@@ -77,7 +78,7 @@ internal sealed partial class StudioMcp
             var result = Reply(new
             {
                 passed, baseline = id, comparedTo = baseline, previousRevision = previous?.Revision,
-                revision, build.Target, observations, mismatches, frames, imagePaths,
+                revision, build.Target, build.BuildInfo, build.Sha256, observations, mismatches, frames, imagePaths,
                 differences = differences.Take(64), truncated = differences.Length > 64
             }, !passed);
             foreach (var path in imagePaths)

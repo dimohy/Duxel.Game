@@ -1,4 +1,6 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.Intrinsics.Arm;
 using Duxel.Core;
 
 namespace Duxel.Game;
@@ -107,6 +109,11 @@ internal readonly struct ClipReach
     public bool Inside(Vector4 sides, Vector4 ends) =>
         Vector4.GreaterThanOrEqualAll(Sides, -sides) && Vector4.GreaterThanOrEqualAll(Ends, -ends);
 
-    public static Vector4 SidePlanes(Vector4 clip) => new Vector4(clip.W) + new Vector4(clip.X, -clip.X, clip.Y, -clip.Y);
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Vector4 SidePlanes(Vector4 clip) => new Vector4(clip.W) + (AdvSimd.Arm64.IsSupported
+        ? Vector4.Shuffle(clip, 0, 0, 1, 1) * new Vector4(1, -1, 1, -1)
+        : new Vector4(clip.X, -clip.X, clip.Y, -clip.Y));
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Vector4 EndPlanes(Vector4 clip) => new(clip.Z, clip.W - clip.Z, clip.Z, clip.W - clip.Z);
 }

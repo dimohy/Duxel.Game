@@ -32,6 +32,7 @@ public sealed unsafe partial class GameAudioDevice : IDisposable
         {
             if (OperatingSystem.IsWindows()) WindowsPlayback();
             else if (OperatingSystem.IsLinux()) LinuxPlayback();
+            else if (OperatingSystem.IsMacOS()) MacPlayback();
             else throw new PlatformNotSupportedException("No audio backend is available.");
         }
         catch (Exception e) { _fault = e; }

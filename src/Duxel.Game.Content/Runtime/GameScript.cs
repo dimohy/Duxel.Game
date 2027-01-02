@@ -23,9 +23,14 @@ public abstract partial class GameScript : IGameSimulation, IDisposable
     internal DuxelAppOptions WindowOptions(UiScreen screen, string title, int width = 1280, int height = 720)
     {
         var options = GameWindow.Options(screen, title, width, height);
+#if DUXEL_SURFACE_UNAVAILABLE
+        if (screen is LiveScreen live)
+            options = options with { Frame = options.Frame with { SurfaceUnavailable = live.Suspend } };
+#endif
         return Display.Bind(options with { Window = options.Window with {
             IconPath = HasGameIcon ? Path.Combine(AssetDirectory, "game.ico") : null, RelativePointer = Input.RightDrag } });
     }
+
     public GameInputMap Input { get; } = new();
     public string SaveDirectory { get; private set; } = null!;
     public string AssetDirectory => Path.Combine(AppContext.BaseDirectory, "Assets");
@@ -158,6 +163,9 @@ public abstract partial class GameScript : IGameSimulation, IDisposable
     {
         private double? _previous;
         private bool _finished;
+
+        // Restart the wall-clock interval on the first visible frame. Keep the simulation's partial tick.
+        internal void Suspend() => _previous = null;
 
         public override void Render(UiImmediateContext ui)
         {

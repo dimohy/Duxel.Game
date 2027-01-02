@@ -81,6 +81,7 @@ public sealed partial class GameDisplay
                 {
                     _window = handle;
                     AppliedMode = GameWindowMode.Windowed;
+                    if (OperatingSystem.IsMacOS()) _mac = new MacWindow(handle);
                     window.WindowCreated?.Invoke(handle);
                 }
             },
@@ -103,7 +104,13 @@ public sealed partial class GameDisplay
             ui.SetTargetFrameRate(TargetFrameRate);
             _rateChanged = false;
         }
-        if (!Attached || AppliedMode == Mode) return;
+        if (!Attached) return;
+        if (_mac != null)
+        {
+            AppliedMode = _mac.Apply(Mode);
+            return;
+        }
+        if (AppliedMode == Mode) return;
         if (_browserFullscreen != null)
         {
             if (_fullscreenPending) return;
@@ -117,7 +124,7 @@ public sealed partial class GameDisplay
         }
         if (OperatingSystem.IsWindows()) ApplyWindows();
         else if (OperatingSystem.IsLinux()) ApplyX11();
-        else throw new PlatformNotSupportedException("Window modes require a Windows or X11 desktop.");
+        else throw new PlatformNotSupportedException("Window modes require a Windows, X11 or macOS desktop.");
         AppliedMode = Mode;
         DuxelApp.RequestFrame();
     }

@@ -9,20 +9,26 @@ internal sealed partial class FilmLighting
 
     private void UpdateTriangles(GltfPose pose)
     {
-        var rays = _rays!;
-        rays.Begin();
+        var rays = _rays;
+        rays?.Begin();
         for (int i = 0; i < _model.Parts.Length; ++i)
         {
             ref readonly var part = ref _model.Parts[i];
-            if (part.CameraOnly) continue;
-            if (part.Material.AlphaCutoff > 0) _alpha ??= Opaque;
+            bool casts = !part.CameraOnly && rays != null;
+            if (!casts && part.AnisotropyStrength <= 0) continue;
             var transform = part.Skin < 0 ? pose.NodeTransforms[part.Node] : Matrix4x4.Identity;
             var joints = part.Skin < 0 ? default : pose.Palette(part.Skin);
-            rays.Add(i, pose.Geometry(i), transform, joints);
+            if (casts)
+            {
+                if (part.Material.AlphaCutoff > 0) _alpha ??= Opaque;
+                rays!.Add(i, pose.Geometry(i), transform, joints);
+            }
             if (part.AnisotropyStrength > 0)
                 UpdateTangents(i, pose.Geometry(i), transform, joints);
         }
-        rays.End();
+        // Only offline frames recorded on a ray-capable adapter can skip the CPU refit.
+        // A software query after an automatic fallback still builds the current tree on demand.
+        rays?.End(rebuild: false, deferCpuTree: _records && Gpu.SupportsRayQueries);
     }
 
     private float Visibility(Vector3 point, Vector3 geometry, Vector3 l, float distance)

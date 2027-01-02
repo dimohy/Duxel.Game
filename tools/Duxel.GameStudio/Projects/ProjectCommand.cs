@@ -15,6 +15,7 @@ internal static class ProjectCommand
           duxel-studio --project <folder> --build-test [--native|--web]
           duxel-studio --project <folder> --play-web --verify
           duxel-studio --project <folder> --test [--native] [--capture]
+          duxel-studio --build-info                  Show the installed Studio and engine versions, commits and hashes
           duxel-studio --mcp-config --workspace <parent-folder> [--allow-code]
           duxel-studio --mcp --workspace <parent-folder> [--allow-code]
           duxel-studio --scene <template-or-yaml> [--play]

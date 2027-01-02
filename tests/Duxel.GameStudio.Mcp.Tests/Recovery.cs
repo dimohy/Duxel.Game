@@ -9,6 +9,7 @@ internal static partial class Program
         string revision = (await Call(client, "game_read", new { project })).Revision();
         var firstBuild = await Call(client, "game_build", new { project, revision });
         var repeat = await Call(client, "game_build", new { project, revision });
+        await CheckCache(client, project, revision, firstBuild, repeat);
         Check(!firstBuild.GetProperty("cached").GetBoolean() && !firstBuild.GetProperty("verification").GetBoolean() &&
             repeat.GetProperty("cached").GetBoolean() &&
             firstBuild.GetProperty("directoryPath").GetString() == repeat.GetProperty("directoryPath").GetString(),

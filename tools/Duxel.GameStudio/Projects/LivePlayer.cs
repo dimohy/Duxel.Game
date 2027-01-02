@@ -54,13 +54,15 @@ internal sealed class LivePlayer : IAsyncDisposable
             if (line.Length > 4 * 1024 * 1024) throw new InvalidDataException("Player response exceeds 4 MiB.");
             var response = JsonSerializer.Deserialize<PlayResponse>(line, JsonSerializerOptions.Web);
             if (response?.Revision != Build.Revision || response.DynamicCode != (Build.Target == "managed") ||
-                response.Result?.Observations?.Length != (steps?.Length ?? 1) ||
-                response.Result.Mismatches == null || (response.PixelHash != null) != capture)
+                response.Result?.Observations is not { Length: > 0 } observations ||
+                (observations.Length != (steps?.Length ?? 1) && !(response.CaptureUnavailable && observations.Length == 1)) ||
+                response.Result.Mismatches == null || (response.PixelHash != null) != (capture && !response.CaptureUnavailable) ||
+                (response.CaptureUnavailable && (!capture || !Graphics)))
                 throw new InvalidDataException("Unexpected player, observations or capture.");
             Running = response.Running;
             Finished = response.Result.Observations[^1].Finished;
             string? image = null;
-            if (capture)
+            if (response.PixelHash != null)
             {
                 var source = StudioWorkspace.Child(_run.FullName, "frame.png");
                 var dest = StudioWorkspace.Child(_workspace.Output, "captures");

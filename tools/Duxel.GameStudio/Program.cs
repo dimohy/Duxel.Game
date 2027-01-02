@@ -12,6 +12,12 @@ if (args is ["--help" or "-h"])
     return;
 }
 
+if (args is ["--build-info"])
+{
+    Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(PlayerCompiler.HostBuild, System.Text.Json.JsonSerializerOptions.Web));
+    return;
+}
+
 // Plain --verify stays read-only. Running film commands also requires a plan and explicit trust.
 string? filmCheck = args is ["--project", _, "--verify", _, "--film-check", var plan, "--allow-code"]
     ? Path.GetFullPath(plan) : null;

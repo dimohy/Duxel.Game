@@ -29,6 +29,16 @@ internal static partial class Program
         _native = args.Contains("--native");
         _graphics = args.Contains("--graphics");
         _web = args.Contains("--web");
+        if (args.Contains("--build-info"))
+        {
+            await BuildInfoTests(output);
+            return;
+        }
+        if (args.Contains("--minimize"))
+        {
+            await MinimizedPlayerTests(output);
+            return;
+        }
         PublicationTests(output);
         await using (var author = await Connect(false))
         {

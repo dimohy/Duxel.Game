@@ -2,9 +2,9 @@
 #:property OutputType=WinExe
 #:property PublishAot=false
 #:property SelfContained=false
-#:package Duxel.Game@0.7.4
-#:package Duxel.Windows.App@0.7.11
-#:package Duxel.Linux.App@0.7.11
+#:package Duxel.Game@0.7.5
+#:package Duxel.Windows.App@0.7.17
+#:package Duxel.Linux.App@0.7.17
 
 using System.Numerics;
 using Duxel.App;

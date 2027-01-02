@@ -6,6 +6,35 @@ internal static partial class Program
 
     public static int Main(string[] args)
     {
+        if (args is ["--pose-bench"])
+        {
+            PoseBenchmark();
+            return 0;
+        }
+        if (args is ["--regions"])
+        {
+            RegionTests();
+            Console.WriteLine($"PASS {_passes} region checks.");
+            return 0;
+        }
+        if (args is ["--motion"])
+        {
+            MotionTests();
+            Console.WriteLine($"PASS {_passes} motion checks.");
+            return 0;
+        }
+        if (args is ["--live-clock"])
+        {
+            LiveClockTests();
+            Console.WriteLine($"PASS {_passes} live clock checks.");
+            return 0;
+        }
+        if (args is ["--audio-device"])
+        {
+            AudioDeviceTests();
+            Console.WriteLine($"PASS {_passes} audio device checks.");
+            return 0;
+        }
         if (args is ["--compiled-scene"])
         {
             ScriptTests();
@@ -16,6 +45,23 @@ internal static partial class Program
         {
             FilmMp4Tests(folder);
             Console.WriteLine($"PASS {_passes} MP4 checks.");
+            return 0;
+        }
+        if (args is ["--film-surfaces"])
+        {
+            FilmTransportTests();
+            Console.WriteLine($"PASS {_passes} film surface checks.");
+            return 0;
+        }
+        if (args is ["--film-oidn"])
+        {
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("DUXEL_OIDN")))
+            {
+                Console.WriteLine("SKIP OIDN. Set DUXEL_OIDN to the Open Image Denoise library.");
+                return 0;
+            }
+            DenoiserTests();
+            Console.WriteLine($"PASS {_passes} OIDN checks.");
             return 0;
         }
         if (args is ["--film-gpu"])
@@ -29,6 +75,12 @@ internal static partial class Program
             GpuLoopTests();
             GpuAdapterTests();
             Console.WriteLine($"PASS {_passes} loop checks.");
+            return 0;
+        }
+        if (args is ["--mesh-batch"])
+        {
+            MeshTests();
+            Console.WriteLine($"PASS {_passes} mesh batch checks.");
             return 0;
         }
         if (args is ["--mesh-scenes"])
@@ -56,10 +108,20 @@ internal static partial class Program
             StudioControlTests(directory);
             return 0;
         }
+        if (args is ["--ray-cost", "eager" or "deferred"])
+        {
+            MeasureRayTrees(args[1] == "deferred");
+            return 0;
+        }
+        if (args is ["--film-cost", var destination])
+        {
+            MeasureFilm(destination);
+            return 0;
+        }
         if (args is ["--gpu-rays"])
         {
             MeshRayGpuTests();
-            Console.WriteLine($"PASS {_passes} ray checks.");
+            if (_passes > 0) Console.WriteLine($"PASS {_passes} ray checks.");
             return 0;
         }
         RuntimeTests();
@@ -73,6 +135,7 @@ internal static partial class Program
         VoxelTests();
         TerrainTests();
         MotionTests();
+        RegionTests();
         CompositionTests();
         var motion = new Duxel.Game.RemoteMotion(12);
         motion.Receive(new(0, 0, 0), 1100, 0);

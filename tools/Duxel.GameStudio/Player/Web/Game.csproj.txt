@@ -10,6 +10,7 @@
     <EnableDefaultItems>false</EnableDefaultItems>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <DefineConstants>$(DefineConstants);DUXEL_BROWSER</DefineConstants>
+    <DefineConstants Condition="$([MSBuild]::VersionGreaterThanOrEquals('__RUNTIME__', '0.7.17'))">$(DefineConstants);DUXEL_DISTURBED_WATER</DefineConstants>
     <DuxelBrowserPreview>true</DuxelBrowserPreview>
     <DuxelBrowserNativeAot>true</DuxelBrowserNativeAot>
     <UseAppHost>false</UseAppHost>

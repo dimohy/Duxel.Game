@@ -2,19 +2,17 @@
 
 [한국어](film.ko.md) · [Studio and MCP](agent-games.md) · [Film sample](../samples/Duxel.Film)
 
-Studio 0.7.4 includes an editable ten-second walk, a Blender character and three looping landscapes. Install `Duxel.GameStudio` 0.7.4 for the MCP commands. The examples below also use the assets in this checkout.
+Studio 0.7.5 includes an editable ten-second walk, a Blender character and three looping landscapes. Install `Duxel.GameStudio` 0.7.5 for the MCP commands. The examples below also use the assets in this checkout.
 
 ## Prepare the source build
 
-Use the .NET 11 SDK selected by `global.json`. Run PowerShell from the Duxel.Game root. If Duxel 0.7.11 is unavailable from your package sources, set `$duxel` to the existing Duxel 0.7.11 source folder and build the local packages once. Keep this shell open for the commands below. Use a fresh package cache when testing different local builds with the same version.
+Use the .NET 11 SDK selected by `global.json`. Run PowerShell from the Duxel.Game root. If Duxel 0.7.17 is unavailable from your package sources, set `$duxel` to the existing Duxel 0.7.17 source folder and build the local packages once. Keep this shell open for the commands below. Use a fresh package cache when testing different local builds with the same version.
 
 ```powershell
 $duxel = (Resolve-Path ../Duxel).Path
 $feed = Join-Path $PWD 'artifacts/film-feed'
-dotnet build "$duxel/Duxel.slnx" -c Release
-if ($LASTEXITCODE) { throw 'Duxel build failed' }
 foreach ($id in 'Duxel.App','Duxel.Windows.App','Duxel.Linux.App','Duxel.Browser.App') {
-    dotnet pack "$duxel/src/$id/$id.csproj" -c Release --no-build -o $feed
+    dotnet pack "$duxel/src/$id/$id.csproj" -c Release -o $feed
     if ($LASTEXITCODE) { throw "$id pack failed" }
 }
 $env:RestoreAdditionalProjectSources = $feed

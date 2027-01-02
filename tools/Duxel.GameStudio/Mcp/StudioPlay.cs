@@ -25,7 +25,9 @@ internal sealed partial class StudioMcp
         step advances one tick or the supplied game_test steps while paused. resume runs in real time;
         pass buttons on resume or input to hold comma-separated actions (omit to release). pause freezes,
         inspect reads without stepping, stop closes. capture=true on a paused graphics player returns
-        the PNG. Reports script state, scene world positions and recent rendering metrics. Stop before editing.
+        the PNG. While minimized the clock stops, commands still work and capture returns an error
+        with the current state. Restore before capturing. Reports script state, scene world positions
+        and recent rendering metrics. Stop before editing.
         """)]
     private async Task<CallToolResult> Play(string project, string revision, string action, string? session = null,
         GameStep[]? steps = null, bool graphics = false, bool native = false, bool capture = false,
@@ -78,11 +80,17 @@ internal sealed partial class StudioMcp
                     var (state, imagePath) = await player.SendAsync(action == "start" ? "inspect" : action,
                         steps, capture, cancellationToken, held);
                     workspace.Read(project, revision);
+                    if (state.CaptureUnavailable)
+                        return Reply(new
+                        {
+                            session = player.Id, project, state.Revision, state.Running, state.Result, player.Build.BuildInfo, player.Build.Sha256,
+                            error = "Cannot capture a minimized player. Restore its window before capturing."
+                        }, true);
                     return Reply(new
                     {
                         session = player.Id, project, player.Graphics, player.Build.Target, state.Revision, state.DynamicCode,
                         state.Running, state.Result, state.Objects, state.ObjectCount, state.Metrics, state.PixelHash,
-                        state.Width, state.Height, imagePath
+                        state.Width, state.Height, imagePath, player.Build.BuildInfo, player.Build.Sha256
                     }, !state.Result.Passed, imagePath);
                 }
                 catch { await ClosePlayer(); throw; }

@@ -89,8 +89,10 @@ internal sealed class FilmModel
     {
         _pose.Sample((float)time.LocalSeconds, _scene.Clip, _scene.Loop);
         var camera = _view ?? _pose.Camera(_scene.Camera ?? 0, _viewport);
-        _lamps?.DrawShadows(_pose, _textures, Lookup);
         var render = _samples ?? surface;
+        // Decide whether this frame can record light on the adapter before submitting triangles.
+        _lamps?.BeginLight(render, camera.Eye);
+        _lamps?.DrawShadows(_pose, _textures, Lookup);
         bool hdr = _samples != null && !_scene.ShowSkeleton && _lamps?.BeginRadiance(render, _background) == true;
         if (!hdr) render.Clear(_background);
         // All film opaque shaders preserve coverage. Complete visibility before casting secondary rays.
@@ -105,9 +107,8 @@ internal sealed class FilmModel
         if (_shader == null) _batch.End(render, time.Seconds, texture: Lookup);
         else
         {
-            _lamps!.BeginLight(render, camera.Eye);
             _batch.EndFiltered(render, time.Seconds, _shader, Lookup);
-            _lamps.EndLight(render);
+            _lamps!.EndLight(render);
         }
         if (_scene.ShowSkeleton) _pose.DrawSkeleton(render, camera);
         if (_samples != null)

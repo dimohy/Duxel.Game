@@ -73,6 +73,10 @@ public static unsafe class Gpu
     /// <summary>Loops can run on a graphics adapter. The first call opens it.</summary>
     public static bool IsAvailable => Mode != GpuMode.Cpu && Device() != null;
 
+    /// <summary>The selected mode and adapter allow hardware ray queries. A particular
+    /// loop may still fall back to the CPU in automatic mode.</summary>
+    public static bool SupportsRayQueries => Mode != GpuMode.Cpu && Device() is { Rays: true };
+
     /// <summary>The name of the graphics adapter, or why there is none.</summary>
     public static string Adapter => Device()?.Name ?? _reason;
 

@@ -136,6 +136,24 @@ internal static partial class Program
         Check(idle is [0, 0], "Silence replaces old samples when no voice plays");
     }
 
+    private static void AudioDeviceTests()
+    {
+        foreach (int rate in new[] { 48000, 16000, 48000 })
+        {
+            using var device = new GameAudioDevice(new AudioMixer(rate));
+            // Require multiple callbacks after the four startup buffers.
+            SpinWait.SpinUntil(() => device.SubmittedFrames >= rate / 5 || device.Fault != null, 5000);
+            if (device.Fault is { } error) throw error;
+            Check(device.Running && device.SubmittedFrames >= rate / 5,
+                $"Audio {rate} Hz accepted {device.SubmittedFrames} silent frames");
+            device.Dispose();
+            if (device.Fault is { } closeError) throw closeError;
+            long stopped = device.SubmittedFrames;
+            Thread.Sleep(30);
+            Check(!device.Running && device.SubmittedFrames == stopped, "Stopped output and joined the mixer thread");
+        }
+    }
+
     private static void AudioTests(string folder, bool output)
     {
         var wave = Wave(1, 16, [0, 0, 0, 64, 0, 128]);

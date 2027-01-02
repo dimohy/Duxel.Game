@@ -13,6 +13,9 @@
     <IlcGenerateStackTraceData>true</IlcGenerateStackTraceData>
     <IlcTreatWarningsAsErrors>true</IlcTreatWarningsAsErrors>
     <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <DefineConstants Condition="$([MSBuild]::IsOSPlatform('OSX'))">$(DefineConstants);DUXEL_MAC_PLAYER</DefineConstants>
+    <DefineConstants Condition="$([MSBuild]::VersionGreaterThanOrEquals('__RUNTIME__', '0.7.17'))">$(DefineConstants);DUXEL_SURFACE_UNAVAILABLE</DefineConstants>
+    <DefineConstants Condition="$([MSBuild]::VersionGreaterThanOrEquals('__RUNTIME__', '0.7.17'))">$(DefineConstants);DUXEL_DISTURBED_WATER</DefineConstants>
     __VERIFY__
   </PropertyGroup>
   __VOICE__
@@ -21,6 +24,7 @@
     <Reference Include="Duxel.Game" HintPath="lib/Duxel.Game.dll" />
     <PackageReference Include="Duxel.Windows.App" Condition="$([MSBuild]::IsOSPlatform('Windows'))" Version="[__RUNTIME__]" />
     <PackageReference Include="Duxel.Linux.App" Condition="$([MSBuild]::IsOSPlatform('Linux'))" Version="[__RUNTIME__]" />
+    <PackageReference Include="Duxel.MacOS.App" Condition="$([MSBuild]::IsOSPlatform('OSX'))" Version="[__RUNTIME__]" />
     <Content Include="Assets/**/*;Duxel.Game.*.txt;ThirdParty/*.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <!-- NativeAOT filters runtime-pack DLLs. System.Net.Quic loads this native file at run time. -->

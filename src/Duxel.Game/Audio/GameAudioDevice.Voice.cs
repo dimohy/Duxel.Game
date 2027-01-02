@@ -39,7 +39,7 @@ public sealed unsafe partial class GameAudioDevice
 
         public void Play(int speaker, short[] samples)
         {
-            if (!OperatingSystem.IsWindows() && !OperatingSystem.IsLinux()) return;
+            if (!OperatingSystem.IsWindows() && !OperatingSystem.IsLinux() && !OperatingSystem.IsMacOS()) return;
             _queue.Push(speaker, samples);
             _playback ??= new(new AudioMixer(VoiceWire.Rate, 1), _queue);
         }

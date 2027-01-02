@@ -14,6 +14,8 @@ public sealed class RemoteMotion(float maxSpeed, float horizon = .12f)
     public Vector3 Position { get; private set; }
     public Vector3 Velocity => _velocity;
     public bool Snapped { get; private set; }
+    /// <summary>Time of the last accepted sample. Old packets never move the diagnostic clock back.</summary>
+    public long? ServerMilliseconds => _time < 0 ? null : _time;
 
     public bool Receive(Vector3 position, long serverMilliseconds, float ageSeconds, bool stopped = false)
     {

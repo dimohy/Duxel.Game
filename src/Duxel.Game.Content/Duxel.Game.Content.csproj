@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <IsPackable>true</IsPackable>
+    <DefineConstants Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(DuxelRuntimeVersion)', '0.7.17'))">$(DefineConstants);DUXEL_SURFACE_UNAVAILABLE</DefineConstants>
     <Description>C# game scripts, play tests, YAML scenes, film timelines, glTF animation and image sequences for Duxel.Game.</Description>
   </PropertyGroup>
   <ItemGroup>

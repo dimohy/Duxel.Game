@@ -18,7 +18,7 @@ internal sealed class BuildFailure(BuildDiagnostic[] diagnostics, string message
 
 internal enum PlayerTarget { Managed, Native, Web }
 internal sealed record PlayerBuild(string Revision, string Target, string Rid, string ProjectFile, string Executable,
-    string Sha256, bool Cached, long ElapsedMs)
+    string Sha256, bool Cached, long ElapsedMs, BuildInfo BuildInfo)
 {
     public string DirectoryPath => Path.GetDirectoryName(Executable)!;
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -40,12 +40,13 @@ internal static partial class PlayerCompiler
         .Single(a => a.Key == "DuxelRuntime").Value!;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    // Tool and engine module IDs are deterministic build inputs. A tool update or source change
+    // Use the tool and engine files as build inputs. A tool update or source change
     // gets a fresh staging directory, so an old executable cannot satisfy a new request.
     private static string BuildKey(ProjectFiles files, PlayerTarget target, WebToolchain? toolchain, bool verification)
     {
-        string seed = $"{files.Name}:{files.Revision}:{Tool.ManifestModule.ModuleVersionId}:" +
-            $"{typeof(GameScript).Module.ModuleVersionId}:{typeof(GameScene).Module.ModuleVersionId}:" +
+        var host = HostBuild;
+        string seed = $"{files.Name}:{files.Revision}:{host.Studio.Sha256}:" +
+            $"{host.Content.Sha256}:{host.Game.Sha256}:{host.Duxel.Sha256}:" +
             $"{RuntimeInformation.RuntimeIdentifier}:{RuntimeVersion}:{target}:{verification}";
         if (toolchain != null) seed += $":{toolchain.Sdk}:nativeaot-wasm";
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(seed)))[..24];
@@ -72,22 +73,25 @@ internal static partial class PlayerCompiler
         string rid = web ? "browser-wasm" : RuntimeInformation.RuntimeIdentifier;
         string Output(string root) => web ? StudioWorkspace.Child(StudioWorkspace.Child(root, "out"), "wwwroot")
             : StudioWorkspace.Child(root, "out");
-        PlayerBuild Result(bool cached)
+        const string manifest = "build-info.json";
+        PlayerBuild Result(bool cached, BuildInfo info)
         {
             var path = StudioWorkspace.Child(Output(destination), exe);
             return new(files.Revision, target, rid, Path.Combine(destination, "Game.csproj"),
-                path, Hash(path), cached, watch.ElapsedMilliseconds) { WebAot = web ? true : null, Verification = verification };
+                path, Hash(path), cached, watch.ElapsedMilliseconds, info) { WebAot = web ? true : null, Verification = verification };
         }
 
         if (Directory.Exists(destination))
         {
             string done = StudioWorkspace.Child(destination, ".built");
             string output = Output(destination);
-            if (!File.Exists(done) || !Directory.Exists(output) ||
-                File.ReadAllText(done) != Stamp(output))
+            string report = StudioWorkspace.Child(destination, manifest);
+            if (!File.Exists(done) || !File.Exists(report) || !Directory.Exists(output) ||
+                File.ReadAllText(done) != Hash(report) || JsonSerializer.Deserialize<BuildInfo>(File.ReadAllBytes(report), Json) is not { } info ||
+                info.Host != HostBuild || info.Player?.Game != HostBuild.Game || info.Player.Duxel == null || info.OutputSha256 != OutputHash(output))
                 throw new InvalidDataException($"Build output changed. Move '{destination}' aside, then build again.");
             if (web) WebPreview.Validate(output);
-            return Result(true);
+            return Result(true, info);
         }
 
         var temp = ProjectIO.CreateTempSubdirectoryIn(parent, "build-");
@@ -106,7 +110,10 @@ internal static partial class PlayerCompiler
                 if (!File.Exists(Path.Combine(output, file))) throw new IOException($"Missing build output: {file}.");
             if (native && OperatingSystem.IsWindows() && !File.Exists(Path.Combine(output, "msquic.dll")))
                 throw new IOException("Missing Windows NativeAOT transport: msquic.dll.");
-            File.WriteAllText(Path.Combine(dir, ".built"), Stamp(output));
+            var info = new BuildInfo(HostBuild, ReadPlayerInputs(dir, output, platform == PlayerTarget.Managed), OutputHash(output));
+            string report = Path.Combine(dir, manifest);
+            File.WriteAllBytes(report, JsonSerializer.SerializeToUtf8Bytes(info, Json));
+            File.WriteAllText(Path.Combine(dir, ".built"), Hash(report));
             // Recheck after compilation: the editor or a human may have saved outside this process.
             workspace.Read(files.Name, baseRevision ?? files.Revision);
             // Publish the source snapshot and player as one directory. Keep intermediate compiler data out.
@@ -116,7 +123,7 @@ internal static partial class PlayerCompiler
                 if (Directory.Exists(path)) Directory.Delete(path, true);
             }
             ProjectIO.PublishDirectory(dir, destination, token, () => workspace.Read(files.Name, baseRevision ?? files.Revision));
-            return Result(false);
+            return Result(false, info);
         }
         finally { if (Directory.Exists(temp.FullName)) await temp.DeleteWhenReleasedAsync(); }
     }
@@ -142,6 +149,7 @@ internal static partial class PlayerCompiler
     {
         files.WriteTo(dir, path => !ProjectPath.IsFilm(path));
         WriteBuildDefaults(dir);
+        File.WriteAllText(Path.Combine(dir, "Directory.Build.targets"), Starters.Resource("player/BuildInfo.targets"));
         Directory.CreateDirectory(Path.Combine(dir, "lib"));
         File.Copy(typeof(GameScene).Assembly.Location, Path.Combine(dir, "lib", "Duxel.Game.dll"));
         string runtime = Directory.CreateDirectory(Path.Combine(dir, "Runtime")).FullName;
@@ -262,13 +270,14 @@ internal static partial class PlayerCompiler
         return Convert.ToHexStringLower(SHA256.HashData(input));
     }
 
-    private static string Stamp(string root)
+    private static string OutputHash(string root)
     {
         var entries = Directory.EnumerateFiles(root, "*", new EnumerationOptions
         {
             RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = false
         }).Order(StringComparer.Ordinal);
-        return string.Join('\n', entries.Select(path => Hash(path) + " " + Path.GetRelativePath(root, path)));
+        var stamp = string.Join('\n', entries.Select(path => Hash(path) + " " + Path.GetRelativePath(root, path)));
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(stamp)));
     }
 
     [GeneratedRegex(@"^(.+?)\((\d+),(\d+)\):\s*(?:error|warning)\s+(\w+):\s*(.+?)(?:\s+\[.*\])?\s*$",

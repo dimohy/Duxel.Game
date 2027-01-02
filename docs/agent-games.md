@@ -9,7 +9,7 @@ Start from an empty game, a circuit puzzle or a voxel island. Your C# code defin
 Install the .NET 11 SDK and a Vulkan driver. On Linux, see the [desktop requirements](../README.md#try-the-editor). From a writable folder, run the following commands once to install Studio, create the island and open its editor.
 
 ```sh
-dotnet tool install Duxel.GameStudio --version 0.7.4 --tool-path ./.tools
+dotnet tool install Duxel.GameStudio --version 0.7.5 --tool-path ./.tools
 ./.tools/duxel-studio --new Games/Tidekeep --starter voxel
 ./.tools/duxel-studio --project Games/Tidekeep
 ```
@@ -97,7 +97,23 @@ Run the stdio server with `--allow-code` only for a trusted workspace. Use `game
 3. Use `resume` with `buttons:"Right,Primary"` for real time. Send `input` with no buttons to release them. After `pause`, request `inspect` with `capture:true`. The player reports memory, update time and available frame measurements. A missing timing sample does not mean zero. Use `stop` before editing. Each MCP connection owns at most one player.
 4. Call `game_replay` with `{"captureSteps":[1,3]}` for the first and third checkpoints of the saved test. After an edit, pass the new revision, the returned `baseline` and the same input sequence and capture points. The result compares observations and rendered pixels. Use up to eight increasing, one-based checkpoint numbers. For repeatable results, compare on the same machine, window size and graphics backend. A live network world can change between two runs.
 
+On Windows, minimizing the graphics player suspends the clock. You can still inspect, pause, step without a capture, or stop. A capture request while minimized returns an error and the current state without applying the command. If the window was minimized during a capture, check the returned tick before retrying. Restore the window and use `inspect` with `capture:true` in the same session.
+
 Create Emberwatch with `--new Games/Emberwatch --starter survival`. Run [the saved test](../samples/Studio/survival/playtest.json) to cover building, saving, the night and rescue. A live online game can also use [the shared QUIC host](server.md).
+
+## Identify the Studio and player builds
+
+In Studio 0.7.5, select **MCP → Copy Studio and player build details**. The clipboard contains the host and the most recent player built in this project session. Before the first build, `lastPlayer` is `null`. The status line shows a short commit ID. A trailing `*` means the checkout had local changes, and `?` means the build did not record that state.
+
+Run `./.tools/duxel-studio --build-info` to inspect the installed tool without opening a project. The MCP tool `game_workspace` returns the same information under `host`, even in edit-only mode.
+
+| Result | What to compare |
+| --- | --- |
+| `buildInfo.host` | The Studio, Game, Content and Duxel.Core assemblies used by the editor. `runtimePackageVersion` is the package version requested for the player. |
+| `buildInfo.player` | The Duxel.Game and Duxel.Core files selected by the player build, including NativeAOT and web builds. Compare each file's `sha256` when versions or commits match. |
+| `sha256` and `buildInfo.outputSha256` | The executable (or web `index.html`) and the full output directory, respectively. Changing an asset can change only the second hash. |
+
+Read these fields on `game_build`, `game_publish`, `game_play` (start or inspect) and `game_replay`. For `game_test`, look under `build`. Each assembly reports its version, commit, local changes and SHA-256. A missing commit or unknown working tree state appears as `null`. Studio stores `build-info.json` beside the generated `Game.csproj` and checks the record and output before reusing a cached build. If either changed, move the affected build folder aside and build again.
 
 ## Write the rules
 

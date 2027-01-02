@@ -26,7 +26,13 @@ internal static partial class Entry
     private static global::Game CreateGame() => new()
     {
         ReleaseInfo = ReleaseData.IsEmpty ? null : GameRelease.Parse(ReleaseData),
+#if DUXEL_MAC_PLAYER
+        // Older macOS hosts can open the game but reject the Windows icon
+        // before the first frame. Keep the asset for hosts that support it.
+        HasGameIcon = HasGameIcon && OperatingSystem.IsMacOS() && Duxel.MacOS.App.MacImageDecoder.Shared.CanDecode("game.ico")
+#else
         HasGameIcon = HasGameIcon
+#endif
     };
 
     private static void Play(Guid? handoff, string saves)

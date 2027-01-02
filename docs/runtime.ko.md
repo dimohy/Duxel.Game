@@ -6,7 +6,25 @@
 
 .NET 11을 설치한 뒤 저장소 루트에서 `dotnet run --file samples/fba/LightTrail.cs`를 실행합니다. 방향키나 WASD로 불빛 다섯 개를 모으세요. **R**로 다시 시작할 수 있습니다. [LightTrail.cs](../samples/fba/LightTrail.cs) 파일 하나에서 게임 규칙과 카메라, 데스크톱 앱을 시작하는 코드를 함께 살펴볼 수 있습니다.
 
-프로젝트에서 사용하려면 `Duxel.Game`과 운영체제에 맞는 호스트를 참조하세요. `Duxel.Windows.App`과 `Duxel.Linux.App`을 함께 참조할 수도 있습니다. 게임 패키지는 0.7.4, 호스트 패키지는 0.7.11을 사용하세요. 장면 파일과 glTF 모델을 불러올 때는 `Duxel.Game.Content`가 필요합니다. [Moonlake와 윈드포스트](../src/Duxel.Scenes)를 넣으려면 `Duxel.Scenes`를 추가하세요. Duxel 갤러리는 게임 런타임과 장면 라이브러리를 직접 참조합니다. 게임을 쓰지 않는 Duxel 앱은 게임 패키지를 설치할 필요가 없습니다.
+프로젝트에서 사용하려면 `Duxel.Game`과 운영체제에 맞는 호스트를 참조하세요. `Duxel.Windows.App`과 `Duxel.Linux.App`을 함께 참조할 수도 있습니다. 게임 패키지는 0.7.5, 호스트 패키지는 0.7.17을 사용하세요. 장면 파일과 glTF 모델을 불러올 때는 `Duxel.Game.Content`가 필요합니다. [Moonlake와 윈드포스트](../src/Duxel.Scenes)를 넣으려면 `Duxel.Scenes`를 추가하세요. Duxel 갤러리는 게임 런타임과 장면 라이브러리를 직접 참조합니다. 게임을 쓰지 않는 Duxel 앱은 게임 패키지를 설치할 필요가 없습니다.
+
+## macOS 호스트를 소스에서 빌드해 검사하기
+
+Mac에서는 Studio 0.7.5를 소스에서 빌드해야 편집기와 플레이어에 `Duxel.MacOS.App`을 포함할 수 있습니다. `global.json`에서 지정한 .NET SDK와 Xcode 명령줄 도구가 필요합니다. Mac에서 저장소 루트로 이동한 뒤 다음 명령을 실행하세요.
+
+```bash
+dotnet run --project tools/Duxel.GameStudio -c Release -- --project samples/Studio/voxel --build-test
+dotnet run --project tests/Duxel.Game.Tests -c Release -- --mesh-batch
+dotnet run --project tests/Duxel.Game.Tests -c Release -- --audio-device
+```
+
+NativeAOT 플레이어를 검사하려면 `--build-test --native`를 사용하세요. 실행 파일과 `libDuxelMac.dylib`를 비롯한 출력 파일을 함께 두세요. 테스트용 플레이어는 외부 제어 명령을 받으므로 배포용 플레이어는 따로 빌드합니다.
+
+`GameConnection`으로 서버에 접속하는 게임은 [macOS용 MsQuic](https://learn.microsoft.com/dotnet/fundamentals/networking/quic/quic-overview)도 필요합니다. `brew install libmsquic`으로 설치했다면 터미널에서 `DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix)/lib${DYLD_FALLBACK_LIBRARY_PATH:+:$DYLD_FALLBACK_LIBRARY_PATH}" ./MyGame`을 실행하세요. `./MyGame`에는 실제 실행 파일 경로를 넣습니다. 서버에 접속하기 전에 `GameConnection.Supported`가 참인지 확인하세요. Finder에서 게임을 열면 터미널에서 지정한 이 설정은 적용되지 않습니다.
+
+AppKit은 메인 스레드에서 창 모드를 바꿉니다. 다음 화면을 그릴 때 `Display.AppliedMode`로 적용 여부를 확인하세요. `FullWindow`는 메뉴 막대와 Dock을 제외한 작업 영역을 채우고, `Fullscreen`은 현재 모니터 전체에 테두리 없는 창을 표시합니다. `Windowed`로 돌아오면 원래 위치와 크기를 복원합니다. 마우스 오른쪽 버튼으로 시점을 돌리거나 테두리 없는 창에서 키보드 입력을 받으려면 Duxel 0.7.17 이상의 macOS 호스트를 사용하세요. macOS 플레이어는 Audio Queue Services로 효과음과 음악, 상대방의 음성을 재생합니다. macOS에서는 마이크 입력을 지원하지 않습니다.
+
+Studio를 빌드할 때 `-p:DuxelRuntimeVersion=<버전>`으로 사용할 호스트 패키지 버전을 지정합니다. 기본값인 0.7.17로 빌드한 데스크톱 플레이어에서는 창을 숨겨 호스트가 화면 그리기를 중단하면 `GameScript.Show`도 게임 시계를 멈춥니다. 창을 다시 열면 기존 틱에서 이어 갑니다. 서버의 시간은 계속 흐를 수 있습니다. 같은 버전으로 `Duxel.Game.Tests`를 빌드하고 `--live-clock`을 실행하면 창을 복원할 때와 화면이 일시적으로 느려질 때의 동작을 각각 확인할 수 있습니다.
 
 ## Studio 프로젝트
 
@@ -76,7 +94,7 @@ movingBlocks.Draw(batch, transform * world);
 ```csharp
 #:property TargetFramework=net11.0
 #:property PublishAot=false
-#:package Duxel.Game.Content@0.7.4
+#:package Duxel.Game.Content@0.7.5
 
 using System.Numerics;
 using Duxel.Game;
@@ -113,6 +131,18 @@ sealed class Walk : GameBehavior
 ```
 
 첫 틱 전에 기록을 시작하세요. 재생할 때는 시작 상태와 초당 틱 수, 난수 시드가 같아야 합니다. 기록에는 입력이 담깁니다. 게임 규칙에서 별도의 시계나 매번 다른 난수 시드를 사용하면 결과가 달라질 수 있습니다.
+
+### 이동을 기록하고 효과 재생하기
+
+관찰할 대상마다 [`GameMotionHistory`](../src/Duxel.Game/Runtime/GameMotionHistory.cs)를 하나씩 만드세요. 그리기 함수에서 입력을 받은 틱, 화면에 그린 위치, 카메라 위치를 `pose`에 담아 `history.Submit(ui, pose)`를 호출합니다. 서버에서 마지막으로 받은 시각은 `RemoteMotion.ServerMilliseconds`로 넣을 수 있습니다. 같은 스레드에서 렌더러의 프레임 측정값을 `history.Record(metrics)`에 넘기세요. 기록을 순서대로 읽거나 `Read()`로 집계할 수 있습니다. 그리기 번호로 원래 자세를 찾아 화면 제출 한 건당 한 번만 기록합니다. 화면 표시를 알리는 콜백은 늦게 올 수 있어 이 기록만으로 실제 입력 지연을 알 수는 없습니다. 순간이동과 원점 이동은 따로 표시하세요. 등속 구간에만 `ExpectedVelocity`를 넣고 정지 상태가 끝날 때까지 `StopTarget`을 유지합니다. 중간 기록이나 정지 시작 시점이 빠지면 정지에 걸린 시간을 알 수 없습니다.
+
+프레임 사이에 지나간 효과를 재생하려면 [`MotionCueCursor`](../src/Duxel.Game/Runtime/MotionCueCursor.cs)에 `MotionTrack`과 효과 시점을 밀리초 단위로 오름차순으로 넘기세요. `Start(state)`로 시작하고 매번 `Advance(nowMilliseconds, emit)`를 호출합니다. 반복 동작의 경계는 한 주기의 끝으로 지정합니다. 중간에 합류했다면 합류 시각을 함께 넘겨 이전 효과를 건너뛰세요. 기본 설정에서는 250ms보다 오래된 효과를 생략합니다. 중단할 때는 `Cancel()`을 호출합니다. 보상과 피해는 서버에서 판정하세요.
+
+### 장면을 전환하고 구역별로 갱신하기
+
+0.7.5의 [`RegionWorkQueue`](../src/Duxel.Game/Runtime/RegionWorkQueue.cs)는 키마다 필요한 입력 전체를 받습니다. 장면을 통째로 바꿀 때는 키 하나를 쓰고, 일부만 고칠 때는 영향을 받는 구역별로 키를 두세요. 준비 함수는 `Task`를 곧바로 반환해야 합니다. 준비 작업이 끝나면 렌더링 스레드에서 별도로 관리할 자원을 만들어 연결합니다. 준비 데이터가 `IDisposable`이면 큐가 사용 후 해제합니다.
+
+같은 스레드에서 `Request`로 요청하고 매 프레임 `Process(budget)`을 호출합니다. 한 번에 시작할 건수와 결과를 처리할 건수에 각각 같은 한도를 적용합니다. 빛을 가리는 변화, 화면에 보이는 구역, 배경 순으로 처리합니다. 같은 키의 새 요청이 오면 이전 결과는 버립니다. 준비 중이거나 오류가 났을 때는 `Visible(key)`로 직전 장면을 그릴 수 있습니다. 충돌과 선택 판정에는 `Current(key)`만 쓰세요. `LastError(key)`로 원인을 확인하고 새 요청으로 재시도합니다. 구역을 떠나면 `Remove(key)`를 호출하세요. 종료할 때는 렌더링 스레드에서 `TryClose()`가 참을 반환할 때까지 프레임마다 확인한 뒤 큐와 렌더러를 해제하세요. [장면과 격자 검사](../tests/Duxel.Game.Tests/RegionTests.cs)에서 예를 볼 수 있습니다.
 
 ## 장면과 자원
 
@@ -175,6 +205,42 @@ Console.WriteLine($"{world.BlockCount} blocks, {mesh.Faces} faces, {mesh.Quads} 
 - `UiMeshShader.Unlit` 재질은 자기 색을 유지합니다. 등불의 유리에 쓰세요.
 - 창 없이 그리는 `MeshBatch.End`도 CPU로 같은 빛을 그립니다. `FilmPainter`는 격자를 지원하지 않습니다.
 
+### 수면과 관절이 있는 메시 그리기
+
+[`EnvironmentFrame3D`](../src/Duxel.Game/Graphics3D/EnvironmentFrame3D.cs)에 해와 달의 방향, 바람, 물결의 기준 시각과 지역 원점을 한 프레임에 한 번만 담으세요. 그림자용 방향을 따로 주면 해가 움직여도 그림자 지도를 재사용할 수 있습니다. `WaterUv(localXZ)`로 수면 꼭짓점의 UV를 정하고 `Water(color, fullStrengthSpeed)`로 재질을 만드세요. 원점은 32미터 주기로 맞춥니다. `Lighting(settings)`는 기존 그림자 지도를 유지한 채 광원 방향을 바꿉니다.
+
+윤슬을 그릴 수 있는지는 `Material3D.SupportsWater`로 확인합니다. `Material3D.SupportsReflectiveWater`가 참이면 Core의 `UiWaterReflection`으로 만든 텍스처를 `ReflectiveWater(color, fullStrengthSpeed, texture)`에 넘길 수 있습니다. 이때는 장면의 좌표계를 고정하고 `UiWaterReflection`이 제공하는 UV 범위 0~1의 사각형을 쓰세요. 반투명한 면은 먼 곳부터 그립니다. 반사 텍스처가 투명한 곳에서는 같은 월드 XZ 위치의 일반 수면과 똑같이 물결이 움직입니다. 햇빛이 약할 때도 수평선 쪽 하늘색을 지정하세요.
+
+물에 뜬 물체를 움직이려면 `frame.Water(...)`로 만든 재질에서 `material.TrySampleWater(frame.WaterUv(localXZ), out float height, out Vector3 normal)`을 호출하세요. 평소 수위에 `height`(m)를 더하고 법선에 맞춰 물체를 기울이면 같은 세기와 시점의 물결을 따라갑니다. `ReflectiveWater`와 `RefractiveWater`에서는 이 함수에 월드 좌표의 XZ를 그대로 넘기세요. `Material3D.SupportsWaterHeight`가 거짓인 환경에서는 호출 결과가 거짓이고 높이는 0, 법선은 수직 위쪽입니다.
+
+항적을 그릴 때는 같은 시각의 수면과 물에 뜬 물체가 [`WaterDisturbance3D`](../src/Duxel.Game/Graphics3D/WaterDisturbance3D.cs) 하나를 함께 사용합니다. `WaterImpulse3D(Center, Height, Radius, Age, Speed, Lifetime)`에 장면의 XZ 좌표, 부호가 있는 높이(m), 처음 파동의 반폭(m), 발생 후 경과 시간(초), 바깥으로 퍼지는 속도(m/s), 지속 시간(초)을 넣으세요. 배가 움직여도 이미 생긴 파동의 중심은 그대로 둡니다. 장면 원점을 옮길 때는 파동의 중심과 메시의 이동량을 함께 보정하세요.
+
+```csharp
+var surface = original;
+var material = frame.Water(tint, fullStrengthSpeed);
+#if DUXEL_DISTURBED_WATER
+if (Material3D.SupportsDisturbedWater)
+{
+    var field = new WaterDisturbance3D(impulses);
+    surface = field.Deform(original, translation);
+    if (!ReferenceEquals(surface, original))
+        material = Material3D.DisturbedWater(tint, material.Roughness, frame.WavePhase);
+
+    var sceneXZ = localXZ + translation;
+    if (material.TrySampleWater(frame.WaterUv(sceneXZ), field, sceneXZ, out var height, out var normal))
+        PlaceFloat(level + height, normal);
+}
+#endif
+```
+
+예제의 `PlaceFloat`는 게임에서 물체의 위치와 기울기를 정하는 함수입니다. 여러 구역을 그린다면 반복문 밖에서 `field`를 한 번만 만드세요. `Deform`에 매번 평평한 원본 사각형과 XZ 이동량을 넘깁니다. 각 사각형은 X와 Z가 모두 최소인 꼭짓점부터 +Z, +X, −Z 순서로 정점 네 개를 놓고 인덱스는 `012, 023`으로 지정합니다. UV는 미터 단위로 이어지게 합니다. 기본 간격은 0.125m입니다. 항적 사이의 평평한 부분은 성기게 두고 파동이 닿지 않은 메시는 재사용합니다. 직접 만든 격자에 `RefractiveWater`를 쓸 때는 `field.Displace(vertex, translation, refractive: true)`로 양수인 수심도 함께 조절할 수 있습니다.
+
+Studio 0.7.5의 데스크톱·웹 템플릿은 런타임 버전이 0.7.17 이상이면 `DUXEL_DISTURBED_WATER`를 정의합니다. 실제로 불러온 Core에서 `SupportsDisturbedWater`도 확인하세요. 별도 프로젝트에서는 이 API가 들어 있는 Game을 참조할 때 기호를 정의합니다. 이전 런타임에서는 원본 메시와 재질을 유지합니다.
+
+`Material3D.SupportsRefractiveWater`가 참이면 수평면을 작은 삼각형으로 나누고 `frame.RefractiveWater(color, fullStrengthSpeed, bed)`로 그릴 수 있습니다. 정점 UV의 첫 값에는 잔잔한 수면부터 바닥까지의 수심(m)을 넣고 둘째 값에는 진폭 배율을 넣으세요. 고정할 물가에서 0으로 시작해 탁 트인 곳에서 1이 되도록 높입니다. 같은 카메라로 물속 물체만 별도로 그린 RGBA8 텍스처를 넘기세요. RGB에 알파를 미리 곱합니다. 수면이 오르내리며 물밑이 굴절돼 보이고, 투명한 부분에는 기존 배경이 보입니다. 이 기능이 없는 런타임에서는 텍스처를 무시하고 잔잔한 수면을 그립니다.
+
+같은 메시를 다른 자세로 여러 번 그릴 때 `MeshBatch.SupportsPoseBatching`이 참이면 `MeshBatch.BatchPoses = true`를 시험할 수 있습니다. 기본값은 자세별로 따로 그립니다. 새 Core와 렌더러를 함께 쓰면 불투명한 면이나 알파값으로 구멍을 낸 면을 조건이 맞을 때 한 번에 그립니다. `End`를 호출할 때까지 관절 배열은 바꾸지 마세요. 자세가 같으면 배열도 공유하세요. [자세별 검사](../tests/Duxel.Game.Tests/PoseBatchTests.cs)에서 그림자와 프레임 처리 시간, 전송량을 비교합니다.
+
 ## 장면 파일에 효과 저장하기
 
 [SceneEffects](../src/Duxel.Game/Graphics/SceneEffects.cs)는 카메라에 따라 바뀌는 행렬을 제외한 효과 설정을 보관합니다. 기존 장면은 `effects`가 없어도 열립니다. 다음 예시는 윈드포스트 장면의 최상위에 넣습니다.
@@ -209,3 +275,17 @@ dotnet run --project tools/Duxel.GameStudio -c Release -- --benchmark 1800 --sce
 `--verify`에는 새 폴더나 빈 폴더를 지정하세요. YAML 파일 5개, 템플릿마다 편집·실행 화면을 한 장씩 담은 PNG 파일 10개, `result.txt`가 생깁니다. 검사 결과와 화면을 함께 살펴보세요. 성능 검사는 처음 60프레임을 제외하고 120~10,000프레임을 측정합니다. City는 실행한 창에 키 입력도 보냅니다. 시간은 화면 표시를 요청하는 시점까지 측정하므로 모니터에 나타날 때까지 걸리는 시간은 포함하지 않습니다. 드라이버와 창 크기, 렌더링 설정, 실행 조건을 맞춰 비교하세요.
 
 일반 편집 창을 열려면 `--verify`를 빼고 `--scene Windpost`만 전달하세요. `--verify`는 장면마다 편집과 실행 화면을 그린 후 자동으로 종료합니다. [DuxelFrameCapture](https://github.com/dimohy/Duxel/blob/main/src/Duxel.App/DuxelFrameCapture.cs)가 앱의 Vulkan 프레임에서 RGBA 픽셀을 읽어 PNG로 저장합니다. 바탕 화면이나 다른 앱은 캡처하지 않습니다.
+
+### 렌더링과 WebP 패키지 검사하기
+
+PowerShell 7.4 이상에서 새 출력 폴더를 지정하세요. [검사 스크립트](../tests/Test-Rendering.ps1)는 솔루션을 Release로 빌드하고 glTF가 참조하는 외부 WebP 파일과 GLB에 들어 있는 WebP 이미지의 투명도를 검사합니다. 패키지의 코덱 DLL과 라이선스도 대조합니다. 글꼴이 있으면 CPU로 영상 렌더링을 검사합니다.
+
+```powershell
+./tests/Test-Rendering.ps1 -OutputDirectory ./artifacts/render-check
+```
+
+Windows에 맑은 고딕이 설치돼 있으면 해당 글꼴을 씁니다. 다른 환경에서는 `-Font`로 글꼴 파일을 지정하세요. Blender 실행 파일과 Open Image Denoise 라이브러리는 각각 `-Blender`와 `-Oidn`으로 지정합니다. 환경 변수 `DUXEL_BLENDER`와 `DUXEL_OIDN`도 사용할 수 있습니다. Blender는 PATH에서도 찾습니다. GPU 검사를 생략하려면 `-SkipGpu`를 쓰세요.
+
+`results.json`에는 항목별로 통과(`passed`), 실패(`failed`), 건너뜀(`skipped`)을 기록합니다. 선택 도구가 없으면 해당 검사를 건너뛰고, 직접 지정한 경로가 잘못됐으면 실패로 기록합니다. `-RequireAll`을 쓰면 건너뛴 항목이 있어도 명령이 오류로 끝납니다.
+
+이미 빌드한 Release 파일을 사용하려면 `-NoBuild`를 지정하세요. 빌드할 때 `--artifacts-path`를 지정했다면 `-ArtifactsPath`에 같은 경로를 넣으세요. 패키지만 검사할 때는 `./tests/Test-StudioMcp.ps1 -Output ./artifacts/package-check -PackagesOnly`를 실행하세요.

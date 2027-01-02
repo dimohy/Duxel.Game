@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Duxel.Core;
 
 namespace Duxel.Game;
@@ -15,6 +16,97 @@ public readonly record struct Material3D(Vector4 Color, UiTextureId Texture = de
 
     public static Material3D Solid(UiColor color, UiMeshShader shader = UiMeshShader.Lit) =>
         new(ToVector(color), Shader: shader);
+
+    // The Studio runtime may still be pinned to a Core without the water program.
+    private static readonly UiMeshShader WaterMode =
+        Enum.TryParse<UiMeshShader>("Water", out var mode) ? mode : UiMeshShader.Shadow;
+    private static readonly UiMeshShader ReflectionMode =
+        Enum.TryParse<UiMeshShader>("ReflectiveWater", out var reflection) ? reflection : UiMeshShader.Shadow;
+    private static readonly UiMeshShader RefractionMode =
+        Enum.TryParse<UiMeshShader>("RefractiveWater", out var refraction) ? refraction : UiMeshShader.Shadow;
+    private static readonly UiMeshShader DisturbedMode =
+        Enum.TryParse<UiMeshShader>("DisturbedWater", out var disturbed) ? disturbed : UiMeshShader.Shadow;
+    private delegate float SampleHeight(Vector2 metres, float strength, float phase, out Vector3 normal);
+    private static readonly SampleHeight? WaterHeight =
+        typeof(UiMeshInstance).GetMethod("WaterHeight")?.CreateDelegate<SampleHeight>();
+
+    /// <summary>True when the loaded Core provides animated water instead of a tinted sheet.</summary>
+    public static bool SupportsWater => WaterMode != UiMeshShader.Shadow;
+    public static bool SupportsReflectiveWater => ReflectionMode != UiMeshShader.Shadow;
+    public static bool SupportsWaterHeight => SupportsWater && WaterHeight != null;
+    public static bool SupportsRefractiveWater => RefractionMode != UiMeshShader.Shadow && SupportsWaterHeight;
+    public static bool SupportsDisturbedWater => DisturbedMode != UiMeshShader.Shadow && SupportsWaterHeight;
+    // A fallback sheet still separates draws. Do not give every old projected shadow this behaviour.
+    private bool StillWater { get; init; }
+    internal bool DisplacesWater => SupportsRefractiveWater && Shader == RefractionMode;
+    internal bool IsWater => Shader == UiMeshShader.Shadow ? StillWater :
+        Shader == WaterMode || Shader == ReflectionMode || Shader == DisturbedMode || DisplacesWater;
+    internal bool Blended => Shader == UiMeshShader.Shadow || IsWater;
+
+    /// <summary>Translucent horizontal water with metre-space UVs. Wave strength and phase
+    /// in turns are in [0,1]. Older runtimes draw the still, tinted sheet.</summary>
+    public static Material3D Water(UiColor color, float strength, float phase) =>
+        new(ToVector(color), Roughness: strength, Metallic: phase, Shader: WaterMode) { StillWater = !SupportsWater };
+
+    /// <summary>The same lighting and metre UVs as Water. Local height and slope are supplied by
+    /// WaterDisturbance3D.Deform. On older Core versions, keep the original mesh and Water.</summary>
+    public static Material3D DisturbedWater(UiColor color, float strength, float phase) =>
+        SupportsDisturbedWater ? new(ToVector(color), Roughness: strength, Metallic: phase, Shader: DisturbedMode)
+            : Water(color, strength, phase);
+
+    /// <summary>Draw a horizontal patch with the RGBA image from UiWaterReflection.
+    /// Older renderers ignore the image and display a still sheet. The patch has normalized UVs.</summary>
+    public static Material3D ReflectiveWater(UiColor color, float strength, float phase, UiTextureId reflection)
+    {
+        if (SupportsReflectiveWater && reflection == default)
+            throw new ArgumentException("Supply a reflection texture.", nameof(reflection));
+        return new(ToVector(color), SupportsReflectiveWater ? reflection : default, strength, phase, 0, ReflectionMode)
+            { StillWater = !SupportsReflectiveWater };
+    }
+
+    /// <summary>A triangulated horizontal sheet. UV.X is the depth in metres and UV.Y the
+    /// wave amplitude from 0 at a fixed bank to 1 on the open water. Supply a premultiplied
+    /// view of submerged objects captured from the same camera before drawing the sheet.</summary>
+    public static Material3D RefractiveWater(UiColor color, float strength, float phase, UiTextureId bed)
+    {
+        if (SupportsRefractiveWater && bed == default)
+            throw new ArgumentException("Supply the submerged view.", nameof(bed));
+        return new(ToVector(color), SupportsRefractiveWater ? bed : default, strength, phase, 0,
+            SupportsRefractiveWater ? RefractionMode : UiMeshShader.Shadow) { StillWater = !SupportsRefractiveWater };
+    }
+
+    /// <summary>Sample open water before distance filtering using this material's strength and
+    /// phase. Supply metre UVs for Water and world XZ for reflected or refracted water. A false
+    /// result means that the material or runtime has no wave field. Height is relative to still water.</summary>
+    public bool TrySampleWater(Vector2 metres, out float height, out Vector3 normal)
+    {
+        if (IsWater && Shader != UiMeshShader.Shadow && WaterHeight is { } sample)
+        {
+            height = sample(metres, Roughness, Metallic, out normal);
+            return true;
+        }
+        height = 0;
+        normal = Vector3.UnitY;
+        return false;
+    }
+
+    /// <summary>Sample wind and local waves together. The wind uses the mesh UV in metres
+    /// and the local field uses scene XZ. Height is relative to the undisturbed level.</summary>
+    public bool TrySampleWater(Vector2 metres, WaterDisturbance3D field, Vector2 sceneXZ,
+        out float height, out Vector3 normal)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        if (!SupportsDisturbedWater || Shader == ReflectionMode || !TrySampleWater(metres, out height, out normal))
+        {
+            height = 0;
+            normal = Vector3.UnitY;
+            return false;
+        }
+        height += field.Sample(sceneXZ, out var gradient);
+        if (gradient != Vector2.Zero)
+            normal = Vector3.Normalize(normal / normal.Y - new Vector3(gradient.X, 0, gradient.Y));
+        return true;
+    }
 
     public static Vector4 ToVector(UiColor color)
     {
@@ -66,11 +158,23 @@ public readonly record struct Lighting3D(Vector3 ToLight, Vector3 LightColor, fl
     }
 }
 
-/// <summary>Collects opaque and alpha-tested objects, culls their bounds and groups shared geometry into indexed draws.</summary>
+/// <summary>Collects visible meshes into indexed draws. A run of adjacent water instances
+/// separates the groups before and after it, preserving the order of translucent sheets.</summary>
 public sealed partial class MeshBatch
 {
+    // Resolve once against the loaded Core, including when this library was built with the older player package.
+    private delegate void SetOffset(ref UiMeshInstance instance, int value);
+    private static readonly SetOffset? SetJointOffset =
+        typeof(UiMeshInstance).GetProperty("JointOffset")?.SetMethod?.CreateDelegate<SetOffset>();
+
+    public static bool SupportsPoseBatching => SetJointOffset != null;
+
+    /// <summary>Opt in to one draw for different poses of the same opaque or cutout mesh.
+    /// Older runtimes keep separate draws. Repeated references to a pose share the same matrices.</summary>
+    public bool BatchPoses { get; set; }
+
     private readonly record struct Group(UiMeshGeometry Mesh, UiTextureId Texture, Matrix4x4[]? Pose,
-        UiTextureId NormalTexture, float NormalScale, UiMeshFaces Faces, int SurfaceIndex);
+        UiTextureId NormalTexture, float NormalScale, UiMeshFaces Faces, int SurfaceIndex, bool Water, int Section);
     // One draw of the current view. Kept for the next one, so its storage can be filled again.
     private sealed class Bucket
     {
@@ -78,11 +182,34 @@ public sealed partial class MeshBatch
         public Group Group;
         public float Nearest;
         public bool Cutout;
+        private Dictionary<Matrix4x4[], int>? _offsets;
+        private List<Matrix4x4>? _poses;
+
+        public ReadOnlySpan<Matrix4x4> Joints => _poses is { Count: > 0 } ? CollectionsMarshal.AsSpan(_poses) : Group.Pose;
+
+        public int PoseOffset(Matrix4x4[] palette)
+        {
+            _offsets ??= new(ReferenceEqualityComparer.Instance);
+            _poses ??= [];
+            if (_offsets.TryGetValue(palette, out int offset)) return offset;
+            offset = _poses.Count;
+            _poses.AddRange(palette.AsSpan());
+            _offsets.Add(palette, offset);
+            return offset;
+        }
+
+        public void Clear()
+        {
+            Instances.Clear();
+            Group = default;
+            _offsets?.Clear();
+            _poses?.Clear();
+        }
     }
     private readonly Dictionary<Group, int> _groups = [];
     private readonly List<Bucket> _buckets = [];
     private ulong[] _order = [];
-    // Projected shadows blend with everything drawn before them.
+    // Blended surfaces keep their order relative to everything submitted before them.
     private int _firstBlended;
     // Most objects repeat the group of the previous draw. Valid until Finish clears the groups.
     private Group _last;
@@ -155,10 +282,20 @@ public sealed partial class MeshBatch
         return Passes(minimum, maximum, world, out _) != 0;
     }
 
-    private UiMeshPasses Passes(Vector3 minimum, Vector3 maximum, in Matrix4x4 world, out float nearest)
+    private UiMeshPasses Passes(Vector3 minimum, Vector3 maximum, in Matrix4x4 world, out float nearest,
+        bool displacesWater = false)
     {
         var reach = new ClipReach(minimum, maximum, MatrixProduct.Multiply(world, _view.ViewProjection));
         nearest = reach.Nearest;
+        if (displacesWater)
+        {
+            // The sum of the full-strength wave amplitudes is below 18 cm. Displacement
+            // happens in world Y after the model transform, even for scaled water grids.
+            var vp = _view.ViewProjection;
+            var lift = new Vector4(vp.M21, vp.M22, vp.M23, vp.M24) * .18f;
+            return reach.Inside(Vector4.Abs(ClipReach.SidePlanes(lift)) + new Vector4(1e-5f),
+                Vector4.Abs(ClipReach.EndPlanes(lift)) + new Vector4(1e-5f)) ? UiMeshPasses.Camera : 0;
+        }
         if (!_view.ShadowMap.Enabled) return reach.Visible ? UiMeshPasses.All : 0;
         bool casts = reach.Inside(_casterSides, _casterEnds)
             && Camera3D.Visible(minimum, maximum, world, _view.ShadowMap.ViewProjection);
@@ -172,18 +309,22 @@ public sealed partial class MeshBatch
         ArgumentNullException.ThrowIfNull(mesh);
         if ((palette?.Length ?? 0) < mesh.RequiredJoints || palette?.Length > 256)
             throw new ArgumentException("The skin pose does not match the mesh.", nameof(palette));
-        var passes = Passes(mesh.Minimum, mesh.Maximum, world, out float nearest);
+        var passes = Passes(mesh.Minimum, mesh.Maximum, world, out float nearest, material.DisplacesWater);
         if (mesh.RequiredJoints > 0) passes = UiMeshPasses.All;
         else if (passes == 0)
         {
             Culled++;
             return false;
         }
-        var key = new Group(mesh, material.Texture, palette, material.NormalTexture, material.NormalScale,
-            material.Faces, material.SurfaceIndex);
+        bool combine = BatchPoses && SupportsPoseBatching && mesh.RequiredJoints > 0 && !material.Blended;
+        var key = new Group(mesh, material.Texture, combine ? null : palette, material.NormalTexture, material.NormalScale,
+            material.Faces, material.SurfaceIndex, material.IsWater, _last.Section);
         int index = _lastIndex;
         if (index < 0 || !_last.Equals(key))
         {
+            // The same mesh may occur on both sides of the water. Reusing a bucket
+            // across that boundary would move the later instance in front of the sheet.
+            if (key.Water || _last.Water) key = key with { Section = key.Section + 1 };
             if (!_groups.TryGetValue(key, out index))
             {
                 index = _groups.Count;
@@ -195,10 +336,12 @@ public sealed partial class MeshBatch
             _lastIndex = index;
         }
         var bucket = _buckets[index];
-        bucket.Instances.Add(new(world, material.Color, material.Roughness, material.Metallic, material.AlphaCutoff, material.Shader), passes);
+        var instance = new UiMeshInstance(world, material.Color, material.Roughness, material.Metallic, material.AlphaCutoff, material.Shader);
+        if (combine) SetJointOffset!(ref instance, bucket.PoseOffset(palette!));
+        bucket.Instances.Add(instance, passes);
         if ((passes & UiMeshPasses.Camera) != 0) bucket.Nearest = MathF.Min(bucket.Nearest, nearest);
         bucket.Cutout |= material.AlphaCutoff > 0 && material.Texture != default;
-        if (material.Shader == UiMeshShader.Shadow) _firstBlended = Math.Min(_firstBlended, index);
+        if (material.Blended) _firstBlended = Math.Min(_firstBlended, index);
         Submitted++;
         Triangles += mesh.Indices.Length / 3;
         return true;
@@ -242,7 +385,7 @@ public sealed partial class MeshBatch
                     {
                         var bucket = _buckets[(int)(uint)entry];
                         var group = bucket.Group;
-                        ui.SubmitMeshBuffer(group.Mesh, view, bucket.Instances, group.Texture, group.Pose);
+                        ui.SubmitMeshBuffer(group.Mesh, view, bucket.Instances, group.Texture, bucket.Joints);
                         DrawCalls++;
                     }
                 }
@@ -270,11 +413,7 @@ public sealed partial class MeshBatch
 
     private void Finish()
     {
-        for (int i = 0; i < _groups.Count; i++)
-        {
-            _buckets[i].Instances.Clear();
-            _buckets[i].Group = default;
-        }
+        for (int i = 0; i < _groups.Count; i++) _buckets[i].Clear();
         _groups.Clear();
         _last = default;
         _lastIndex = -1;

@@ -21,11 +21,11 @@ stone_host --data ./artifacts/one --bind 127.0.0.1 --port 32781 --services 32782
   --cert /path/to/server.pem --key /path/to/private.key
 ```
 
-`dotnet tool install Duxel.GameHost --version 0.7.4 --tool-path ./.tools`로 설치한 경우 `./.tools/duxel-gamehost`에 같은 옵션을 전달하세요. ID는 영문 소문자, 숫자, 하이픈으로 1~40자까지 쓸 수 있습니다. 모듈과 의존 파일, .deps.json을 함께 배치하고 운영체제와 CPU에 맞는 네이티브 라이브러리를 사용하세요. 모듈은 서버 프로세스의 권한으로 실행되므로 신뢰하는 코드만 등록합니다.
+`dotnet tool install Duxel.GameHost --version 0.7.5 --tool-path ./.tools`로 설치한 경우 `./.tools/duxel-gamehost`에 같은 옵션을 전달하세요. ID는 영문 소문자, 숫자, 하이픈으로 1~40자까지 쓸 수 있습니다. 모듈과 의존 파일, .deps.json을 함께 배치하고 운영체제와 CPU에 맞는 네이티브 라이브러리를 사용하세요. 모듈은 서버 프로세스의 권한으로 실행되므로 신뢰하는 코드만 등록합니다.
 
 ### 게임 모듈 등록하기
 
-.NET 11 프로젝트에서 `Duxel.Game.Server` 0.7.4를 참조하고 `IServerGame`을 구현하세요. 0.5.0부터 호스트가 실행할 게임은 [모듈 초기화 메서드](../src/Duxel.Game.Server/ServerGameModule.cs)에서 한 번만 등록합니다. 이전 모듈은 아래 예제의 `MyGame`을 실제 구현 클래스로 바꿔 추가한 뒤 다시 빌드하세요. 호스트는 등록한 함수로 인스턴스를 만들고, 등록이 없거나 중복되면 시작을 중단합니다.
+.NET 11 프로젝트에서 `Duxel.Game.Server` 0.7.5를 참조하고 `IServerGame`을 구현하세요. 0.5.0부터 호스트가 실행할 게임은 [모듈 초기화 메서드](../src/Duxel.Game.Server/ServerGameModule.cs)에서 한 번만 등록합니다. 이전 모듈은 아래 예제의 `MyGame`을 실제 구현 클래스로 바꿔 추가한 뒤 다시 빌드하세요. 호스트는 등록한 함수로 인스턴스를 만들고, 등록이 없거나 중복되면 시작을 중단합니다.
 
 ```csharp
 using Duxel.Game.Server;
@@ -45,6 +45,14 @@ internal static class GameEntry
 - 상태와 메타데이터는 RocksDB에 저장합니다. 키의 첫 바이트 0은 호스트가 사용합니다.
 - [지도](../src/Duxel.Game.Server/GameMap.cs)는 구역 번호별 `.dgm` 파일에 저장합니다. 게임이 압축한 바이트를 `PutPage(slot, revision, data)`에 넘기세요. 호스트가 파일에 먼저 기록한 뒤 상태와 위치 정보를 한꺼번에 확정합니다. 페이지 하나는 16 MiB까지 쓸 수 있습니다. 빈 데이터는 삭제를 뜻하며 변경 내역에 남습니다.
 - 구역 한 곳은 `GetPage`, 범위는 `ScanPages`로 읽습니다. 변경 버전과 필요한 칸을 지정하면 읽을 양을 줄일 수 있습니다.
+
+### 응답을 받지 못한 요청 다시 확인하기
+
+Duxel.Game.Server 0.7.5에서는 [`GameRequestJournal`](../src/Duxel.Game.Server/GameRequestJournal.cs)을 쓸 수 있습니다. 서버가 확인한 플레이어와 동작별로 정해 둔 1바이트 코드를 넘기세요. 각 플레이어가 같은 동작을 새로 요청할 때마다 이전보다 큰 양의 정수를 번호로 씁니다. 다시 보낼 때는 번호와 요청 내용을 그대로 유지하세요. 같은 플레이어의 상태를 바꾸는 모든 작업에 `GameRequestJournal.Partition(player)`을 지정합니다. 처리 함수는 해당 파티션의 데이터만 바꾸고 외부 서비스를 호출하지 않아야 합니다.
+
+`Apply`는 상태 변경과 변경 후 버전, 응답을 한 트랜잭션에 저장합니다. 예외가 나면 함께 취소합니다. 같은 요청이 다시 오면 `Replayed`와 저장한 결과를 돌려줍니다. 결과만 확인하려면 `Find`를 쓰세요. 기록이 남아 있는 번호를 다른 내용으로 보내면 `Conflict`가 됩니다. 마지막으로 처리한 번호 이하의 요청은 기록이 사라져도 다시 실행하지 않습니다. `Unknown`이나 `Conflict`를 받으면 서버의 현재 상태를 다시 읽으세요.
+
+플레이어와 동작별로 최근 응답을 최대 16건까지 10분간 보관합니다. 요청은 최대 1,024바이트, 응답은 최대 4,096바이트입니다. 다음 저장이 성공할 때 만료된 기록을 정리합니다. 마지막으로 처리한 번호는 정리 후에도, 서버를 재시작한 뒤에도 유지됩니다. [취소, 재전송과 복구 검사](../tests/Duxel.Game.Server.Tests/RequestJournalTests.cs)에서 예를 볼 수 있습니다.
 
 ### 백업과 복구
 

@@ -1,0 +1,13 @@
+<Project>
+  <!-- Capture the files selected for this target, including AOT builds where
+       the published player no longer ships the managed engine assemblies. -->
+  <Target Name="RecordDuxelPlayerInputs" AfterTargets="ResolveReferences">
+    <ItemGroup>
+      <!-- The browser compiler uses its own ordered _DuxelInput list. -->
+      <_StudioEngineReference Include="@(ReferencePath)"
+                              Condition="'%(ReferencePath.Filename)' == 'Duxel.Game' or '%(ReferencePath.Filename)' == 'Duxel.Core'" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(MSBuildProjectDirectory)/obj/duxel-inputs.txt" Lines="@(_StudioEngineReference->'%(FullPath)')"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+</Project>

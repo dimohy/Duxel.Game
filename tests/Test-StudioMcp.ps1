@@ -5,19 +5,34 @@ param(
     [switch] $NativeAot,
     [switch] $WebAssembly,
     [switch] $Graphics,
-    [switch] $NoBuild
+    [switch] $NoBuild,
+    [switch] $PackagesOnly,
+    [string] $ArtifactsPath
 )
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $root = Split-Path $PSScriptRoot -Parent
-$out = [IO.Path]::GetFullPath($Output)
+if ($PackagesOnly -and ($NativeAot -or $WebAssembly -or $Graphics)) {
+    throw 'Package checks alone do not run NativeAOT, web or graphics tests.'
+}
+$out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
 if ((Test-Path -LiteralPath $out) -and (Get-ChildItem -LiteralPath $out -Force)) {
     throw 'Use an empty directory for the Studio test.'
 }
 $feed = (New-Item -ItemType Directory -Force -Path (Join-Path $out packages)).FullName
 $tools = Join-Path $out tools
 $version = ([xml](Get-Content (Join-Path $root Directory.Build.props) -Raw)).Project.PropertyGroup.DuxelVersion
+$layout = @()
+if ($ArtifactsPath) {
+    $ArtifactsPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ArtifactsPath)
+    $layout = @('--artifacts-path', $ArtifactsPath)
+}
+function Get-StudioBinary([string]$Project, [string]$Extension) {
+    $name = Split-Path $Project -Leaf
+    if ($ArtifactsPath) { return Join-Path $ArtifactsPath "bin/$name/release/$name.$Extension" }
+    return Join-Path $root "$Project/bin/Release/net11.0/$name.$Extension"
+}
 $cache = $env:NUGET_PACKAGES
 $addTools = $env:DOTNET_ADD_GLOBAL_TOOLS_TO_PATH
 
@@ -36,9 +51,9 @@ function Assert-DesktopExecutable([string] $Path) {
 Push-Location -LiteralPath $root
 try {
     $env:DOTNET_ADD_GLOBAL_TOOLS_TO_PATH = 'false'
-    if (!$NoBuild) { dotnet build Duxel.Game.slnx -c Release -m:4 -warnaserror }
-    Assert-DesktopExecutable (Join-Path $root 'tools/Duxel.GameStudio/bin/Release/net11.0/Duxel.GameStudio.exe')
-    dotnet pack Duxel.Game.slnx -c Release --no-build "-p:PackageOutputPath=$feed" -warnaserror
+    if (!$NoBuild) { dotnet build Duxel.Game.slnx -c Release -m:4 -warnaserror @layout }
+    Assert-DesktopExecutable (Get-StudioBinary 'tools/Duxel.GameStudio' 'exe')
+    dotnet pack Duxel.Game.slnx -c Release --no-build "-p:PackageOutputPath=$feed" -warnaserror @layout
     $expected = 'Duxel.Game', 'Duxel.Game.Content', 'Duxel.Scenes', 'Duxel.GameStudio', 'Duxel.Game.Server', 'Duxel.GameHost'
     foreach ($id in $expected) {
         $nupkg = Join-Path $feed "$id.$version.nupkg"
@@ -56,6 +71,16 @@ try {
                 }
             }
             elseif ($id -eq 'Duxel.GameStudio') {
+                $studioDir = Split-Path (Get-StudioBinary 'tools/Duxel.GameStudio' 'dll') -Parent
+                foreach ($file in 'Sdcb.SimdCodecs.Webp.dll','Sdcb.SimdCodecs.Abstractions.dll','ThirdParty/Sdcb.SimdCodecs-LICENSE.txt') {
+                    $matchesInPackage = @($zip.Entries | Where-Object { $_.FullName -clike "tools/net11.0/*/$file" })
+                    if ($matchesInPackage.Count -ne 1 -or !$matchesInPackage[0].Length) { throw "Missing or ambiguous $file in Studio." }
+                    $stream = $matchesInPackage[0].Open()
+                    try { $sha = Get-FileHash -InputStream $stream }
+                    finally { $stream.Dispose() }
+                    $source = if ($file.EndsWith('.txt')) { Join-Path $root "tools/Duxel.GameStudio/$file" } else { Join-Path $studioDir $file }
+                    if ($sha.Hash -ne (Get-FileHash -LiteralPath $source).Hash) { throw "Incorrect $file in Studio." }
+                }
                 foreach ($name in 'ModelContextProtocol.Core.dll','Duxel.Game.dll','Duxel.GameStudio.dll',
                     'Duxel.Game.LICENSE.txt','Duxel.Game.NOTICE.txt','ThirdParty/ModelContextProtocol.Core-LICENSE.txt',
                     'ThirdParty/Microsoft.Extensions.AI.Abstractions-LICENSE.txt','ThirdParty/System.IO.Hashing-NOTICES.txt') {
@@ -64,9 +89,23 @@ try {
             }
             else {
                 if ($files -cnotcontains "lib/net11.0/$id.dll") { throw "Missing net11.0 in $id." }
+                if ($id -eq 'Duxel.Game.Content') {
+                    $reader = [IO.StreamReader]::new($zip.GetEntry("$id.nuspec").Open())
+                    try { $spec = [xml]$reader.ReadToEnd() }
+                    finally { $reader.Dispose() }
+                    $dependency = $spec.package.metadata.dependencies.group.dependency | Where-Object id -eq 'Sdcb.SimdCodecs.Webp'
+                    $project = [xml](Get-Content -Raw "$root/src/$id/$id.csproj")
+                    $reference = $project.Project.ItemGroup.PackageReference | Where-Object Include -eq 'Sdcb.SimdCodecs.Webp'
+                    if (!$reference.Version -or $dependency.version -ne $reference.Version) { throw 'WebP dependency mismatch in Content.' }
+                }
             }
         }
         finally { $zip.Dispose() }
+    }
+
+    if ($PackagesOnly) {
+        "PASS $($expected.Count) packages, including the Content WebP dependency and Studio codec DLLs and license."
+        return
     }
 
     # Only install from the just-built feed, without modifying the user's package cache or PATH.
@@ -77,7 +116,9 @@ try {
     # A GUI tool shim returns immediately in PowerShell, losing the result of a command.
     $config = (& $studio --mcp-config --workspace $out) | ConvertFrom-Json
     if ($config.mcpServers.duxel.command -ne 'dotnet') { throw 'The Studio CLI must wait for its result.' }
-    $client = 'tests/Duxel.GameStudio.Mcp.Tests/bin/Release/net11.0/Duxel.GameStudio.Mcp.Tests.dll'
+    $installed = (& $studio --build-info) | ConvertFrom-Json
+    if ($installed.studio.version -cne $version) { throw 'The installed Studio version does not match the package.' }
+    $client = Get-StudioBinary 'tests/Duxel.GameStudio.Mcp.Tests' 'dll'
     $options = @()
     if ($NativeAot) { $options += '--native' }
     if ($Graphics) { $options += '--graphics' }
@@ -91,6 +132,19 @@ try {
         throw 'Managed production and verification output must be separate.'
     }
     foreach ($player in @($release, $managed.build)) {
+        foreach ($part in 'studio','game','content','duxel') {
+            $entry = $installed.$part
+            if (!$entry.sha256 -or $entry.sha256 -cne $player.buildInfo.host.$part.sha256) {
+                throw "Installed Studio and player disagree about the host $part."
+            }
+        }
+        foreach ($part in 'game','duxel') {
+            $entry = $player.buildInfo.player.$part
+            $engine = Join-Path $player.directoryPath "$($entry.name).dll"
+            if ((Get-FileHash -LiteralPath $engine).Hash -ne $entry.sha256) {
+                throw "Incorrect $part hash in the CLI build result."
+            }
+        }
         $dll = [IO.Path]::ChangeExtension($player.executable, '.dll')
         $assembly = [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes($dll))
         foreach ($marker in 'GamePlayTest','RunVerification','TestReport','PlayRequest') {

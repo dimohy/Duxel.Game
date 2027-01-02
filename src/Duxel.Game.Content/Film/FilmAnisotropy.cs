@@ -7,14 +7,22 @@ internal sealed partial class FilmLighting
 {
     // Only materials using KHR_materials_anisotropy need tangent storage. With no authored
     // tangent, derive the U direction and UV handedness from the current deformed triangle.
-    private readonly GpuArray<Vector4> _tangents;
+    private readonly Vector4[] _tangents;
+
+    // The published runtime (0.7.11) predates UiMeshFragment.Triangle. Bind once so the
+    // same Game assembly also consumes the exact rasterizer coordinates on newer runtimes.
+    private delegate (int FirstIndex, Vector2 Coordinates) ReadTriangle(in UiMeshFragment hit);
+    private static readonly ReadTriangle? RasterTriangle = typeof(UiMeshFragment).GetProperty("Triangle")?
+        .GetMethod!.CreateDelegate<ReadTriangle>();
+    private readonly MeshRayScene?[]? _legacyParts;
 
     private void UpdateTangents(int index, UiMeshGeometry mesh, Matrix4x4 world, ReadOnlySpan<Matrix4x4> joints)
     {
         var vertices = mesh.Vertices;
         var indices = mesh.Indices;
-        var dst = _tangents.Span[_surfaces[index].Tangent..];
+        var dst = _tangents.AsSpan(_surfaces[index].Tangent);
         var authored = _model.Parts[index].Tangents;
+        dst = dst[..(authored != null ? indices.Length : indices.Length / 3)];
         if (authored != null)
         {
             for (int i = 0; i < indices.Length; i++)
@@ -26,10 +34,8 @@ internal sealed partial class FilmLighting
                 var axis = Vector3.TransformNormal(new(t.X, t.Y, t.Z), m);
                 dst[i] = new(axis, m.GetDeterminant() < 0 ? -t.W : t.W);
             }
-            return;
         }
-
-        for (int i = 0; i < indices.Length; i += 3)
+        else for (int i = 0; i < indices.Length; i += 3)
         {
             ref readonly var a = ref vertices[(int)indices[i]];
             ref readonly var b = ref vertices[(int)indices[i + 1]];
@@ -38,9 +44,24 @@ internal sealed partial class FilmLighting
             var ac = c.UV - a.UV;
             float det = ab.X * ac.Y - ab.Y * ac.X;
             if (MathF.Abs(det) < 1e-14f) { dst[i / 3] = default; continue; }
-            var start = Position(a, world, joints);
+            var transform = a.Weights == default ? world : a.SkinTransform(joints) * world;
+            var start = Vector3.Transform(a.Position, transform);
             var u = ((Position(b, world, joints) - start) * ac.Y - (Position(c, world, joints) - start) * ab.Y) / det;
-            dst[i / 3] = new(u, MathF.Sign(det));
+            dst[i / 3] = new(u, transform.GetDeterminant() < 0 ? -MathF.Sign(det) : MathF.Sign(det));
+        }
+
+        if (_legacyParts != null)
+        {
+            // Uniform grain needs no lookup. Otherwise restrict the compatibility lookup to
+            // this part so nearby surfaces and camera-only meshes never affect one another.
+            if (dst.IsEmpty || !dst.ContainsAnyExcept(dst[0])) _legacyParts[index] = null;
+            else
+            {
+                var part = _legacyParts[index] ??= new MeshRayScene();
+                part.Begin();
+                part.Add(index, mesh, world, joints);
+                part.End();
+            }
         }
 
         static Vector3 Position(in UiMeshVertex vertex, Matrix4x4 transform, ReadOnlySpan<Matrix4x4> palette) =>
@@ -74,22 +95,31 @@ internal sealed partial class FilmLighting
             Axis * ((1 - alpha) * Stretch * Vector3.Dot(v, Axis));
     }
 
-    private Lobe Anisotropy(in Sample hit, in Surface surface, float roughness)
+    private Vector4 Tangent(in UiMeshFragment hit)
     {
-        // The rasterizer supplies a position but no primitive index. A local, normal-directed
-        // probe recovers the original triangle without depending on perspective or a camera ray.
-        if (surface.Anisotropy <= 0 || _rays == null) return default;
-        float offset = .000012f * Math.Max(1, hit.Position.Length());
-        var ray = new Ray3D(hit.Position + hit.Face * offset, -hit.Face);
-        if (!_rays.Intersect(ray, 0, 2 * offset, out var contact) || contact.Part != hit.Surface) return default;
-        Vector4 t;
-        if (surface.VertexTangents)
+        ref readonly var surface = ref _surfaces[hit.SurfaceIndex];
+        if (surface.Anisotropy <= 0) return default;
+        int first;
+        Vector2 st;
+        if (RasterTriangle != null)
+            (first, st) = RasterTriangle(hit);
+        else
         {
-            int first = surface.Tangent + contact.FirstIndex;
-            var st = contact.Coordinates;
-            t = _tangents[first] * (1 - st.X - st.Y) + _tangents[first + 1] * st.X + _tangents[first + 2] * st.Y;
+            if (_legacyParts![hit.SurfaceIndex] is not { } part) return _tangents[surface.Tangent];
+            float offset = .000012f * Math.Max(1, hit.Position.Length());
+            var ray = new Ray3D(hit.Position + hit.FaceNormal * offset, -hit.FaceNormal);
+            if (!part.Intersect(ray, 0, 2 * offset, out var contact)) return default;
+            first = contact.FirstIndex;
+            st = contact.Coordinates;
         }
-        else t = _tangents[surface.Tangent + contact.FirstIndex / 3];
+        if (!surface.VertexTangents) return _tangents[surface.Tangent + first / 3];
+        first += surface.Tangent;
+        return _tangents[first] * (1 - st.X - st.Y) + _tangents[first + 1] * st.X + _tangents[first + 2] * st.Y;
+    }
+
+    private Lobe Anisotropy(in Sample hit, in Surface surface, float roughness, Vector4 t)
+    {
+        if (surface.Anisotropy <= 0) return default;
         var n = hit.Normal;
         var axis = new Vector3(t.X, t.Y, t.Z);
         axis -= n * Vector3.Dot(axis, n);

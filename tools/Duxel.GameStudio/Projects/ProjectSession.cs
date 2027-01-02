@@ -13,6 +13,7 @@ internal sealed partial class ProjectSession : IStudioFilmProject
     private readonly FileSystemWatcher _watcher;
     private readonly CancellationTokenSource _stop = new();
     private Task<string>? _action;
+    private volatile PlayerBuild? _lastBuild;
     private WebPreview? _preview;
     private DateTime _last;
     private long _nextFrameCheck;
@@ -26,6 +27,12 @@ internal sealed partial class ProjectSession : IStudioFilmProject
     public StudioProjectFrame? Frame { get; private set; }
     public bool Busy => _action != null;
     public bool HasTest { get; private set; }
+
+    public string BuildDetails() => JsonSerializer.Serialize(new
+    {
+        host = PlayerCompiler.HostBuild,
+        lastPlayer = _lastBuild is { } b ? new { b.Revision, b.Target, b.Sha256, b.BuildInfo.Player, b.BuildInfo.OutputSha256 } : null
+    }, JsonSerializerOptions.Web);
     public string McpConfig(bool allowCode) => ProjectCommand.McpConfig(_workspace.Root, allowCode);
 
     public ProjectSession(string folder)
@@ -184,11 +191,13 @@ internal sealed partial class ProjectSession : IStudioFilmProject
                 bool replay = action == StudioProjectAction.Test;
                 var test = await PlayerCompiler.TestAsync(_workspace, files, false,
                     replay ? files.PlayTest() : [new GameStep()], true, _stop.Token);
+                _lastBuild = test.Build;
                 var report = test.Report.Result;
                 if (report.Mismatches is [var first, ..])
                     throw new InvalidDataException($"Step {first.Step}: {first.Key} expected {first.Expected}, got {first.Actual?.ToString() ?? "no value"}.");
-                return replay ? $"{report.Observations.Length} test steps passed." :
+                var status = replay ? $"{report.Observations.Length} test steps passed." :
                     $"Captured {files.Name} at tick {report.Observations[0].Tick}.";
+                return $"{status}   {test.Build.BuildInfo.Summary()}";
             }
             var target = action switch
             {
@@ -197,19 +206,21 @@ internal sealed partial class ProjectSession : IStudioFilmProject
                 _ => PlayerTarget.Managed
             };
             var result = await PlayerCompiler.BuildAsync(_workspace, files, target, _stop.Token);
-            if (target == PlayerTarget.Native) return "NativeAOT   " + result.DirectoryPath;
+            _lastBuild = result;
+            string versions = result.BuildInfo.Summary();
+            if (target == PlayerTarget.Native) return $"NativeAOT   {versions}   {result.DirectoryPath}";
             if (target == PlayerTarget.Web)
             {
                 _stop.Token.ThrowIfCancellationRequested();
                 _preview?.Dispose();
                 _preview = new WebPreview(result, _workspace.Folder(_project));
                 using var browser = Process.Start(new ProcessStartInfo(_preview.Url) { UseShellExecute = true });
-                return $"Web   {_preview.Url}   {result.DirectoryPath}";
+                return $"Web   {versions}   {_preview.Url}   {result.DirectoryPath}";
             }
             using var player = Process.Start(new ProcessStartInfo(result.Executable)
                 { WorkingDirectory = result.DirectoryPath, UseShellExecute = false })
                 ?? throw new InvalidOperationException("Unable to start the player.");
-            return "Started " + result.Executable;
+            return $"Started   {versions}   {result.Executable}";
         });
     }
 

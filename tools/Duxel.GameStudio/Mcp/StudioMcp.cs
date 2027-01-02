@@ -74,10 +74,10 @@ internal sealed partial class StudioMcp(StudioWorkspace workspace)
         }
     }
 
-    [Description("List local Studio projects, starter IDs, execution permission, game API entry points and input actions.")]
+    [Description("List local Studio projects, installed Studio and engine builds, starter IDs, execution permission, game API entry points and input actions.")]
     private CallToolResult Workspace() => Reply(new
     {
-        projects = workspace.List(), starters = Starters.Names, allowCode = workspace.AllowCode,
+        projects = workspace.List(), starters = Starters.Names, allowCode = workspace.AllowCode, host = PlayerCompiler.HostBuild,
         film = new { starters = FilmStarters.Names, entry = FilmStarters.Script, timeline = FilmStarters.Document,
             mp4 = OperatingSystem.IsWindowsVersionAtLeast(6, 2), blender = BlenderImport.Configured, soundProvider = FilmPreparation.Configured },
         buttons = Enum.GetNames<GameButtons>(), defaultKeys = new GameInputMap().Keys.ToDictionary(

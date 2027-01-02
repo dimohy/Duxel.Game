@@ -21,11 +21,11 @@ stone_host --data ./artifacts/one --bind 127.0.0.1 --port 32781 --services 32782
   --cert /path/to/server.pem --key /path/to/private.key
 ```
 
-Install with `dotnet tool install Duxel.GameHost --version 0.7.4 --tool-path ./.tools` to use `./.tools/duxel-gamehost` with the same options. IDs contain 1–40 lowercase ASCII letters, digits or hyphens. Keep the module's dependencies and its .deps.json together. Native dependencies must match the server OS and architecture. Third-party modules have the server process's permissions.
+Install with `dotnet tool install Duxel.GameHost --version 0.7.5 --tool-path ./.tools` to use `./.tools/duxel-gamehost` with the same options. IDs contain 1–40 lowercase ASCII letters, digits or hyphens. Keep the module's dependencies and its .deps.json together. Native dependencies must match the server OS and architecture. Third-party modules have the server process's permissions.
 
 ### Register a game module
 
-Reference `Duxel.Game.Server` 0.7.4 from a .NET 11 project and implement `IServerGame`. Starting in 0.5.0, [register one factory](../src/Duxel.Game.Server/ServerGameModule.cs) in a module initializer. To upgrade a previous module, replace `MyGame` with the implementation from your module and rebuild. The host calls the factory directly. Missing or duplicate registrations stop startup.
+Reference `Duxel.Game.Server` 0.7.5 from a .NET 11 project and implement `IServerGame`. Starting in 0.5.0, [register one factory](../src/Duxel.Game.Server/ServerGameModule.cs) in a module initializer. To upgrade a previous module, replace `MyGame` with the implementation from your module and rebuild. The host calls the factory directly. Missing or duplicate registrations stop startup.
 
 ```csharp
 using Duxel.Game.Server;
@@ -45,6 +45,14 @@ Call `Read` on [GameInstance.Database](../src/Duxel.Game.Server/GameDatabase.cs)
 - RocksDB stores state and metadata. Keys starting with byte zero belong to the host.
 - [Map pages](../src/Duxel.Game.Server/GameMap.cs) live in one `.dgm` file per region. Send compressed bytes to `PutPage(slot, revision, data)`. The host flushes the file before committing location and state together. Each page can contain up to 16 MiB. Empty bytes mark a deletion for subsequent delta reads.
 - Use `GetPage` for one slot or `ScanPages` to filter by range, revision and slot before reading payloads.
+
+### Retry a request after losing its reply
+
+Duxel.Game.Server 0.7.5 includes [`GameRequestJournal`](../src/Duxel.Game.Server/GameRequestJournal.cs). Use the authenticated player and a stable command byte. Assign strictly increasing positive request numbers per player and command. Keep the same number and request bytes for retries. Serialize all edits to the same player state using `GameRequestJournal.Partition(player)`. The handler may update that partition only. It must have no external side effects.
+
+`Apply` saves the state, version and reply in one database update. An exception cancels it. A retry returns `Replayed` with the stored result. `Find` checks without applying. A retained number with different bytes returns `Conflict`. A number at or below the high watermark cannot run the handler again, even after expiry. Reload authoritative state on `Unknown` or `Conflict`.
+
+Each player and command retains up to 16 replies for ten minutes. Requests are limited to 1,024 bytes and replies to 4,096. Expired entries are pruned on the next successful write. The highest number survives pruning and restart. See [rollback, retries and recovery](../tests/Duxel.Game.Server.Tests/RequestJournalTests.cs).
 
 ### Back up and restore
 

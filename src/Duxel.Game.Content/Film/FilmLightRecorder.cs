@@ -22,6 +22,7 @@ internal sealed partial class FilmLighting
     private sealed class Chunk(int size)
     {
         public readonly GpuArray<Sample> Samples = new(size);
+        public GpuArray<Vector4>? Tangents;
         public int Count, First;
     }
 
@@ -65,6 +66,8 @@ internal sealed partial class FilmLighting
 
     // What the loop reads and writes.
     private GpuArray<Sample>? _samples;
+    private readonly GpuArray<Vector4> _emptyTangents = new(ReadOnlySpan<Vector4>.Empty);
+    private GpuArray<Vector4>? _sampleTangents;
     private GpuArray<Vector3>? _result;
     private int _first;
     private Vector3 _eye;
@@ -85,8 +88,8 @@ internal sealed partial class FilmLighting
         _eye = eye;
         int paths = _hemisphere.Length / Variants * (_glossy ? 2 : 1);
         int rays = paths * _bounces * (1 + _lights.Length) + _lights.Sum(light => Math.Max(1, light.Samples));
-        if (_diffusion.Length > 0 || _tangents.Length > 0)
-            rays += _surfaces.Max(surface => surface.Scatter.Count * (1 + _lights.Length) + (surface.Anisotropy > 0 ? 1 : 0));
+        if (_diffusion.Length > 0)
+            rays += _surfaces.Max(surface => surface.Scatter.Count * (1 + _lights.Length));
         _chunkSize = 1 << BitOperations.Log2((uint)Math.Clamp(RaysPerChunk / rays, 256, LargestChunk));
         _open.Dispose();
         _open = new();
@@ -126,11 +129,12 @@ internal sealed partial class FilmLighting
         _newest = [];
     }
 
-    private void Record(in Sample sample, int pixel)
+    private void Record(in Sample sample, int pixel, Vector4 tangent)
     {
         var chunk = _open.Value ??= Rent();
         if (chunk.Count == 0) chunk.First = Interlocked.Add(ref _numbered, _chunkSize) - _chunkSize;
         chunk.Samples[chunk.Count] = sample;
+        if (_tangents.Length != 0) (chunk.Tangents ??= new(_chunkSize))[chunk.Count] = tangent;
         _newest[pixel] = chunk.First + ++chunk.Count;
         if (chunk.Count == _chunkSize) Flush(chunk);
     }
@@ -162,6 +166,7 @@ internal sealed partial class FilmLighting
                 _pages.Add(page);
             }
             _samples = chunk.Samples;
+            _sampleTangents = _tangents.Length == 0 ? _emptyTangents : chunk.Tangents;
             _result = _pages[chunk.First / Page.Size].Light;
             _first = chunk.First % Page.Size;
             Gpu.For(chunk.Count, _shade);
@@ -169,5 +174,10 @@ internal sealed partial class FilmLighting
         chunk.Count = 0;
     }
 
-    private void ShadeSample(int index) => _result![_first + index] = Illuminate(_samples![index], _eye);
+    private void ShadeSample(int index)
+    {
+        ref readonly var sample = ref _samples![index];
+        var tangent = _surfaces[sample.Surface].Anisotropy > 0 ? _sampleTangents![index] : default;
+        _result![_first + index] = Illuminate(sample, _eye, tangent);
+    }
 }
